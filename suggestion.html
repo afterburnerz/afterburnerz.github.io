@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Suggest an idea - Afterburner</title>
+<meta name="description" content="Suggest an idea or improvement for the Afterburner site or chat." />
+<meta name="theme-color" content="#0b0f1a" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cc0ff'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><path fill='url(%23g)' d='M32 5c4 9 2 15-1 20-2-2-4-4-4-7-6 7-9 14-9 21 0 9 7 16 14 16s14-7 14-16c0-11-6-18-14-34z'/></svg>" />
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh; font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #1e3a8a33, transparent), #0b0f1a;
+    color: #e6ecff; padding: 24px 24px 48px; -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: #7cc0ff33; color: #fff; }
+  .brand { padding: 4px 4px 0; }
+  .brand a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #e6ecff; }
+  .brand img { height: 34px; width: auto; display: block; }
+  .brand span { font-weight: 700; font-size: 17px; letter-spacing: .02em; }
+  main { max-width: 720px; margin: 32px auto 0; }
+  h1 {
+    font-size: clamp(32px, 6vw, 44px); font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(90deg, #7cc0ff, #ff9a4d);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    display: inline-block;
+  }
+  p.lead { margin-top: 8px; color: #9fb0d0; font-size: 17px; line-height: 1.6; }
+  nav { margin-top: 18px; display: flex; gap: 12px; flex-wrap: wrap; }
+  a.pill {
+    text-decoration: none; color: #cfe0ff; border: 1px solid #2b3a5c;
+    padding: 8px 16px; border-radius: 999px; font-size: 14px;
+    transition: border-color .2s, color .2s;
+  }
+  a.pill:hover { border-color: #7cc0ff; color: #fff; }
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+    outline: 2px solid #7cc0ff; outline-offset: 3px;
+  }
+  .card { margin-top: 28px; background: #101627; border: 1px solid #1d2942; border-radius: 18px; padding: 24px; }
+  .field { margin-top: 16px; display: grid; gap: 8px; }
+  label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #6f83a8; }
+  input, select, textarea {
+    width: 100%; background: #0b0f1a; color: #e6ecff; border: 1px solid #2b3a5c;
+    border-radius: 10px; padding: 11px 14px; font: inherit; font-size: 15px;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  button {
+    margin-top: 20px; font: inherit; font-size: 15px; cursor: pointer; font-weight: 600;
+    color: #0b0f1a; background: linear-gradient(90deg, #7cc0ff, #ff9a4d);
+    border: 0; border-radius: 999px; padding: 11px 24px;
+    transition: filter .2s, transform .1s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  .note { margin-top: 14px; font-size: 13px; color: #6f83a8; line-height: 1.6; }
+  .note a { color: #7cc0ff; text-underline-offset: 3px; }
+  footer { margin-top: 56px; text-align: center; font-size: 13px; color: #4d5d7d; }
+  /* motion */
+  @keyframes riseIn { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes fadeIn { from { opacity: 0; } }
+  main > * { animation: riseIn .6s cubic-bezier(.22, 1, .36, 1) both; }
+  main > *:nth-child(2) { animation-delay: .06s; }
+  main > *:nth-child(3) { animation-delay: .12s; }
+  main > *:nth-child(4) { animation-delay: .18s; }
+  a.pill { transition: border-color .2s, color .2s, transform .15s cubic-bezier(.22, 1, .36, 1); }
+  a.pill:active { transform: scale(.96); }
+  .card { transition: border-color .25s; }
+  .card:focus-within { border-color: #7cc0ff66; }
+  @media (prefers-reduced-motion: reduce) {
+    main > * { animation: fadeIn .15s ease both; }
+    a.pill { transition: none; }
+    a.pill:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<header class="brand">
+  <a href="index.html" aria-label="Afterburner home">
+    <img src="jet-hero.png" alt="" width="120" height="40" />
+    <span>Afterburner</span>
+  </a>
+</header>
+<main>
+  <h1>Suggest an idea</h1>
+  <p class="lead">A feature you'd like to see? Something that could work better? Describe it - the form prepares a GitHub issue. Nothing is sent to our servers.</p>
+  <nav aria-label="Links">
+    <a class="pill" href="index.html">&larr; Home</a>
+    <a class="pill" href="help.html">Help</a>
+    <a class="pill" href="report.html">Report bug</a>
+  </nav>
+
+  <form class="card" id="idea-form">
+    <div class="field">
+      <label for="area">Related to</label>
+      <select id="area">
+        <option>Website (home page)</option>
+        <option>Chat</option>
+        <option>Group chat</option>
+        <option>Account / profile</option>
+        <option>Something new</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="idea">Your idea</label>
+      <textarea id="idea" maxlength="2000" placeholder="What should it do? Who is it for? Why would it help?"></textarea>
+    </div>
+    <button type="submit">Open GitHub issue &rarr;</button>
+    <p class="note">
+      This opens <a href="https://github.com/afterburnerz/afterburnerz.github.io/issues" target="_blank" rel="noopener">github.com/afterburnerz/afterburnerz.github.io/issues</a>
+      in a new tab with your idea filled in. You need to be signed in to GitHub to submit it -
+      the issue will show your GitHub account name.
+    </p>
+  </form>
+</main>
+<footer>Afterburner</footer>
+
+<script>
+(function () {
+  "use strict";
+  document.getElementById("idea-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var area = document.getElementById("area").value;
+    var idea = document.getElementById("idea").value.trim();
+    if (!idea) {
+      document.getElementById("idea").focus();
+      return;
+    }
+    var title = "[Suggestion] " + area + ": " + idea.slice(0, 60).replace(/\s+/g, " ");
+    var safe = idea.replace(/@/g, "at ").slice(0, 2000);
+    var body = "**Related to:** " + area +
+      "\n\n**Idea:**\n```\n" + safe + "\n```" +
+      "\n\n**Page:** " + location.pathname;
+    var url = "https://github.com/afterburnerz/afterburnerz.github.io/issues/new" +
+      "?labels=suggestion" +
+      "&title=" + encodeURIComponent(title) +
+      "&body=" + encodeURIComponent(body);
+    window.open(url, "_blank", "noopener");
+  });
+})();
+</script>
+</body>
+</html>

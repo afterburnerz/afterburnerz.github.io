@@ -1,0 +1,2836 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chat - Afterburner</title>
+<meta name="description" content="A small anonymous chat: sign in, get a 6-character code, chat with people or groups by code. End-to-end encrypted." />
+<meta name="theme-color" content="#0b0f1a" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cc0ff'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><path fill='url(%23g)' d='M32 5c4 9 2 15-1 20-2-2-4-4-4-7-6 7-9 14-9 21 0 9 7 16 14 16s14-7 14-16c0-11-6-18-14-34z'/></svg>" />
+<style>
+  @font-face {
+    font-family: "Space Grotesk";
+    src: url("space-grotesk-latin.woff2") format("woff2");
+    font-weight: 300 800;
+    font-display: swap;
+  }
+  :root {
+    color-scheme: dark;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --bg: #0b0f1a;
+    --glow: #1e3a8a33;
+    --panel: #101627;
+    --panel-2: #182238;
+    --line: #1d2942;
+    --line-2: #2b3a5c;
+    --text: #e6ecff;
+    --muted: #9fb0d0;
+    --dim: #6f83a8;
+    --faint: #7d8fb3;
+    --accent1: #7cc0ff;
+    --accent2: #ff9a4d;
+    --mine: #1e3a8a55;
+    --mine-border: #2b4a7c;
+    --bubble-r: 14px;
+    --msg-size: 15.5px;
+  }
+  body[data-theme="ember"] { --glow: #7c2d1233; --accent1: #ff9a4d; --accent2: #f43f5e; --mine: #7c2d1255; --mine-border: #7c4a2b; }
+  body[data-theme="matrix"] { --glow: #14532d33; --accent1: #34d399; --accent2: #a3e635; --mine: #14532d55; --mine-border: #2b7c4a; }
+  body[data-theme="ocean"] { --glow: #0e4a6e33; --accent1: #22d3ee; --accent2: #60a5fa; --mine: #0e4a6e55; --mine-border: #2b5c7c; }
+  body[data-theme="violet"] { --glow: #4c1d9533; --accent1: #a78bfa; --accent2: #f472b6; --mine: #4c1d9555; --mine-border: #5c2b7c; }
+  body[data-theme="mono"] { --glow: #33415533; --accent1: #e6ecff; --accent2: #6f83a8; --mine: #33415588; --mine-border: #4d5d7d; }
+  body.light {
+    color-scheme: light;
+    --bg: #f5f2ec; --glow: #7cc0ff1f; --panel: #fffdf8; --panel-2: #ece5d8;
+    --line: #ddd6c8; --line-2: #cfc7b6; --text: #1b2333; --muted: #4c5b76;
+    --dim: #5f6e88; --faint: #6d7a92; --mine: #7cc0ff2e; --mine-border: #a8c6e8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  [hidden] { display: none !important; }
+  html, body { overflow-x: clip; }
+  body {
+    min-height: 100vh; font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, var(--glow), transparent), var(--bg);
+    color: var(--text); padding: 20px 24px 24px; display: flex; flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+    transition: background .3s;
+  }
+  ::selection { background: color-mix(in srgb, var(--accent1) 25%, transparent); color: #fff; }
+  .brand { padding: 4px 4px 0; }
+  .brand a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+  .brand img { height: 30px; width: auto; display: block; }
+  .brand span { font-family: var(--display); font-weight: 700; font-size: 16px; }
+  main { width: 100%; max-width: 1100px; margin: 16px auto 0; flex: 1; display: flex; flex-direction: column; }
+  h1 {
+    font-family: var(--display);
+    font-size: clamp(26px, 4vw, 34px); font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    display: inline-block;
+  }
+  .top { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .rowlinks { display: flex; gap: 10px; flex-wrap: wrap; }
+  a.back {
+    text-decoration: none; color: var(--muted); border: 1px solid var(--line-2);
+    padding: 7px 14px; border-radius: 999px; font-size: 13.5px;
+    transition: border-color .2s, color .2s;
+  }
+  a.back:hover { border-color: var(--accent1); color: #fff; }
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, .conv:focus-visible {
+    outline: 2px solid var(--accent1); outline-offset: 3px;
+  }
+  .card { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+  #auth { width: 100%; max-width: 560px; margin: 28px auto 0; padding: 32px 30px; animation: cardIn .6s cubic-bezier(.16, 1, .3, 1) both; }
+  #auth.done { animation: authOut .3s ease forwards; }
+  @keyframes authOut { to { opacity: 0; transform: translateY(-8px) scale(.985); } }
+  #app-wrap.enter { animation: appIn .5s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes appIn { from { opacity: 0; transform: translateY(10px); } }
+
+  /* ---- auth ---- */
+  .auth-head { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+  .auth-head img { height: 58px; width: auto; }
+  .auth-title { font-family: var(--display); font-size: 26px; font-weight: 700; letter-spacing: -.015em; }
+  .auth-sub { margin-top: 3px; font-size: 15px; color: var(--muted); }
+  .tabs {
+    position: relative; display: flex; gap: 4px; margin-bottom: 20px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px;
+  }
+  .tabs .thumb {
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    transition: transform .35s cubic-bezier(.16, 1, .3, 1);
+  }
+  .tabs button {
+    position: relative; z-index: 1; flex: 1; background: transparent; border: 0; color: var(--muted);
+    border-radius: 999px; padding: 11px 18px; font: inherit; font-size: 15px; cursor: pointer;
+    transition: color .25s;
+  }
+  .tabs button.active { color: #0b0f1a; font-weight: 600; }
+  #auth input[type="text"], #auth input[type="password"], #auth input[type="date"] {
+    padding: 14px 16px; font-size: 16px; border-radius: 12px;
+  }
+  #auth .primary { width: 100%; margin-top: 18px; padding: 13px 20px; font-size: 16px; }
+  .captcha-note { margin-top: 16px; font-size: 12px; line-height: 1.5; color: var(--dim); text-align: center; }
+  .captcha-note a { color: var(--accent1); text-underline-offset: 2px; }
+  /* Google's floating badge is fixed at the right edge and covers the submit
+     button on narrow screens. Hide it and show the attribution text instead. */
+  .grecaptcha-badge { visibility: hidden !important; }
+  .field { margin-top: 14px; display: grid; gap: 6px; animation: fieldIn .4s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes fieldIn { from { opacity: 0; transform: translateY(8px); } }
+  label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); transition: color .2s; }
+  .field:focus-within label { color: var(--accent1); }
+  input[type="text"], input[type="password"], input[type="date"], textarea, select {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line-2);
+    border-radius: 10px; padding: 11px 14px; font: inherit; font-size: 15px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input[type="text"]:focus, input[type="password"]:focus, input[type="date"]:focus, textarea:focus, select:focus {
+    border-color: var(--accent1); box-shadow: 0 0 0 3px #7cc0ff24;
+  }
+  input[type="color"] {
+    width: 46px; height: 32px; border: 1px solid var(--line-2); border-radius: 8px;
+    background: var(--bg); padding: 2px; cursor: pointer;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent2); }
+  textarea { resize: vertical; min-height: 60px; }
+  button.primary {
+    font: inherit; font-size: 15px; cursor: pointer; font-weight: 600;
+    color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    border: 0; border-radius: 999px; padding: 10px 20px; position: relative;
+    transition: filter .2s, transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s;
+  }
+  button.primary:hover { filter: brightness(1.08); box-shadow: 0 4px 18px #7cc0ff33; }
+  button.primary:active { transform: scale(.97); }
+  button.primary:disabled { opacity: .45; cursor: default; }
+  button.primary.loading { color: transparent; pointer-events: none; }
+  button.primary.loading::after {
+    content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px;
+    border: 2px solid #0b0f1a55; border-top-color: #0b0f1a; border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  button.ghost {
+    font: inherit; font-size: 13.5px; cursor: pointer;
+    color: var(--muted); background: transparent; border: 1px solid var(--line-2);
+    border-radius: 999px; padding: 7px 14px; transition: border-color .2s, color .2s;
+  }
+  button.ghost:hover { border-color: var(--accent1); color: #fff; }
+  button.danger { color: #ff9a9a; border-color: #5c2b2b; }
+  button.danger:hover { border-color: #f43f5e; color: #fff; }
+  .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+  .msg.err { color: #ff9a9a; }
+  .msg.ok { color: #7ee2b8; }
+  .msg.shake { animation: shake .4s cubic-bezier(.36, .07, .19, .97) both; }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+  }
+  .meter { display: flex; gap: 6px; margin-top: 12px; }
+  .meter span { height: 5px; flex: 1; border-radius: 999px; background: var(--line); transition: background .2s; }
+  .meter.weak span:nth-child(1) { background: #f43f5e; }
+  .meter.medium span:nth-child(-n+2) { background: #fbbf24; }
+  .meter.strong span { background: #34d399; }
+  .strength { margin-top: 6px; font-size: 12.5px; color: var(--dim); }
+  .strength.weak { color: #ff9a9a; }
+  .strength.medium { color: #fbbf24; }
+  .strength.strong { color: #7ee2b8; }
+  .hint { margin-top: 4px; font-size: 12.5px; min-height: 16px; color: var(--dim); }
+  .hint.ok { color: #7ee2b8; }
+  .hint.err { color: #ff9a9a; }
+  .reset-hint { margin-top: 10px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+  /* ---- WhatsApp-like shell ---- */
+  .wa {
+    margin-top: 14px; display: flex; flex: 1; min-height: 0;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    height: clamp(520px, 80vh, 820px);
+  }
+  /* left icon rail - desktop only, hidden on small screens */
+  .rail { display: none; }
+  .rail-logo { display: grid; place-items: center; margin-bottom: 10px; text-decoration: none; }
+  .rail-logo img { display: block; }
+  .rail-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 12px; border: 0;
+    display: grid; place-items: center; background: transparent; color: var(--muted); cursor: pointer;
+    transition: color .2s, background .2s, transform .15s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .rail-btn:hover { color: var(--text); background: var(--panel-2); }
+  .rail-btn:active { transform: scale(.9); }
+  .rail-btn.active { color: #0b0f1a; background: linear-gradient(135deg, var(--accent1), var(--accent2)); }
+  .rail-sp { flex: 1; }
+  .rail-badge {
+    position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px;
+    border-radius: 999px; background: #f43f5e; color: #fff; font-size: 9.5px; font-weight: 700;
+    display: grid; place-items: center;
+  }
+  @media (min-width: 1024px) {
+    main { max-width: 1400px; }
+    .wa { display: grid; grid-template-columns: 64px 340px minmax(0, 1fr); }
+    .rail {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 12px 8px; border-right: 1px solid var(--line); background: var(--bg);
+    }
+    .sidebar { width: auto; }
+  }
+  .sidebar { width: 390px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+  .side-top { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .side-top .grow { flex: 1; }
+  .side-top code {
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: #ffcf9e;
+    background: var(--bg); border: 1px dashed var(--line-2); padding: 3px 8px; border-radius: 8px; cursor: pointer;
+  }
+  .ab-avatar { border-radius: 50%; flex: none; display: block; }
+  .avatar-wrap { position: relative; flex: none; }
+  .avatar-wrap .pres { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); border: 2px solid var(--panel); }
+  .avatar-wrap .pres.on { background: #34d399; }
+  #requests { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #requests h3 { margin-bottom: 6px; }
+  #req-list { list-style: none; display: grid; gap: 6px; max-height: 130px; overflow-y: auto; }
+  #req-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+  #req-list .name { color: var(--text); font-weight: 600; }
+  #req-list .sp { flex: 1; }
+  h3 { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .new-controls { padding: 10px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+  .new-controls .rowin { display: flex; gap: 8px; }
+  .new-controls input { flex: 1; padding: 8px 12px; font-size: 13.5px; }
+  .new-controls button { padding: 8px 14px; font-size: 13.5px; }
+  .conv-search { margin: 10px 14px 4px; width: calc(100% - 28px); padding: 8px 12px; font-size: 13.5px; }
+  .sidebar.settings-open #conv-list,
+  .sidebar.settings-open .new-controls,
+  .sidebar.settings-open #requests,
+  .sidebar.settings-open #tour-slot,
+  .sidebar.settings-open #conv-search { display: none; }
+  .typing { font-size: 12.5px; color: var(--dim); font-style: italic; }
+  #conv-list { list-style: none; overflow-y: auto; flex: 1; min-height: 0; }
+  .conv {
+    display: flex; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+    transition: background .15s;
+  }
+  .conv:hover { background: var(--panel-2); }
+  .conv.active { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent2); }
+  .conv .meta { flex: 1; min-width: 0; }
+  .conv .name { font-size: 14.5px; color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv .sub { font-size: 12.5px; color: var(--dim); margin-top: 2px; }
+  .conv .right { display: grid; justify-items: end; gap: 4px; }
+  .conv .time { font-size: 11.5px; color: var(--faint); }
+  .badge {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    display: grid; place-items: center;
+  }
+  .empty-list { padding: 24px 16px; text-align: center; color: var(--faint); font-size: 13.5px; line-height: 1.6; }
+
+  .chatpane { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .pane-empty {
+    flex: 1; display: grid; place-items: center; text-align: center; color: var(--faint);
+    font-size: 14px; padding: 24px; line-height: 1.7;
+  }
+  .pane-empty svg { opacity: .5; margin-bottom: 12px; }
+
+  .room { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .room-head {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .room-head strong { font-size: 15px; }
+  .room-head .sp { flex: 1; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--dim); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .dot.on { background: #34d399; box-shadow: 0 0 8px #34d399; animation: dotPulse 2.6s ease-in-out infinite; }
+  .dot.off { background: #f43f5e; }
+  @keyframes dotPulse { 50% { box-shadow: 0 0 8px #34d399, 0 0 0 4px #34d39933; } }
+  #log {
+    flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    font-size: 15px; line-height: 1.45; min-height: 0;
+    background:
+      radial-gradient(circle at 90% 0%, color-mix(in srgb, var(--accent2) 6%, transparent), transparent 40%),
+      radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--accent1) 6%, transparent), transparent 40%);
+  }
+  #log.wp-plain { background: none; }
+  #log.wp-dots {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--accent1) 16%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  #log.wp-grid {
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--accent1) 8%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--accent1) 8%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .bubble { max-width: 85%; align-self: flex-start; background: var(--panel-2); border-radius: var(--bubble-r) var(--bubble-r) var(--bubble-r) 4px; padding: 8px 12px; position: relative; transform-origin: 0 100%; animation: bubbleIn .3s cubic-bezier(.34, 1.56, .64, 1) both; }
+  @keyframes bubbleIn { from { opacity: 0; transform: translateY(10px) scale(.95); } }
+  .bubble.mine { transform-origin: 100% 100%; }
+  .bubble .body.deleted { color: var(--faint); font-style: italic; }
+  .ticks { font-size: 10.5px; letter-spacing: -1px; color: var(--faint); }
+  .ticks.seen { color: #4fc3f7; letter-spacing: 0; }
+  .peer-status { font-size: 12px; color: var(--dim); }
+  .peer-status:empty { display: none; }
+  .quote {
+    border-left: 3px solid var(--accent1); padding: 4px 10px; margin-bottom: 6px;
+    background: color-mix(in srgb, var(--accent1) 8%, transparent); border-radius: 6px;
+    font-size: 12.5px; color: var(--muted); max-width: 100%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .quote b { color: var(--accent1); font-weight: 600; }
+  .reply-bar {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+    border-top: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted);
+  }
+  .reply-bar[hidden] { display: none; }
+  .reply-bar .reply-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reply-bar b { color: var(--accent1); }
+  .reply-bar button {
+    border: 0; background: transparent; color: var(--muted); font-size: 17px; cursor: pointer;
+    padding: 2px 6px; border-radius: 6px;
+  }
+  .reply-bar button:hover { color: var(--text); background: var(--panel-2); }
+  .reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .reactions span {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+    padding: 1px 7px; font-size: 12px;
+  }
+  .react-row { display: flex; gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); }
+  .react-row button {
+    border: 0; background: transparent; font-size: 16px; cursor: pointer; padding: 3px 5px;
+    border-radius: 8px; transition: transform .12s cubic-bezier(.34, 1.56, .64, 1), background .15s;
+  }
+  .react-row button:hover { background: var(--panel-2); transform: scale(1.2); }
+  .fwd-label { font-size: 11px; color: var(--faint); font-style: italic; margin-bottom: 3px; }
+  .fwd-picker { position: fixed; inset: 0; z-index: 60; background: #000a; display: grid; place-items: center; animation: overlayIn .25s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes overlayIn { from { opacity: 0; } }
+  .fwd-card { animation: cardPop .34s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes cardPop { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+  .fwd-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+    display: grid; gap: 8px; min-width: 280px; max-width: min(90vw, 380px); max-height: 70vh; overflow: auto;
+    animation: cardIn .3s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  .fwd-card h3 { font-size: 15px; margin-bottom: 4px; }
+  .fwd-card button {
+    padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line-2);
+    background: transparent; color: var(--text); cursor: pointer; text-align: left; font: inherit; font-size: 14px;
+    transition: border-color .2s, transform .12s;
+  }
+  .fwd-card button:hover { border-color: var(--accent1); }
+  .fwd-card button:active { transform: scale(.98); }
+  .room-head strong { cursor: pointer; }
+  .room-head strong:hover { color: var(--accent1); }
+  .msg-menu-pop { animation: menuPop .18s cubic-bezier(.34, 1.56, .64, 1) both; }
+  @keyframes menuPop { from { opacity: 0; transform: scale(.88) translateY(4px); } }
+  .pin-btn {
+    border: 0; background: transparent; cursor: pointer; font-size: 11px;
+    opacity: .35; padding: 2px; transition: opacity .2s, transform .15s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .pin-btn:hover, .pin-btn.on { opacity: 1; }
+  .pin-btn:active { transform: scale(.85); }
+  .msg-menu {
+    position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%;
+    border: 0; background: transparent; color: var(--dim); cursor: pointer; opacity: 0;
+    font-size: 15px; line-height: 1; padding: 0;
+  }
+  .bubble:hover .msg-menu, .msg-menu:focus-visible { opacity: 1; }
+  @media (hover: none) { .msg-menu { opacity: .7; } }
+  .msg-menu-pop {
+    position: absolute; right: 4px; bottom: calc(100% + 4px); z-index: 5;
+    background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px;
+    padding: 6px; display: grid; gap: 2px; box-shadow: 0 10px 30px #0008;
+  }
+  .msg-menu-pop button {
+    background: transparent; border: 0; color: var(--text); font: inherit; font-size: 13.5px;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; text-align: left; white-space: nowrap;
+  }
+  .msg-menu-pop button:hover { background: var(--panel-2); }
+  .msg-menu-pop button.danger { color: #ff9a9a; }
+  .bubble.mine {
+    align-self: flex-end; border-radius: var(--bubble-r) var(--bubble-r) 4px var(--bubble-r);
+    background: color-mix(in srgb, var(--accent2) 16%, var(--panel-2));
+    border: 1px solid color-mix(in srgb, var(--accent2) 32%, transparent);
+  }
+  .bubble .meta { margin-top: 3px; font-size: 10.5px; color: var(--faint); text-align: right; }
+  .bubble.mine .meta { color: color-mix(in srgb, var(--text) 78%, transparent); }
+  .bubble .who { font-size: 12px; color: var(--accent1); margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+  .bubble.mine .who { color: var(--accent2); }
+  .bubble .when { font-size: 11px; color: var(--faint); margin-left: 8px; }
+  .bubble .body { color: var(--text); white-space: pre-wrap; word-break: break-word; font-size: var(--msg-size); }
+  .bubble .lock { font-size: 11px; color: var(--faint); }
+  .sys { align-self: center; font-size: 12px; color: var(--faint); text-align: center; animation: sysIn .35s cubic-bezier(.22, 1, .36, 1) both; }
+  @keyframes sysIn { from { opacity: 0; transform: translateY(4px); } }
+  .composer { display: flex; gap: 10px; padding: 12px; border-top: 1px solid var(--line); background: var(--panel); align-items: center; }
+  .composer input[type="text"] { flex: 1; border-radius: 999px; }
+  .icon-btn {
+    background: transparent; border: 1px solid var(--line-2); border-radius: 50%;
+    width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; color: var(--muted);
+    flex: none;
+  }
+  .icon-btn:hover { border-color: var(--accent1); color: #fff; }
+  .icon-btn.recording { border-color: #f43f5e; color: #f43f5e; animation: rec 1.1s ease-in-out infinite; }
+  @keyframes rec { 50% { opacity: .35; } }
+  .rec-bar { display: flex; align-items: center; gap: 10px; flex: 1; }
+  .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #f43f5e; animation: rec 1s ease-in-out infinite; }
+  #rec-time { font-family: Consolas, "Cascadia Mono", monospace; font-size: 14px; color: #ff9a9a; }
+  .mini {
+    width: auto; padding: 5px 8px; font-size: 12px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .vaudio { display: flex; align-items: center; gap: 8px; margin-top: 2px; min-width: 210px; }
+  .vplay {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-2);
+    background: transparent; color: var(--text); display: grid; place-items: center;
+    cursor: pointer; flex: none;
+  }
+  .vplay:hover { border-color: var(--accent1); color: #fff; }
+  .vwave { display: flex; align-items: center; gap: 2px; height: 28px; cursor: pointer; flex: 1; }
+  .vwave span { width: 2.5px; border-radius: 2px; background: var(--dim); }
+  .vwave span.played { background: var(--accent2); }
+  .vtime { font-size: 11px; color: var(--faint); font-family: Consolas, "Cascadia Mono", monospace; min-width: 30px; text-align: right; }
+  .vspeed {
+    border: 1px solid var(--line-2); border-radius: 999px; background: transparent;
+    color: var(--dim); font-size: 10.5px; padding: 2px 7px; cursor: pointer;
+  }
+  .vspeed:hover { border-color: var(--accent1); color: #fff; }
+  #members-panel {
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2);
+    display: grid; gap: 6px; max-height: 150px; overflow-y: auto;
+  }
+  #members-panel:not([hidden]) { animation: panelIn .3s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } }
+  .member { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .member .sp { flex: 1; }
+  .member button { padding: 4px 10px; font-size: 12px; }
+  .admin-tag { font-size: 10.5px; color: var(--accent2); border: 1px solid var(--accent2); padding: 1px 6px; border-radius: 999px; }
+  #emoji-panel { display: none; border-top: 1px solid var(--line); max-height: 300px; overflow-y: auto; }
+  #emoji-panel.open { display: block; }
+  #gif-panel { border-top: 1px solid var(--line); padding: 10px 12px; display: grid; gap: 8px; }
+  #gif-panel[hidden] { display: none; }
+  #gif-search { width: 100%; }
+  .gif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; }
+  .gif-grid button {
+    border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden;
+    background: var(--bg); cursor: pointer; aspect-ratio: 4 / 3;
+    transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), border-color .2s;
+  }
+  .gif-grid button:hover { border-color: var(--accent1); transform: scale(1.04); }
+  .gif-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gif-hint { color: var(--dim); font-size: 13px; grid-column: 1 / -1; }
+  .gif-credit { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); text-align: right; }
+  .bubble .gif-img { display: block; max-width: 240px; width: 100%; border-radius: 10px; }
+
+  /* ---- settings ---- */
+  #settings { padding: 12px 14px; border-top: 1px solid var(--line); overflow-y: auto; max-height: 60%; }
+  .profile-head { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .prof-name { font-size: 18px; font-weight: 700; }
+  .prof-code { font-family: Consolas, monospace; font-size: 13px; color: #ffcf9e; margin-top: 2px; }
+  .prof-bio { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .avatar-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .avatar-fams { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .avatar-fams button {
+    font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+    background: transparent; border: 1px solid var(--line-2); color: var(--dim);
+    transition: color .2s, border-color .2s, background .2s, transform .15s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .avatar-fams button:hover { color: var(--text); border-color: var(--accent1); }
+  .avatar-fams button:active { transform: scale(.94); }
+  .avatar-fams button[aria-pressed="true"] {
+    color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    border-color: transparent; font-weight: 600;
+  }
+  .avatar-shuffle { font-size: 11.5px; padding: 3px 10px; }
+  .avatar-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 7px;
+    margin-top: 8px; max-height: 172px; overflow-y: auto; padding: 2px; justify-content: start;
+    scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+  }
+  .avatar-opt {
+    background: transparent; border: 2px solid transparent; border-radius: 50%;
+    padding: 2px; cursor: pointer; line-height: 0;
+    transition: border-color .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  .avatar-opt.sel { border-color: var(--accent1); }
+  .avatar-opt.sel svg { animation: avatarPop .35s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes avatarPop { 40% { transform: scale(1.18); } }
+  .avatar-opt:hover { border-color: var(--line-2); transform: scale(1.08); }
+  .theme-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .theme-opt {
+    width: 44px; height: 30px; border-radius: 9px; cursor: pointer; border: 2px solid transparent; padding: 0;
+  }
+  .theme-opt.sel { border-color: #fff; }
+  #blocked-list { list-style: none; margin-top: 8px; display: grid; gap: 6px; }
+  #blocked-list li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-family: Consolas, monospace; color: var(--muted); }
+  #blocked-list .sp { flex: 1; }
+  .onboard {
+    margin-top: 14px; border: 1px solid var(--mine-border); background: var(--panel-2);
+    border-radius: 16px; padding: 18px;
+  }
+  .tour { margin-top: 10px; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .tour code { font-family: Consolas, monospace; color: #ffcf9e; background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 1px 7px; font-size: 13px; }
+  .onboard .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  footer { margin-top: 20px; font-size: 13px; color: var(--faint); text-align: center; }
+
+  @media (max-width: 800px) {
+    body { padding: 0 0 env(safe-area-inset-bottom); }
+    .brand { padding: 12px 16px 0; }
+    .brand img { height: 26px; }
+    .brand span { font-size: 15px; }
+    main { padding: 6px 12px 0; }
+    .top { padding: 2px 2px 4px; }
+    h1 { font-size: 26px; }
+    .rowlinks { gap: 6px; }
+    a.back { padding: 5px 10px; font-size: 12px; }
+    .card { padding: 16px; border-radius: 14px; }
+    #auth { padding: 22px 18px; margin-top: 10px; }
+    .auth-title { font-size: 22px; }
+    .auth-head img { height: 46px; }
+    .wa { height: calc(100vh - 110px); height: calc(100dvh - 110px); flex-direction: column; border-radius: 14px; margin-top: 8px; }
+    .sidebar { width: 100%; border-right: 0; }
+    .chatpane { display: none; }
+    body.room-open .sidebar { display: none; }
+    body.room-open .chatpane { display: flex; }
+    body.room-open .wa { height: calc(100vh - 110px); height: calc(100dvh - 110px); }
+    .room { flex: 1; min-height: 0; }
+    .panel { height: auto; flex: 1; min-height: 0; }
+    #log { padding: 12px; }
+    .bubble { max-width: 92%; }
+    .composer { padding: 8px; gap: 6px; }
+    .composer input[type="text"] { padding: 8px 12px; }
+    .join input { max-width: none; }
+    footer { display: none; }
+  }
+  .typing .tdots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: 1px; }
+  .typing .tdots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: tdot 1.2s ease-in-out infinite; }
+  .typing .tdots i:nth-child(2) { animation-delay: .15s; }
+  .typing .tdots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes tdot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+  #send { transition: transform .12s cubic-bezier(.34, 1.56, .64, 1), filter .2s, box-shadow .2s; }
+  #send:not(:disabled):active { transform: scale(.93); }
+  #send.sent { animation: sendPop .35s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes sendPop { 40% { transform: scale(1.08); } }
+  .conv { transition: background .18s, transform .18s cubic-bezier(.16, 1, .3, 1); }
+  .conv:hover { transform: translateX(2px); }
+  .vplay { transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), border-color .2s, color .2s; }
+  .vplay:active { transform: scale(.88); }
+  .vspeed { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  .vspeed:active { transform: scale(.85); }
+  .vwave span { transition: background-color .12s linear, transform .12s linear; }
+  .vaudio:hover .vwave span { transform: scaleY(1.15); }
+  .icon-btn { transition: transform .15s cubic-bezier(.34, 1.56, .64, 1); }
+  .icon-btn:active { transform: scale(.9); }
+  #me-code { transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  #me-code:active { transform: scale(1.06); }
+  .reactions span { animation: reactPop .3s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes reactPop { from { transform: scale(.5); opacity: 0; } }
+  .bubble.mine { animation-name: bubbleInMine; }
+  @keyframes bubbleInMine { from { opacity: 0; transform: translateX(14px) scale(.96); } }
+  #settings:not([hidden]) { animation: panelIn .3s cubic-bezier(.22, 1, .36, 1); }
+  #log, #conv-list, #settings, #emoji-panel, .gif-grid, .avatar-grid { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  @media (prefers-reduced-motion: reduce) {
+    #auth, .field, #app-wrap.enter, .bubble, .msg-menu-pop, .msg.shake, #send.sent, .typing .tdots i, .icon-btn.recording, .rec-dot, button.primary.loading::after, .sys, .fwd-picker, .fwd-card, #members-panel, .dot.on, .reactions span, .avatar-opt.sel svg, #settings { animation: none !important; }
+    .tabs .thumb, button.primary, input, label, #send, .conv, .icon-btn, .vplay, .vspeed, .vwave span, #me-code { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="brand">
+  <a href="index.html" aria-label="Afterburner home">
+    <img src="jet-hero.png" alt="" width="120" height="40" />
+    <span>Afterburner</span>
+  </a>
+</header>
+<main>
+  <div class="top">
+    <h1>Chat</h1>
+    <div class="rowlinks">
+      <a class="back" href="help.html">Help</a>
+      <a class="back" href="report.html">Report bug</a>
+      <a class="back" href="suggestion.html">Suggestion</a>
+      <a class="back" href="index.html">&larr; Home</a>
+    </div>
+  </div>
+
+  <!-- signed out -->
+  <section id="auth" class="card">
+    <div class="auth-head">
+      <img src="jet-hero.png" alt="" />
+      <div>
+        <div class="auth-title" id="auth-title">Welcome back</div>
+        <p class="auth-sub" id="auth-sub">Log in to your chats.</p>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <span class="thumb" id="tabs-thumb" aria-hidden="true"></span>
+      <button type="button" id="tab-login" class="active" role="tab" aria-selected="true" aria-controls="auth-form">Log in</button>
+      <button type="button" id="tab-register" role="tab" aria-selected="false" aria-controls="auth-form">Create account</button>
+    </div>
+    <form id="auth-form" novalidate>
+      <div class="field">
+        <label for="au">Username</label>
+        <input id="au" type="text" autocomplete="username" maxlength="20" placeholder="3-20 letters, numbers, - or _" />
+        <p class="hint" id="au-hint" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="ap">Password</label>
+        <input id="ap" type="password" autocomplete="current-password" maxlength="200" placeholder="at least 8 characters" />
+      </div>
+      <div class="field" id="pw2-field" hidden>
+        <label for="ap2">Repeat password</label>
+        <input id="ap2" type="password" autocomplete="new-password" maxlength="200" placeholder="same password again" />
+      </div>
+      <div id="pw-meter" hidden>
+        <div class="meter" id="meter"><span></span><span></span><span></span></div>
+        <p class="strength" id="pw-strength">Enter a password</p>
+      </div>
+      <div class="field" id="dob-field" hidden>
+        <label for="adob">Date of birth</label>
+        <input id="adob" type="date" autocomplete="bday" />
+      </div>
+      <div id="captcha"></div>
+      <p class="msg err" id="auth-msg" role="alert"></p>
+      <button class="primary" id="auth-btn" type="submit">Log in</button>
+      <p class="captcha-note" id="captcha-note" hidden>
+        This site is protected by reCAPTCHA. Google
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and
+        <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.
+      </p>
+    </form>
+  </section>
+
+  <!-- signed in -->
+  <section id="app-wrap" hidden>
+    <section id="app" class="wa">
+      <nav class="rail" aria-label="Primary">
+        <a class="rail-logo" href="index.html" aria-label="Afterburner home">
+          <img src="jet-hero.png" alt="" width="32" height="32" />
+        </a>
+        <button class="rail-btn active" id="rail-chats" type="button" aria-label="Chats" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.8-.9L3 21l1.9-5.6a8.3 8.3 0 0 1-.9-3.9 8.4 8.4 0 0 1 8.5-8.4 8.4 8.4 0 0 1 8.5 8.4z"/></svg>
+          <span class="rail-badge" id="rail-unread" hidden></span>
+        </button>
+        <span class="rail-sp"></span>
+        <button class="rail-btn" id="rail-theme" type="button" aria-label="Toggle light or dark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <button class="rail-btn" id="rail-settings" type="button" aria-label="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </nav>
+      <aside class="sidebar">
+        <div class="side-top">
+          <span id="me-avatar" aria-hidden="true"></span>
+          <div>
+            <div style="font-size:14.5px;font-weight:600" id="me-name"></div>
+            <code id="me-code" title="Click to copy your code"></code>
+          </div>
+          <span class="grow"></span>
+          <button class="ghost" id="profile-btn" type="button" aria-expanded="false">Profile</button>
+          <button class="ghost" id="logout" type="button">Log out</button>
+        </div>
+
+        <div id="requests" hidden>
+          <h3>Chat requests</h3>
+          <ul id="req-list"></ul>
+        </div>
+
+        <div class="new-controls">
+          <div class="rowin">
+            <input id="peer-code" type="text" placeholder="Friend's code, e.g. K7Q-2M9" maxlength="8" aria-label="Friend code" />
+            <button class="primary" id="open-dm" type="button">Chat</button>
+          </div>
+          <div class="rowin">
+            <input id="group-code" type="text" placeholder="Group code" maxlength="8" aria-label="Group code" />
+            <button class="ghost" id="join-group" type="button">Join</button>
+            <button class="ghost" id="new-group" type="button">New group</button>
+          </div>
+        </div>
+
+        <p class="msg err" id="app-msg" role="alert" style="padding:0 14px"></p>
+
+        <div id="tour-slot"></div>
+
+        <input id="conv-search" class="conv-search" type="text" placeholder="Search chats..." aria-label="Search chats" />
+
+        <ul id="conv-list" aria-label="Conversations"></ul>
+
+        <div id="settings" hidden>
+          <button class="ghost" id="settings-back" type="button" style="margin-bottom:12px">&larr; Back to chats</button>
+          <h3>Profile</h3>
+          <div class="profile-head">
+            <span id="prof-avatar"></span>
+            <div>
+              <div class="prof-name" id="prof-name"></div>
+              <div class="prof-code" id="prof-code"></div>
+              <p class="prof-bio" id="prof-bio"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label>Avatar</label>
+            <div class="avatar-tools">
+              <div class="avatar-fams" id="avatar-fams" role="group" aria-label="Avatar style"></div>
+              <button class="ghost avatar-shuffle" id="avatar-shuffle" type="button">Shuffle</button>
+            </div>
+            <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Avatar"></div>
+          </div>
+          <h3 style="margin-top:18px">Appearance</h3>
+          <div class="field">
+            <label>Chat theme</label>
+            <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="Chat theme"></div>
+          </div>
+          <div class="field">
+            <label>Custom accent colors</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="color" id="accent-1" value="#7cc0ff" aria-label="First accent color" />
+              <input type="color" id="accent-2" value="#ff9a4d" aria-label="Second accent color" />
+              <button class="ghost" id="apply-accent" type="button">Apply</button>
+              <button class="ghost" id="reset-accent" type="button">Reset</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="look-wall">Chat background</label>
+            <select id="look-wall">
+              <option value="glow">Glow</option>
+              <option value="plain">Plain</option>
+              <option value="dots">Dots</option>
+              <option value="grid">Grid</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="look-bubble">Message bubbles</label>
+            <select id="look-bubble">
+              <option value="round">Rounded</option>
+              <option value="sharp">Sharp</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="look-mode">Appearance</label>
+            <select id="look-mode">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="look-font">Message size: <span id="font-val">15.5</span>px</label>
+            <input type="range" id="look-font" min="13" max="20" step="0.5" value="15.5" />
+          </div>
+          <div class="field">
+            <label for="bio">Bio (max 160)</label>
+            <textarea id="bio" maxlength="160" placeholder="A few words about you - no personal details."></textarea>
+          </div>
+          <p class="msg ok" id="profile-msg"></p>
+          <button class="primary" id="save-profile" type="button">Save profile</button>
+
+          <div class="field">
+            <label for="cp0">Current password</label><input id="cp0" type="password" autocomplete="current-password" maxlength="200" />
+          </div>
+          <div class="field">
+            <label for="cp1">New password</label><input id="cp1" type="password" autocomplete="new-password" maxlength="200" />
+          </div>
+          <div class="field">
+            <label for="cp2">Repeat new password</label><input id="cp2" type="password" autocomplete="new-password" maxlength="200" />
+          </div>
+          <p class="msg ok" id="pw-msg"></p>
+          <button class="primary" id="save-password" type="button">Change password</button>
+
+          <h3 style="margin-top:18px">Blocked users</h3>
+          <ul id="blocked-list"></ul>
+        </div>
+      </aside>
+
+      <div class="chatpane">
+        <div class="pane-empty" id="pane-empty">
+          <div>
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+              <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.8-.9L3 21l1.9-5.6a8.3 8.3 0 0 1-.9-3.9 8.4 8.4 0 0 1 8.5-8.4 8.4 8.4 0 0 1 8.5 8.4z"/>
+            </svg>
+            <div>Pick a chat from the list,<br />or start a new one with a code.</div>
+          </div>
+        </div>
+
+        <div class="room" id="room" hidden>
+          <div class="room-head">
+            <strong id="room-title"></strong>
+            <span class="peer-status" id="peer-status"></span>
+            <span class="status"><span class="dot" id="dot"></span><span id="net">connecting...</span></span>
+            <span id="count"></span>
+        <span class="typing" id="typing"></span>
+            <span class="sp"></span>
+            <select id="room-wall" class="mini" aria-label="Chat wallpaper" title="Chat wallpaper">
+              <option value="">Wallpaper</option>
+              <option value="glow">Glow</option>
+              <option value="plain">Plain</option>
+              <option value="dots">Dots</option>
+              <option value="grid">Grid</option>
+            </select>
+            <button class="ghost" id="members-btn" type="button" hidden aria-expanded="false" aria-controls="members-panel">Members</button>
+            <button class="ghost" id="clear-btn" type="button">Clear</button>
+            <button class="ghost danger" id="block-btn" type="button" hidden>Block</button>
+            <button class="ghost" id="leave" type="button">Close</button>
+          </div>
+          <div id="members-panel" hidden></div>
+          <div id="log" role="log" aria-live="polite"></div>
+          <div class="reply-bar" id="reply-bar" hidden>
+            <span class="reply-text" id="reply-text"></span>
+            <button id="reply-cancel" type="button" aria-label="Cancel reply">×</button>
+          </div>
+          <form class="composer" id="form">
+            <button class="icon-btn" id="emoji-btn" type="button" aria-label="Emoji" aria-expanded="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M8.5 14.5c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2" />
+                <circle cx="9" cy="10" r="0.6" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="10" r="0.6" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+            <button class="icon-btn" id="gif-btn" type="button" aria-label="Send a GIF" aria-expanded="false" aria-controls="gif-panel">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="3" />
+                <path d="M10 9.5v5l4.5-2.5z" />
+              </svg>
+            </button>
+            <input id="input" type="text" maxlength="500" placeholder="Message..." autocomplete="off" aria-label="Message" />
+            <button class="icon-btn" id="mic-btn" type="button" aria-label="Record voice message" title="Record voice message">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
+              </svg>
+            </button>
+            <button class="primary" id="send" type="submit" disabled>Send</button>
+          <div class="rec-bar" id="rec-bar" hidden>
+            <span class="rec-dot"></span>
+            <span id="rec-time">0:00</span>
+            <span style="flex:1"></span>
+            <button class="ghost" id="rec-cancel" type="button">Cancel</button>
+            <button class="primary" id="rec-send" type="button">Send</button>
+          </div>
+          </form>
+          <div id="emoji-panel"></div>
+          <div id="gif-panel" hidden>
+            <input id="gif-search" type="text" placeholder="Search GIFs..." aria-label="Search GIFs" maxlength="60" autocomplete="off" />
+            <div id="gif-grid" class="gif-grid"></div>
+            <p class="gif-credit">Powered by GIPHY</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+<footer>Afterburner &middot; end-to-end encrypted chat</footer>
+
+<script src="emoji-picker.js"></script>
+<script src="avatars.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- config ---------- */
+  var API_BASE = "https://afterburner-chat.afterburnerz.workers.dev";
+  var TURNSTILE_SITE_KEY = "";
+  var RECAPTCHA_SITE_KEY = "6Ld1iU4uAAAAAJhIhXCQXwVHF2Oy2UKMI5SwScOc";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+
+  function fmtCode(code) { return code ? code.slice(0, 3) + "-" + code.slice(3) : ""; }
+  function avatar(id, size) {
+    return window.ABAvatars ? window.ABAvatars.make(id || "a1", size || 24) : document.createTextNode("");
+  }
+  function avatarWithDot(id, size, online) {
+    var wrap = document.createElement("span");
+    wrap.className = "avatar-wrap";
+    wrap.appendChild(avatar(id, size));
+    if (online !== undefined) {
+      var dot = document.createElement("span");
+      dot.className = "pres" + (online ? " on" : "");
+      wrap.appendChild(dot);
+    }
+    return wrap;
+  }
+
+  /* ---------- themes ---------- */
+  var THEMES = [
+    { id: "default", from: "#7cc0ff", to: "#ff9a4d" },
+    { id: "ember", from: "#ff9a4d", to: "#f43f5e" },
+    { id: "matrix", from: "#34d399", to: "#a3e635" },
+    { id: "ocean", from: "#22d3ee", to: "#60a5fa" },
+    { id: "violet", from: "#a78bfa", to: "#f472b6" },
+    { id: "mono", from: "#e6ecff", to: "#6f83a8" },
+  ];
+  function applyTheme(id) {
+    if (id && id !== "default") document.body.dataset.theme = id;
+    else delete document.body.dataset.theme;
+    localStorage.setItem("ab-theme", id || "default");
+  }
+  applyTheme(localStorage.getItem("ab-theme") || "default");
+
+  // ---- look & feel: custom accents, wallpaper, bubble shape, font size ----
+  var LOOK_KEY = "ab-look";
+  var LOOK = { custom: null, wallpaper: "glow", bubble: "round", font: 15.5 };
+  try { Object.assign(LOOK, JSON.parse(localStorage.getItem(LOOK_KEY)) || {}); } catch (e) {}
+
+  function applyLook() {
+    var body = document.body;
+    if (LOOK.custom && LOOK.custom[0] && LOOK.custom[1]) {
+      body.style.setProperty("--accent1", LOOK.custom[0]);
+      body.style.setProperty("--accent2", LOOK.custom[1]);
+      body.style.setProperty("--glow", LOOK.custom[0] + "33");
+    } else {
+      body.style.removeProperty("--accent1");
+      body.style.removeProperty("--accent2");
+      body.style.removeProperty("--glow");
+    }
+    body.style.setProperty("--bubble-r", LOOK.bubble === "sharp" ? "6px" : "14px");
+    body.style.setProperty("--msg-size", LOOK.font + "px");
+    var log = $("log");
+    if (log) log.className = "wp-" + (roomSpec ? (localStorage.getItem("ab-wall-" + roomSpec.room) || LOOK.wallpaper) : LOOK.wallpaper);
+    localStorage.setItem(LOOK_KEY, JSON.stringify(LOOK));
+  }
+  applyLook();
+
+  /* ---------- crypto helpers ---------- */
+  function b64(buf) {
+    var bytes = new Uint8Array(buf), out = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(out);
+  }
+  function unb64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  async function encryptText(key, text) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, enc.encode(text));
+    return { iv: b64(iv), ct: b64(ct) };
+  }
+  async function decryptText(key, e) {
+    var pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(e.iv) }, key, unb64(e.ct));
+    return dec.decode(pt);
+  }
+  async function groupKey(code) {
+    var material = await crypto.subtle.importKey("raw", enc.encode("afterburner-group:" + code), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: enc.encode("ab-group-v1"), iterations: 150000, hash: "SHA-256" },
+      material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function importPriv(jwk) {
+    return crypto.subtle.importKey("jwk", jwk, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveKey"]);
+  }
+  async function importPeer(jwk) {
+    return crypto.subtle.importKey("jwk", jwk, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  }
+
+  /* ---------- session ---------- */
+  var SESSION_KEY = "ab-session";
+  var session = null;
+  var privKeyJwk = null;
+  try { session = JSON.parse(localStorage.getItem(SESSION_KEY)); } catch (e) { session = null; }
+
+  // Encryption keys are stored per account, so one account's key can never
+  // be reused silently by another account on the same browser.
+  async function loadPrivateKey() {
+    privKeyJwk = null;
+    try { privKeyJwk = JSON.parse(localStorage.getItem("ab-key-" + me.code)); } catch (e) {}
+    if (privKeyJwk) return;
+    var legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem("ab-key")); } catch (e) {}
+    if (!legacy) return;
+    // only adopt the old single key if it matches this account's public key
+    try {
+      var mine = await api("/api/user?code=" + encodeURIComponent(me.code));
+      if (mine.user && mine.user.publicKey && mine.user.publicKey.x === legacy.x) {
+        privKeyJwk = legacy;
+        localStorage.setItem("ab-key-" + me.code, JSON.stringify(legacy));
+        localStorage.removeItem("ab-key");
+      }
+    } catch (e) {}
+  }
+
+  function saveSession(s) {
+    session = s;
+    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    else localStorage.removeItem(SESSION_KEY);
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { "content-type": "application/json" };
+    if (session && session.token) headers["authorization"] = "Bearer " + session.token;
+    return fetch(API_BASE + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) {
+          var err = new Error(data.error || ("Request failed (" + r.status + ")"));
+          err.status = r.status;
+          if (r.status === 401 && session && session.token) {
+            saveSession(null);
+            showAuth();
+          }
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  async function ensureKeys() {
+    var mine = null;
+    try {
+      mine = await api("/api/user?code=" + encodeURIComponent(session.user.code));
+    } catch (e) {
+      // network blip: keep what we have; never generate a replacement key on a guess
+      return;
+    }
+    if (privKeyJwk) {
+      // a local key exists - make sure the server has the matching public half
+      if (mine && mine.user && !mine.user.publicKey && privKeyJwk.x && privKeyJwk.y) {
+        try {
+          await api("/api/keys", { method: "POST", body: { publicKey: { kty: "EC", crv: "P-256", x: privKeyJwk.x, y: privKeyJwk.y } } });
+        } catch (e) {}
+      }
+      return;
+    }
+    if (mine && mine.user && mine.user.publicKey) {
+      // Never replace an account's key silently - that would kill old messages.
+      $("app-msg").textContent = "No encryption key on this device - older messages can't be read here.";
+      return;
+    }
+    await generateAndUploadKey();
+  }
+
+  async function generateAndUploadKey() {
+    var kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+    var pub = await crypto.subtle.exportKey("jwk", kp.publicKey);
+    await api("/api/keys", { method: "POST", body: { publicKey: { kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y } } });
+    privKeyJwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+    localStorage.setItem("ab-key-" + me.code, JSON.stringify(privKeyJwk));
+  }
+
+  /* ---------- auth UI ---------- */
+  var mode = "login";
+  var authMsg = $("auth-msg");
+  var captchaToken = "";
+  var captchaWidget = null;
+  var captchaWaiter = null;
+
+  function moveThumb() {
+    var active = document.querySelector(".tabs button.active");
+    var thumb = $("tabs-thumb");
+    if (!active || !thumb) return;
+    var w = Math.round(active.offsetWidth) + "px";
+    if (thumb.style.width !== w) thumb.style.width = w;
+    thumb.style.transform = "translateX(" + (active.offsetLeft - 4) + "px)";
+  }
+  function authError(text) {
+    authMsg.textContent = text;
+    authMsg.classList.remove("shake");
+    void authMsg.offsetWidth;
+    authMsg.classList.add("shake");
+  }
+  function setMode(m) {
+    mode = m;
+    $("tab-login").classList.toggle("active", m === "login");
+    $("tab-register").classList.toggle("active", m === "register");
+    $("tab-login").setAttribute("aria-selected", m === "login");
+    $("tab-register").setAttribute("aria-selected", m === "register");
+    $("auth-btn").textContent = m === "login" ? "Log in" : "Create account";
+    $("auth-title").textContent = m === "login" ? "Welcome back" : "Create your account";
+    $("auth-sub").textContent = m === "login" ? "Log in to your chats." : "It takes about 20 seconds.";
+    $("ap").setAttribute("autocomplete", m === "login" ? "current-password" : "new-password");
+    ["dob-field", "pw2-field", "pw-meter"].forEach(function (id) { $(id).hidden = m === "login"; });
+    $("ap2").value = "";
+    updateStrength();
+    authMsg.textContent = "";
+    moveThumb();
+  }
+  requestAnimationFrame(moveThumb);
+  window.addEventListener("resize", moveThumb);
+  $("tab-login").addEventListener("click", function () { setMode("login"); });
+  $("tab-register").addEventListener("click", function () { setMode("register"); });
+
+  function resetCaptcha() {
+    if (captchaWidget == null) return;
+    if (window.turnstile) window.turnstile.reset(captchaWidget);
+    if (window.grecaptcha) window.grecaptcha.reset(captchaWidget);
+  }
+
+  if (RECAPTCHA_SITE_KEY) {
+    window.abRecaptcha = function () {
+      var note = document.getElementById("captcha-note");
+      if (note) note.hidden = false;
+      captchaWidget = window.grecaptcha.render("captcha", {
+        sitekey: RECAPTCHA_SITE_KEY, theme: "dark", size: "invisible",
+        callback: function (t) {
+          captchaToken = t;
+          if (captchaWaiter) { captchaWaiter(); captchaWaiter = null; }
+        },
+        "expired-callback": function () { captchaToken = ""; },
+      });
+    };
+    var rs = document.createElement("script");
+    rs.src = "https://www.google.com/recaptcha/api.js?onload=abRecaptcha&render=explicit";
+    rs.async = true;
+    document.head.appendChild(rs);
+  } else if (TURNSTILE_SITE_KEY) {
+    window.abTurnstile = function () {
+      captchaWidget = window.turnstile.render("#captcha", {
+        sitekey: TURNSTILE_SITE_KEY, theme: "dark",
+        callback: function (t) { captchaToken = t; },
+        "expired-callback": function () { captchaToken = ""; },
+      });
+    };
+    var ts = document.createElement("script");
+    ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=abTurnstile";
+    ts.async = true;
+    document.head.appendChild(ts);
+  }
+
+  async function getCaptchaToken() {
+    if (!RECAPTCHA_SITE_KEY || !window.grecaptcha || captchaWidget == null) return captchaToken;
+    if (!captchaToken) {
+      await new Promise(function (resolve) {
+        var done = false;
+        var finish = function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        captchaWaiter = finish;
+        var timer = setTimeout(finish, 8000);
+        try {
+          var maybe = window.grecaptcha.execute(captchaWidget);
+          if (maybe && typeof maybe.then === "function") {
+            maybe.then(function (tok) { if (tok) captchaToken = tok; finish(); }, finish);
+          }
+        } catch (err) {
+          captchaWaiter = null;
+          finish();
+        }
+      });
+    }
+    var token = captchaToken;
+    captchaToken = "";
+    if (captchaWidget != null && window.grecaptcha) {
+      try { window.grecaptcha.reset(captchaWidget); } catch (e) {}
+    }
+    return token;
+  }
+
+  /* ---------- password strength ---------- */
+  function passwordScore(pw) {
+    var s = 0;
+    if (pw.length >= 8) s++;
+    if (pw.length >= 12) s++;
+    if (pw.length >= 16) s++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+    if (/\d/.test(pw)) s++;
+    if (/[^A-Za-z0-9]/.test(pw)) s++;
+    return s;
+  }
+  function strengthOf(pw) {
+    if (!pw) return "";
+    var s = passwordScore(pw);
+    return s <= 2 ? "weak" : s <= 4 ? "medium" : "strong";
+  }
+  function updateStrength() {
+    var st = strengthOf($("ap").value);
+    $("meter").className = "meter" + (st ? " " + st : "");
+    var label = $("pw-strength");
+    label.className = "strength" + (st ? " " + st : "");
+    label.textContent = !st ? "Enter a password"
+      : st === "weak" ? "Weak password - try more characters, numbers or symbols"
+      : st === "medium" ? "Medium password - a bit longer would be better"
+      : "Strong password";
+  }
+  $("ap").addEventListener("input", updateStrength);
+
+  var auTimer = null;
+  $("au").addEventListener("input", function () {
+    var hint = $("au-hint");
+    hint.className = "hint";
+    hint.textContent = "";
+    if (mode !== "register") return;
+    var name = $("au").value.trim();
+    if (auTimer) clearTimeout(auTimer);
+    if (!name) return;
+    if (name.length < 3) {
+      hint.textContent = "At least 3 characters";
+      hint.className = "hint err";
+      return;
+    }
+    auTimer = setTimeout(async function () {
+      try {
+        var data = await api("/api/username?name=" + encodeURIComponent(name));
+        if ($("au").value.trim() !== name) return;
+        if (!data.available && data.reason === "format") {
+          hint.textContent = "Only letters, numbers, - and _ (3-20)";
+          hint.className = "hint err";
+        } else {
+          hint.textContent = data.available ? "Username is available" : "Username is already taken";
+          hint.className = "hint " + (data.available ? "ok" : "err");
+        }
+      } catch (e) { /* stay quiet on network errors */ }
+    }, 400);
+  });
+
+  $("auth-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    authMsg.textContent = "";
+    var username = $("au").value.trim();
+    var password = $("ap").value;
+    if (!username || !password) { authError("Enter a username and password."); return; }
+    if (mode === "register" && password !== $("ap2").value) {
+      authError("Passwords don't match.");
+      return;
+    }
+    var body = { username: username, password: password };
+    if (mode === "register") body.dob = $("adob").value;
+
+    $("auth-btn").disabled = true;
+    $("auth-btn").classList.add("loading");
+    try {
+      body.captchaToken = await getCaptchaToken();
+      var data = await api(mode === "login" ? "/api/login" : "/api/register", { method: "POST", body: body });
+      saveSession({ token: data.token, user: data.user });
+      $("ap").value = "";
+      $("auth").classList.add("done");
+      await new Promise(function (resolve) { setTimeout(resolve, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240); });
+      await enterApp();
+    } catch (err) {
+      authError(err.message);
+      resetCaptcha();
+      captchaToken = "";
+    } finally {
+      $("auth-btn").disabled = false;
+      $("auth-btn").classList.remove("loading");
+    }
+  });
+
+  /* ---------- app shell ---------- */
+  var ws = null;
+  var retry = 0;
+  var peerDelivered = 0;
+  var peerSeen = 0;
+  var roomFails = 0;
+  var roomGen = 0;
+  var roomSpec = null;
+  var roomKey = null;
+  var roomLastAt = 0;
+  var serverSkew = 0; // server clock minus local clock, from the last history payload
+  var pendingMode = false;
+  var pollTimer = null;
+  var listTimer = null;
+  var chain = Promise.resolve();
+  var lastDay = null;
+  var typingTimer = null;
+  var lastTypingSent = 0;
+  var convQuery = "";
+  var me = null;
+  var selectedAvatar = null;
+  var activeRoom = null;
+
+  async function enterApp() {
+    try {
+      var data = await api("/api/me");
+      me = data.user;
+      saveSession({ token: session.token, user: { code: me.code, username: me.username } });
+    } catch (e) {
+      if (e && e.status === 401) {
+        saveSession(null);
+        showAuth();
+        return;
+      }
+      // network hiccup: keep the session and the cached user
+      if (!me) me = session.user;
+    }
+    await loadPrivateKey();
+    await ensureKeys().catch(function () {});
+    $("auth").hidden = true;
+    $("auth").classList.remove("done");
+    $("app-wrap").hidden = false;
+    $("app-wrap").classList.remove("enter");
+    void $("app-wrap").offsetWidth;
+    $("app-wrap").classList.add("enter");
+    renderMe();
+    loadConversations().catch(function () {});
+    loadRequests().catch(function () {});
+    maybeShowTour();
+    if (listTimer) clearInterval(listTimer);
+    listTimer = setInterval(function () {
+      if ($("app-wrap").hidden) return;
+      loadConversations().catch(function () {});
+      loadRequests().catch(function () {});
+    }, 15000);
+  }
+
+  function renderMe() {
+    $("me-name").textContent = me.username;
+    $("me-code").textContent = fmtCode(me.code);
+    $("me-avatar").replaceChildren(avatar(me.avatar, 30));
+    $("prof-avatar").replaceChildren(avatar(me.avatar, 52));
+    $("prof-name").textContent = me.username;
+    $("prof-code").textContent = fmtCode(me.code);
+    $("prof-bio").textContent = me.bio || "No bio yet.";
+    $("bio").value = me.bio || "";
+    selectedAvatar = me.avatar || "a1";
+    renderBlocked();
+  }
+
+  function showAuth() {
+    $("auth").hidden = false;
+    $("app-wrap").hidden = true;
+    if (listTimer) { clearInterval(listTimer); listTimer = null; }
+    closeRoom();
+    requestAnimationFrame(moveThumb);
+  }
+
+  $("logout").addEventListener("click", function () {
+    api("/api/logout", { method: "POST" }).catch(function () {});
+    saveSession(null);
+    me = null;
+    showAuth();
+  });
+
+  $("me-code").addEventListener("click", function () {
+    var code = fmtCode(me.code);
+    navigator.clipboard && navigator.clipboard.writeText(code);
+    $("me-code").textContent = "copied!";
+    setTimeout(function () { $("me-code").textContent = code; }, 900);
+  });
+
+  function normCode(v) { return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+  function pinnedRooms() {
+    try { return JSON.parse(localStorage.getItem("ab-pins")) || []; } catch (e) { return []; }
+  }
+  function togglePin(room) {
+    var pins = pinnedRooms();
+    var i = pins.indexOf(room);
+    if (i >= 0) pins.splice(i, 1); else pins.push(room);
+    localStorage.setItem("ab-pins", JSON.stringify(pins));
+  }
+  var lastConvs = [];
+  var pendingFwd = null;
+  function appMsg(text) {
+    var el = $("app-msg");
+    if (el) { el.textContent = text || ""; }
+  }
+
+  /* ---------- conversation list ---------- */
+  async function loadConversations() {
+    if (!session || !session.token) return;
+    var data = await api("/api/conversations");
+    var unread = data.conversations.filter(function (c) { return c.unread; }).length;
+    var railBadge = $("rail-unread");
+    if (railBadge) {
+      railBadge.hidden = !unread;
+      railBadge.textContent = unread > 9 ? "9+" : String(unread);
+    }
+    document.title = (unread ? "(" + unread + ") " : "") + "Chat - Afterburner";
+    lastConvs = data.conversations;
+    var list = $("conv-list");
+    list.textContent = "";
+    if (!data.conversations.length) {
+      var li = document.createElement("li");
+      li.className = "empty-list";
+      li.textContent = "No chats yet. Enter a friend's code above, or join a group.";
+      list.appendChild(li);
+      return;
+    }
+    var pins = pinnedRooms();
+    data.conversations.slice().sort(function (a, b) {
+      return (pins.indexOf(b.room) >= 0) - (pins.indexOf(a.room) >= 0);
+    }).forEach(function (c) {
+      var li = document.createElement("li");
+      li.className = "conv" + (activeRoom === c.room ? " active" : "");
+      li.tabIndex = 0;
+      li.setAttribute("role", "button");
+      li.appendChild(c.type === "dm" ? avatarWithDot(c.avatar, 40, c.online) : avatarWithDot(c.avatar, 40));
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var name = document.createElement("div");
+      name.className = "name";
+      name.textContent = c.username;
+      var sub = document.createElement("div");
+      sub.className = "sub";
+      sub.textContent = c.type === "dm" ? (c.online ? "online" : "offline") + " - " + fmtCode(c.code) : "group - " + fmtCode(c.code);
+      meta.appendChild(name);
+      meta.appendChild(sub);
+      var right = document.createElement("div");
+      right.className = "right";
+      if (c.lastAt) {
+        var time = document.createElement("span");
+        time.className = "time";
+        time.textContent = new Date(c.lastAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        right.appendChild(time);
+      }
+      if (c.unread) {
+        var badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = "new";
+        right.appendChild(badge);
+      }
+      var isPinned = pins.indexOf(c.room) >= 0;
+      var pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = "pin-btn" + (isPinned ? " on" : "");
+      pinBtn.setAttribute("aria-label", isPinned ? "Unpin chat" : "Pin chat");
+      pinBtn.title = isPinned ? "Unpin chat" : "Pin chat";
+      pinBtn.textContent = "📌";
+      pinBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        togglePin(c.room);
+        loadConversations();
+      });
+      right.appendChild(pinBtn);
+      li.appendChild(meta);
+      li.appendChild(right);
+      function open() {
+        if (c.type === "dm") openRoom({ peer: c.code, peerName: c.username, title: "Chat with " + c.username, room: c.room });
+        else openRoom({ group: c.code, title: c.username, room: c.room });
+      }
+      li.addEventListener("click", open);
+      li.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      list.appendChild(li);
+    });
+    filterConversations();
+  }
+
+  function filterConversations() {
+    document.querySelectorAll("#conv-list .conv").forEach(function (li) {
+      li.style.display = connText(li).includes(convQuery) ? "" : "none";
+    });
+  }
+  function connText(li) { return li.textContent.toLowerCase(); }
+  $("conv-search").addEventListener("input", function () {
+    convQuery = this.value.trim().toLowerCase();
+    filterConversations();
+  });
+
+  /* ---------- requests ---------- */
+  async function loadRequests() {
+    if (!session || !session.token) return;
+    var data = await api("/api/requests");
+    var list = $("req-list");
+    list.textContent = "";
+    $("requests").hidden = !data.requests.length;
+    data.requests.forEach(function (req) {
+      var li = document.createElement("li");
+      li.appendChild(avatar(req.avatar, 22));
+      var name = document.createElement("span");
+      name.className = "name";
+      name.textContent = req.username;
+      var sp = document.createElement("span");
+      sp.className = "sp";
+      var yes = document.createElement("button");
+      yes.type = "button";
+      yes.className = "primary";
+      yes.textContent = "Approve";
+      yes.style.padding = "4px 10px";
+      yes.style.fontSize = "12px";
+      yes.addEventListener("click", function () { answerRequest(req.code, "approve"); });
+      var no = document.createElement("button");
+      no.type = "button";
+      no.className = "ghost";
+      no.textContent = "Decline";
+      no.style.padding = "4px 10px";
+      no.style.fontSize = "12px";
+      no.addEventListener("click", function () { answerRequest(req.code, "deny"); });
+      li.appendChild(name);
+      li.appendChild(sp);
+      li.appendChild(yes);
+      li.appendChild(no);
+      list.appendChild(li);
+    });
+  }
+
+  function answerRequest(code, action) {
+    api("/api/requests", { method: "POST", body: { code: code, action: action } })
+      .then(function () {})
+      .catch(function (err) { appMsg(err.message); })
+      .finally(function () { loadRequests().catch(function () {}); });
+  }
+
+  /* ---------- settings ---------- */
+  function toggleSettings() {
+    var box = $("settings");
+    box.hidden = !box.hidden;
+    $("profile-btn").setAttribute("aria-expanded", box.hidden ? "false" : "true");
+    document.querySelector(".sidebar").classList.toggle("settings-open", !box.hidden);
+    if (!box.hidden) {
+      selectedAvatar = me.avatar || "a1";
+      renderAvatarGrid();
+      renderThemeGrid();
+      renderBlocked();
+      $("look-wall").value = LOOK.wallpaper;
+      $("look-bubble").value = LOOK.bubble;
+      $("look-font").value = LOOK.font;
+      $("font-val").textContent = LOOK.font;
+      if (LOOK.custom) {
+        $("accent-1").value = LOOK.custom[0];
+        $("accent-2").value = LOOK.custom[1];
+      }
+    }
+  }
+  $("profile-btn").addEventListener("click", toggleSettings);
+  $("settings-back").addEventListener("click", function () {
+    if (!$("settings").hidden) toggleSettings();
+  });
+
+  $("apply-accent").addEventListener("click", function () {
+    LOOK.custom = [$("accent-1").value, $("accent-2").value];
+    applyLook();
+  });
+  $("reset-accent").addEventListener("click", function () {
+    LOOK.custom = null;
+    applyLook();
+  });
+  $("look-wall").addEventListener("change", function () { LOOK.wallpaper = this.value; applyLook(); });
+  $("look-bubble").addEventListener("change", function () { LOOK.bubble = this.value; applyLook(); });
+  $("look-font").addEventListener("input", function () {
+    LOOK.font = Number(this.value);
+    $("font-val").textContent = this.value;
+    applyLook();
+  });
+
+  var TOUR_VERSION = 3;
+  function maybeShowTour() {
+    var key = "ab-tour-" + me.code;
+    if (Number(localStorage.getItem(key) || 0) >= TOUR_VERSION) return;
+    var slot = $("tour-slot");
+    slot.textContent = "";
+    var box = document.createElement("div");
+    box.className = "onboard";
+    box.style.margin = "10px 14px";
+    box.style.padding = "14px";
+    var h = document.createElement("h3");
+    h.textContent = "Quick tour";
+    box.appendChild(h);
+    var ul = document.createElement("ul");
+    ul.className = "tour";
+    [
+      "Your chats and groups appear in this list.",
+      "Enter a friend's code to start a chat - they approve once.",
+      "Profile: avatar, chat theme, bio and password.",
+      "Messages are end-to-end encrypted - never share personal details.",
+    ].forEach(function (text) {
+      var li = document.createElement("li");
+      li.textContent = text;
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    var row = document.createElement("div");
+    row.className = "row";
+    var open = document.createElement("button");
+    open.type = "button";
+    open.className = "primary";
+    open.textContent = "Open profile";
+    var done = document.createElement("button");
+    done.type = "button";
+    done.className = "ghost";
+    done.textContent = "Got it";
+    function dismiss() {
+      slot.textContent = "";
+      localStorage.setItem(key, String(TOUR_VERSION));
+    }
+    open.addEventListener("click", function () {
+      dismiss();
+      if ($("settings").hidden) toggleSettings();
+      $("settings").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    done.addEventListener("click", dismiss);
+    row.appendChild(open);
+    row.appendChild(done);
+    box.appendChild(row);
+    slot.appendChild(box);
+  }
+
+  var avatarFam = "all";
+  function renderAvatarFamilies() {
+    var box = $("avatar-fams");
+    box.textContent = "";
+    [{ id: "all", label: "All" }].concat(window.ABAvatars.FAMILIES).forEach(function (f) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = f.label;
+      b.setAttribute("aria-pressed", avatarFam === f.id ? "true" : "false");
+      b.addEventListener("click", function () {
+        avatarFam = f.id;
+        renderAvatarGrid();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function renderAvatarGrid() {
+    var grid = $("avatar-grid");
+    grid.textContent = "";
+    renderAvatarFamilies();
+    window.ABAvatars.PRESETS.filter(function (p) {
+      return avatarFam === "all" || window.ABAvatars.family(p.id) === avatarFam;
+    }).forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "avatar-opt" + (p.id === selectedAvatar ? " sel" : "");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", p.id === selectedAvatar ? "true" : "false");
+      b.setAttribute("aria-label", window.ABAvatars.family(p.id) + " avatar " + p.id);
+      b.appendChild(window.ABAvatars.make(p.id, 34));
+      b.addEventListener("click", function () {
+        selectedAvatar = p.id;
+        $("prof-avatar").replaceChildren(avatar(selectedAvatar, 52));
+        renderAvatarGrid();
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  $("avatar-shuffle").addEventListener("click", function () {
+    selectedAvatar = window.ABAvatars.randomId();
+    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 52));
+    renderAvatarGrid();
+  });
+
+  function renderThemeGrid() {
+    var grid = $("theme-grid");
+    grid.textContent = "";
+    var current = localStorage.getItem("ab-theme") || "default";
+    THEMES.forEach(function (th) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "theme-opt" + (th.id === current ? " sel" : "");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", th.id === current ? "true" : "false");
+      b.setAttribute("aria-label", "Theme " + th.id);
+      b.style.background = "linear-gradient(90deg, " + th.from + ", " + th.to + ")";
+      b.addEventListener("click", function () {
+        applyTheme(th.id);
+        LOOK.custom = null;
+        applyLook();
+        renderThemeGrid();
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  $("save-profile").addEventListener("click", function () {
+    $("profile-msg").textContent = "";
+    api("/api/profile", { method: "POST", body: { bio: $("bio").value, avatar: selectedAvatar || "" } })
+      .then(function (data) {
+        me.bio = data.profile.bio;
+        me.avatar = data.profile.avatar;
+        renderMe();
+        $("profile-msg").textContent = "Saved.";
+      })
+      .catch(function (err) { $("profile-msg").textContent = err.message; });
+  });
+
+  $("save-password").addEventListener("click", async function () {
+    var msg = $("pw-msg");
+    msg.className = "msg err";
+    msg.textContent = "";
+    if ($("cp1").value !== $("cp2").value) { msg.textContent = "New passwords don't match."; return; }
+    try {
+      await api("/api/password", { method: "POST", body: { current: $("cp0").value, next: $("cp1").value } });
+      msg.className = "msg ok";
+      msg.textContent = "Password changed. Other devices were logged out.";
+      $("cp0").value = ""; $("cp1").value = ""; $("cp2").value = "";
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  });
+
+  function renderBlocked() {
+    var list = $("blocked-list");
+    list.textContent = "";
+    var blocked = (me && me.blocked) || [];
+    if (!blocked.length) {
+      var li = document.createElement("li");
+      li.textContent = "Nobody blocked.";
+      li.style.fontFamily = "inherit";
+      list.appendChild(li);
+      return;
+    }
+    blocked.forEach(function (code) {
+      var li = document.createElement("li");
+      li.textContent = fmtCode(code);
+      var sp = document.createElement("span");
+      sp.className = "sp";
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ghost";
+      b.textContent = "Unblock";
+      b.addEventListener("click", function () {
+        api("/api/block", { method: "POST", body: { code: code, action: "unblock" } })
+          .then(function () { return api("/api/me"); })
+          .then(function (data) { me = data.user; renderMe(); })
+          .catch(function (err) { appMsg(err.message); });
+      });
+      li.appendChild(sp);
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+  }
+
+  /* ---------- room ---------- */
+  var log = $("log");
+  var dot = $("dot");
+  var net = $("net");
+  var count = $("count");
+
+  function addSystem(text) {
+    var el = document.createElement("div");
+    el.className = "sys";
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function hiddenSet() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem("ab-hidden-" + (roomSpec && roomSpec.room))) || []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+  function hideMessage(id) {
+    if (!roomSpec) return;
+    var s = hiddenSet();
+    s.add(id);
+    localStorage.setItem("ab-hidden-" + roomSpec.room, JSON.stringify([...s]));
+  }
+  function closeMsgMenu() {
+    var old = document.getElementById("msg-menu-pop");
+    if (old) old.remove();
+  }
+  function openMsgMenu(bubble, m) {
+    var already = bubble.querySelector(".msg-menu-pop");
+    closeMsgMenu();
+    if (already) return;
+    var menu = document.createElement("div");
+    menu.className = "msg-menu-pop";
+    menu.id = "msg-menu-pop";
+    var delMe = document.createElement("button");
+    delMe.type = "button";
+    delMe.textContent = "Delete for me";
+    delMe.addEventListener("click", function () {
+      hideMessage(m.id);
+      bubble.remove();
+      closeMsgMenu();
+    });
+    menu.appendChild(delMe);
+    if (bubble.dataset.plain) {
+      var copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy";
+      copyBtn.addEventListener("click", function () {
+        closeMsgMenu();
+        var done = navigator.clipboard ? navigator.clipboard.writeText(bubble.dataset.plain) : Promise.reject(new Error("no clipboard"));
+        done.then(function () { appMsg("Copied."); }).catch(function () { appMsg("Could not copy."); });
+      });
+      menu.appendChild(copyBtn);
+    }
+    var replyBtn = document.createElement("button");
+    replyBtn.type = "button";
+    replyBtn.textContent = "Reply";
+    replyBtn.addEventListener("click", function () {
+      replyTo = {
+        id: m.id || "",
+        name: m.code === me.code ? "You" : (m.name || "?"),
+        snippet: (bubble.dataset.plain || "").slice(0, 90)
+      };
+      var rt = $("reply-text");
+      rt.textContent = "";
+      var rb = document.createElement("b");
+      rb.textContent = replyTo.name;
+      rt.appendChild(rb);
+      rt.appendChild(document.createTextNode(" " + replyTo.snippet));
+      $("reply-bar").hidden = false;
+      $("input").focus();
+      closeMsgMenu();
+    });
+    menu.appendChild(replyBtn);
+    var fwdBtn = document.createElement("button");
+    fwdBtn.type = "button";
+    fwdBtn.textContent = "Forward";
+    fwdBtn.addEventListener("click", function () {
+      closeMsgMenu();
+      showForwardPicker(bubble.dataset.plain || "");
+    });
+    menu.appendChild(fwdBtn);
+    var reactRow = document.createElement("div");
+    reactRow.className = "react-row";
+    ["👍", "❤️", "😂", "😮", "😢", "🔥"].forEach(function (emoji) {
+      var rb = document.createElement("button");
+      rb.type = "button";
+      rb.textContent = emoji;
+      rb.setAttribute("aria-label", "React with " + emoji);
+      rb.addEventListener("click", function () {
+        if (!roomKey || !ws || ws.readyState !== 1) return;
+        var mine = bubble._reactions && bubble._reactions[me.code];
+        var remove = mine === emoji;
+        encryptText(roomKey, remove ? "" : emoji).then(function (e2) {
+          ws.send(JSON.stringify({ type: "react", to: m.id, e: e2, remove: remove }));
+        }).catch(function () {});
+        closeMsgMenu();
+      });
+      reactRow.appendChild(rb);
+    });
+    menu.appendChild(reactRow);
+    if (m.code === me.code && Date.now() + serverSkew - (m.at || 0) < 24 * 3600 * 1000) {
+      var delAll = document.createElement("button");
+      delAll.type = "button";
+      delAll.className = "danger";
+      delAll.textContent = "Delete for everyone";
+      delAll.addEventListener("click", function () {
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "delete", id: m.id }));
+        closeMsgMenu();
+      });
+      menu.appendChild(delAll);
+    }
+    bubble.appendChild(menu);
+    setTimeout(function () { if (menu.parentNode) menu.remove(); }, 5000);
+  }
+
+  function fmtDur(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+  async function audioPeaks(buf, bars) {
+    try {
+      var ac = new (window.AudioContext || window.webkitAudioContext)();
+      var decoded = await ac.decodeAudioData(buf.slice(0));
+      await ac.close();
+      var ch = decoded.getChannelData(0);
+      var step = Math.max(1, Math.floor(ch.length / bars));
+      var peaks = [];
+      for (var i = 0; i < bars; i++) {
+        var max = 0;
+        for (var j = 0; j < step; j++) max = Math.max(max, Math.abs(ch[i * step + j] || 0));
+        peaks.push(max);
+      }
+      var top = Math.max.apply(null, peaks) || 1;
+      return peaks.map(function (p) { return Math.max(0.15, p / top); });
+    } catch (e) {
+      // not decodable (e.g. test data) - deterministic placeholder pattern
+      var seed = 7;
+      return Array.from({ length: bars }, function () {
+        seed = (seed * 9301 + 49297) % 233280;
+        return 0.25 + (seed / 233280) * 0.75;
+      });
+    }
+  }
+
+  async function buildAudioPlayer(raw, mime, dur) {
+    var audio = document.createElement("audio");
+    audio.preload = "metadata";
+    audio.src = URL.createObjectURL(new Blob([raw], { type: mime }));
+    audio.style.display = "none";
+
+    var BARS = 36;
+    var peaks = await audioPeaks(raw, BARS);
+    var wrap = document.createElement("div");
+    wrap.className = "vaudio";
+
+    function svgIcon(isPlay) {
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "18");
+      svg.setAttribute("height", "18");
+      svg.setAttribute("aria-hidden", "true");
+      var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("fill", "currentColor");
+      p.setAttribute("d", isPlay ? "M7 4v16l13-8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
+      svg.appendChild(p);
+      return svg;
+    }
+
+    var play = document.createElement("button");
+    play.type = "button";
+    play.className = "vplay";
+    play.setAttribute("aria-label", "Play voice message");
+    play.appendChild(svgIcon(true));
+
+    var wave = document.createElement("div");
+    wave.className = "vwave";
+    wave.setAttribute("title", "Seek");
+    var bars = peaks.map(function (p) {
+      var s = document.createElement("span");
+      s.style.height = Math.round(p * 26) + "px";
+      wave.appendChild(s);
+      return s;
+    });
+
+    var time = document.createElement("span");
+    time.className = "vtime";
+    time.textContent = fmtDur(dur);
+
+    var speed = document.createElement("button");
+    speed.type = "button";
+    speed.className = "vspeed";
+    speed.textContent = "1x";
+    speed.setAttribute("aria-label", "Playback speed");
+
+    wrap.appendChild(play);
+    wrap.appendChild(wave);
+    wrap.appendChild(time);
+    wrap.appendChild(speed);
+    wrap.appendChild(audio);
+
+    play.addEventListener("click", function () {
+      if (audio.paused) audio.play().catch(function () {}); else audio.pause();
+    });
+    audio.addEventListener("play", function () { play.replaceChildren(svgIcon(false)); });
+    audio.addEventListener("pause", function () { play.replaceChildren(svgIcon(true)); });
+    audio.addEventListener("loadedmetadata", function () {
+      if (isFinite(audio.duration)) { time.textContent = fmtDur(audio.duration); }
+    });
+    audio.addEventListener("timeupdate", function () {
+      var f = audio.duration ? audio.currentTime / audio.duration : 0;
+      bars.forEach(function (b, i) { b.classList.toggle("played", i / BARS < f); });
+      if (isFinite(audio.duration)) time.textContent = fmtDur(audio.duration - audio.currentTime);
+    });
+    audio.addEventListener("ended", function () {
+      bars.forEach(function (b) { b.classList.remove("played"); });
+      time.textContent = fmtDur(dur);
+    });
+    speed.addEventListener("click", function () {
+      var rates = [1, 1.5, 2];
+      var next = rates[(rates.indexOf(audio.playbackRate) + 1) % rates.length] || 1;
+      audio.playbackRate = next;
+      speed.textContent = next + "x";
+    });
+    wave.addEventListener("click", function (e) {
+      var rect = wave.getBoundingClientRect();
+      var f = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      if (isFinite(audio.duration)) audio.currentTime = f * audio.duration;
+    });
+    return wrap;
+  }
+
+  async function addMessage(m) {
+    var mineMsg = m.code === me.code;
+    if (m.at) {
+      var day = new Date(m.at).toDateString();
+      if (day !== lastDay) {
+        lastDay = day;
+        var today = new Date().toDateString();
+        var yest = new Date(Date.now() - 86400000).toDateString();
+        addSystem(day === today ? "Today" : day === yest ? "Yesterday" : new Date(m.at).toLocaleDateString());
+      }
+    }
+    var el = document.createElement("div");
+    el.className = "bubble" + (mineMsg ? " mine" : "");
+    if (m.id) el.dataset.id = m.id;
+    if (!mineMsg) {
+      var who = document.createElement("div");
+      who.className = "who";
+      who.appendChild(avatar(m.avatar, 14));
+      who.appendChild(document.createTextNode(m.name));
+      el.appendChild(who);
+    }
+    var failed = false;
+    if (m.deleted) {
+      var delBody = document.createElement("div");
+      delBody.className = "body deleted";
+      delBody.textContent = "This message was deleted";
+      el.appendChild(delBody);
+    } else if (m.a) {
+      try {
+        if (!roomKey) throw new Error("no key");
+        var raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(m.a.iv) }, roomKey, unb64(m.a.ct));
+        el.appendChild(await buildAudioPlayer(raw, m.a.mime || "audio/webm", m.a.dur || 0));
+      } catch (err) {
+        failed = true;
+        el.appendChild(document.createTextNode("[can't decrypt voice message]"));
+      }
+    } else {
+      var text;
+      try {
+        if (!roomKey || !m.e) throw new Error("no key");
+        text = await decryptText(roomKey, m.e);
+      } catch (err) {
+        failed = true;
+        text = "[can't decrypt this message]";
+        el.title = String(err && err.message || err);
+      }
+      var quote = null;
+      var fwdFlag = false;
+      if (!failed) {
+        try {
+          var env = JSON.parse(text);
+          if (env && env.v === 1 && typeof env.t === "string") {
+            var qv = env.q;
+            if (qv && (typeof qv !== "object" || typeof qv.name !== "string" || typeof qv.snippet !== "string")) qv = null;
+            quote = qv; fwdFlag = env.fwd === true; text = env.t;
+          }
+        } catch (e2) { /* plain text */ }
+      }
+      var body = document.createElement("div");
+      body.className = "body";
+      var gif = !failed && /^gif:(https:\/\/media\d*\.giphy\.com\/[^\s"]+)$/.exec(text);
+      if (gif) {
+        var gimg = document.createElement("img");
+        gimg.className = "gif-img";
+        gimg.src = gif[1];
+        gimg.alt = "GIF";
+        gimg.loading = "lazy";
+        body.appendChild(gimg);
+      } else {
+        body.textContent = text;
+      }
+      if (fwdFlag) {
+        var fl = document.createElement("div");
+        fl.className = "fwd-label";
+        fl.textContent = "Forwarded";
+        el.appendChild(fl);
+      }
+      if (quote && quote.name) {
+        var q = document.createElement("div");
+        q.className = "quote";
+        var qb = document.createElement("b");
+        qb.textContent = quote.name;
+        q.appendChild(qb);
+        q.appendChild(document.createTextNode(" " + (quote.snippet || "")));
+        el.appendChild(q);
+      }
+      el.dataset.plain = text;
+      el.appendChild(body);
+    }
+    var meta = document.createElement("div");
+    meta.className = "meta";
+    var bits = [];
+    if (!failed) bits.push("encrypted");
+    if (m.at) bits.push(new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    meta.textContent = bits.join(" · ");
+    el.appendChild(meta);
+    if (mineMsg && m.at) {
+      el.dataset.at = String(m.at);
+      var ticks = document.createElement("span");
+      ticks.className = "ticks";
+      ticks.textContent = "✓";
+      meta.appendChild(document.createTextNode(" "));
+      meta.appendChild(ticks);
+    }
+    if (m.id) {
+      var menuBtn = document.createElement("button");
+      menuBtn.type = "button";
+      menuBtn.className = "msg-menu";
+      menuBtn.setAttribute("aria-label", "Message options");
+      menuBtn.textContent = "⋯";
+      menuBtn.addEventListener("click", function () { openMsgMenu(el, m); });
+      el.appendChild(menuBtn);
+    }
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function setStatus(state, text) {
+    dot.className = "dot" + (state ? " " + state : "");
+    net.textContent = text;
+  }
+
+  function markRead() {
+    if (!roomSpec || !roomSpec.room || !roomLastAt) return;
+    api("/api/read", { method: "POST", body: { room: roomSpec.room, at: roomLastAt } }).catch(function () {});
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "seen", at: roomLastAt }));
+  }
+  function ackDelivered() {
+    if (ws && ws.readyState === 1 && roomLastAt) ws.send(JSON.stringify({ type: "ack", at: roomLastAt }));
+  }
+  function markDeleted(el) {
+    if (el.querySelector(".deleted")) return;
+    var menuBtn = el.querySelector(".msg-menu");
+    if (menuBtn) menuBtn.remove();
+    [...el.children].forEach(function (child) {
+      if (!child.classList.contains("meta") && !child.classList.contains("who")) child.remove();
+    });
+    var ph = document.createElement("div");
+    ph.className = "body deleted";
+    ph.textContent = "This message was deleted";
+    el.insertBefore(ph, el.querySelector(".meta"));
+    delete el.dataset.plain;
+  }
+  function updateTicks() {
+    document.querySelectorAll("#log .bubble.mine[data-at]").forEach(function (el) {
+      var at = Number(el.dataset.at) || 0;
+      var t = el.querySelector(".ticks");
+      if (!t) return;
+      if (at <= peerSeen) { t.textContent = "✓✓"; t.className = "ticks seen"; t.title = "seen"; }
+      else if (at <= peerDelivered) { t.textContent = "✓✓"; t.className = "ticks"; t.title = "delivered"; }
+      else { t.textContent = "✓"; t.className = "ticks"; t.title = "sent"; }
+    });
+  }
+  var replyTo = null;
+  $("reply-cancel").addEventListener("click", function () {
+    replyTo = null;
+    $("reply-bar").hidden = true;
+  });
+  function applyReaction(el, code, emoji) {
+    if (!el) return;
+    if (!el._reactions) el._reactions = {};
+    if (emoji) el._reactions[code] = emoji; else delete el._reactions[code];
+    var box = el.querySelector(".reactions");
+    if (!box) { box = document.createElement("div"); box.className = "reactions"; el.appendChild(box); }
+    box.textContent = "";
+    Object.keys(el._reactions).forEach(function (c) {
+      var chip = document.createElement("span");
+      chip.textContent = el._reactions[c];
+      chip.title = c;
+      box.appendChild(chip);
+    });
+    if (!box.children.length) box.remove();
+  }
+  async function sendText(text) {
+    var sock = ws;
+    var key = roomKey;
+    if (!sock || sock.readyState !== 1 || !key) return;
+    var payload = await encryptText(key, text);
+    if (sock !== ws || sock.readyState !== 1) return;
+    sock.send(JSON.stringify({ type: "msg", e: payload }));
+  }
+  function showForwardPicker(text) {
+    var old = document.getElementById("fwd-picker");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "fwd-picker";
+    box.className = "fwd-picker";
+    var card = document.createElement("div");
+    card.className = "fwd-card";
+    var h = document.createElement("h3");
+    h.textContent = "Forward to";
+    card.appendChild(h);
+    if (!lastConvs.length) {
+      var none = document.createElement("p");
+      none.textContent = "No chats yet.";
+      card.appendChild(none);
+    }
+    lastConvs.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = c.username + (c.type === "dm" ? " - " + fmtCode(c.code) : " - group");
+      b.addEventListener("click", function () {
+        box.remove();
+        pendingFwd = { room: c.room, text: text };
+        if (c.type === "dm") openRoom({ peer: c.code, peerName: c.username, title: "Chat with " + c.username, room: c.room });
+        else openRoom({ group: c.code, title: c.username, room: c.room });
+      });
+      card.appendChild(b);
+    });
+    var cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", function () { box.remove(); });
+    card.appendChild(cancel);
+    box.appendChild(card);
+    box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
+    document.body.appendChild(box);
+  }
+  function showProfile(code, name) {
+    var old = document.getElementById("profile-card");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "profile-card";
+    box.className = "fwd-picker";
+    var card = document.createElement("div");
+    card.className = "fwd-card";
+    box.appendChild(card);
+    box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
+    document.body.appendChild(box);
+
+    var head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:12px";
+    var av = document.createElement("span");
+    var who = document.createElement("div");
+    var nm = document.createElement("div");
+    nm.style.cssText = "font-weight:700;font-size:16px";
+    nm.textContent = name || "User";
+    var cd = document.createElement("div");
+    cd.style.cssText = "font-family:Consolas,monospace;color:var(--accent1);font-size:13px;margin-top:2px";
+    cd.textContent = fmtCode(code);
+    who.appendChild(nm);
+    who.appendChild(cd);
+    head.appendChild(av);
+    head.appendChild(who);
+    card.appendChild(head);
+
+    var st = document.createElement("p");
+    st.style.cssText = "font-size:12px;color:var(--dim)";
+    st.textContent = $("peer-status").textContent || "";
+    card.appendChild(st);
+
+    var bio = document.createElement("p");
+    bio.style.cssText = "color:var(--muted);font-size:14px;line-height:1.5;min-height:20px";
+    bio.textContent = "Loading...";
+    card.appendChild(bio);
+
+    var close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.addEventListener("click", function () { box.remove(); });
+    card.appendChild(close);
+
+    api("/api/user?code=" + encodeURIComponent(code)).then(function (data) {
+      var u = data.user || {};
+      av.replaceChildren(avatar(u.avatar || "a1", 46));
+      nm.textContent = u.username || name || "User";
+      bio.textContent = u.bio || "No bio yet.";
+    }).catch(function (err) {
+      bio.textContent = err.message || "Could not load profile.";
+    });
+  }
+  $("room-title").addEventListener("click", function () {
+    if (roomSpec && roomSpec.peer) showProfile(roomSpec.peer, roomSpec.peerName);
+  });
+
+  async function openRoom(spec) {
+    closeRoom();
+    roomSpec = spec;
+    roomGen++;
+    chain = Promise.resolve();
+    activeRoom = spec.room;
+    roomLastAt = 0;
+    roomFails = 0;
+    retry = 0;
+    peerDelivered = 0;
+    peerSeen = 0;
+    $("peer-status").textContent = spec.peer ? "connecting..." : "";
+    replyTo = null;
+    $("reply-bar").hidden = true;
+    lastDay = null;
+    log.textContent = "";
+    count.textContent = "";
+    $("pane-empty").hidden = true;
+    $("room").hidden = false;
+    $("room-title").textContent = spec.title;
+    $("block-btn").hidden = !spec.peer;
+    $("members-btn").hidden = !spec.group;
+    $("members-panel").hidden = true;
+    var roomWall = localStorage.getItem("ab-wall-" + spec.room) || "";
+    $("room-wall").value = roomWall;
+    log.className = "wp-" + (roomWall || LOOK.wallpaper);
+    document.body.classList.add("room-open");
+
+    var key = null;
+    try {
+      if (spec.group) {
+        key = await groupKey(spec.group);
+      } else {
+        if (!privKeyJwk) throw new Error("No encryption key on this device - log in again.");
+        var lookup = await api("/api/user?code=" + encodeURIComponent(spec.peer));
+        if (!lookup.user.publicKey) throw new Error("That user hasn't set up encryption yet.");
+        var priv = await importPriv(privKeyJwk);
+        var pub = await importPeer(lookup.user.publicKey);
+        key = await crypto.subtle.deriveKey({ name: "ECDH", public: pub }, priv, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      }
+    } catch (err) {
+      if (roomSpec === spec) {
+        roomKey = null;
+        addSystem(err.message);
+      }
+      return;
+    }
+    if (roomSpec !== spec) return; // another room was opened meanwhile
+    roomKey = key;
+    connect();
+    loadConversations().catch(function () {});
+  }
+
+  var reconnectTimer = null;
+  function connect() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    setStatus("", "connecting...");
+    var spec = roomSpec;
+    var gen = roomGen;
+    api("/api/wsticket", { method: "POST" }).then(function (data) {
+      if (!spec || roomSpec !== spec || gen !== roomGen) return; // room changed meanwhile
+      var q = "ticket=" + encodeURIComponent(data.ticket);
+      if (spec.peer) q += "&peer=" + encodeURIComponent(spec.peer);
+      if (spec.group) q += "&group=" + encodeURIComponent(spec.group);
+      var url = API_BASE.replace(/^https:/, "wss:").replace(/^http:/, "ws:") + "/ws?" + q;
+      var sock;
+      try {
+        sock = new WebSocket(url);
+      } catch (e) {
+        setStatus("off", "offline");
+        return;
+      }
+      attachSocket(sock, gen);
+    }).catch(function () {
+      setStatus("off", "offline");
+    });
+  }
+
+  function attachSocket(sock, gen) {
+    ws = sock;
+    var opened = false;
+    sock.onopen = function () {
+      if (ws !== sock) return;
+      opened = true;
+      retry = 0;
+      setStatus("on", "online");
+      $("send").disabled = pendingMode;
+    };
+    sock.onmessage = function (ev) {
+      if (ws !== sock) return;
+      chain = chain.then(function () {
+        if (gen !== roomGen) return;
+        return handleWs(ev.data, gen);
+      }).catch(function () {});
+    };
+    sock.onclose = function () {
+      if (ws !== sock) return; // stale socket from an older room
+      $("send").disabled = true;
+      if (!roomSpec) return;
+      setStatus("off", "offline");
+      if (!opened) {
+        roomFails++;
+        if (roomFails >= 3) {
+          addSystem("Can't reach this room - check the code.");
+          return;
+        }
+      } else {
+        roomFails = 0;
+      }
+      retry = Math.min(retry + 1, 6);
+      reconnectTimer = setTimeout(function () { if (roomSpec) connect(); }, 500 * Math.pow(2, retry));
+    };
+    sock.onerror = function () { setStatus("off", "offline"); };
+  }
+
+  async function handleWs(raw, gen) {
+    var data;
+    try { data = JSON.parse(raw); } catch (e) { return; }
+    if (data.type === "history") {
+      log.setAttribute("aria-live", "off");
+      if (typeof data.now === "number" && data.now > 0) serverSkew = data.now - Date.now();
+      if (data.messages && data.messages.length) {
+        addSystem("Earlier messages");
+        for (var i = 0; i < data.messages.length; i++) {
+          if (gen !== roomGen) return;
+          var hm = data.messages[i];
+          if (hm.deleted) {
+            var oldT = hm.id && log.querySelector('[data-id="' + hm.id + '"]');
+            if (oldT) markDeleted(oldT);
+            else if (!(hm.id && hiddenSet().has(hm.id))) await addMessage(hm);
+            if (hm.at > roomLastAt) roomLastAt = hm.at;
+            continue;
+          }
+          if (roomLastAt && hm.at && hm.at <= roomLastAt) continue; // reconnect: no duplicates
+          if (hm.id && hiddenSet().has(hm.id)) continue; // deleted for me
+          await addMessage(hm);
+          if (gen !== roomGen) return;
+          if (hm.at > roomLastAt) roomLastAt = hm.at;
+        }
+      }
+      addSystem("You are here");
+      log.setAttribute("aria-live", "polite");
+      updateTicks();
+      if (data.reactions && data.reactions.length && roomKey) {
+        for (var ri = 0; ri < data.reactions.length; ri++) {
+          var rr = data.reactions[ri];
+          var rEl = log.querySelector('[data-id="' + rr.to + '"]');
+          if (!rEl) continue;
+          try { applyReaction(rEl, rr.code, await decryptText(roomKey, rr.e)); } catch (e3) { /* skip */ }
+        }
+      }
+      markRead();
+      ackDelivered();
+      if (pendingFwd && roomSpec && pendingFwd.room === roomSpec.room) {
+        var fwd = pendingFwd;
+        pendingFwd = null;
+        sendText(JSON.stringify({ v: 1, t: fwd.text, fwd: true }));
+      }
+    } else if (data.type === "msg") {
+      if (gen !== roomGen) return;
+      if (data.id && hiddenSet().has(data.id)) { if (data.at > roomLastAt) roomLastAt = data.at; return; }
+      await addMessage(data);
+      if (gen !== roomGen) return;
+      if (data.at > roomLastAt) roomLastAt = data.at;
+      updateTicks();
+      markRead();
+      ackDelivered();
+    } else if (data.type === "deleted") {
+      var gone = log.querySelector('[data-id="' + data.id + '"]');
+      if (gone) markDeleted(gone);
+    } else if (data.type === "delivered" && data.code !== me.code) {
+      peerDelivered = Math.max(peerDelivered, data.at || 0);
+      updateTicks();
+    } else if (data.type === "seen" && data.code !== me.code) {
+      peerSeen = Math.max(peerSeen, data.at || 0);
+      updateTicks();
+    } else if (data.type === "reacted") {
+      var rBubble = log.querySelector('[data-id="' + data.to + '"]');
+      if (rBubble && roomKey) {
+        if (data.remove) applyReaction(rBubble, data.code, null);
+        else decryptText(roomKey, data.e).then(function (emoji) { applyReaction(rBubble, data.code, emoji); }).catch(function () {});
+      }
+    } else if (data.type === "status") {
+      Object.keys(data.delivered || {}).forEach(function (c) { if (c !== me.code) peerDelivered = Math.max(peerDelivered, data.delivered[c]); });
+      Object.keys(data.seen || {}).forEach(function (c) { if (c !== me.code) peerSeen = Math.max(peerSeen, data.seen[c]); });
+      updateTicks();
+    } else if (data.type === "presence") {
+      count.textContent = data.users + (data.users === 1 ? " person here" : " people here");
+      if (roomSpec && roomSpec.peer && data.codes) {
+        $("peer-status").textContent = data.codes.indexOf(roomSpec.peer) >= 0 ? "online" : "offline";
+      }
+    } else if (data.type === "typing") {
+      $("typing").textContent = data.name + " is typing";
+      var tdots = document.createElement("span");
+      tdots.className = "tdots";
+      for (var d = 0; d < 3; d++) tdots.appendChild(document.createElement("i"));
+      $("typing").appendChild(tdots);
+      if (typingTimer) clearTimeout(typingTimer);
+      typingTimer = setTimeout(function () { $("typing").textContent = ""; }, 2500);
+    } else if (data.type === "cleared") {
+      log.textContent = "";
+      lastDay = null;
+      addSystem("Chat cleared");
+    } else if (data.type === "pending") {
+      pendingMode = true;
+      $("send").disabled = true;
+      addSystem("Waiting for " + (roomSpec.peerName || "them") + " to approve. You can chat as soon as they accept.");
+      startPolling();
+    } else if (data.type === "error") {
+      addSystem(data.error);
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(async function () {
+      if (!roomSpec || !roomSpec.peer) return;
+      try {
+        var c = await api("/api/contact?code=" + encodeURIComponent(roomSpec.peer));
+        if (c.status === "approved") {
+          stopPolling();
+          pendingMode = false;
+          addSystem("Approved - you can chat now.");
+          $("send").disabled = false;
+        }
+      } catch (e) { /* keep polling */ }
+    }, 1500);
+  }
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function closeRoom() {
+    roomSpec = null;
+    roomKey = null;
+    pendingMode = false;
+    activeRoom = null;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    stopPolling();
+    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    $("room").hidden = true;
+    $("pane-empty").hidden = false;
+    $("send").disabled = true;
+    setStatus("", "");
+    document.body.classList.remove("room-open");
+    loadConversations().catch(function () {});
+  }
+
+  $("leave").addEventListener("click", closeRoom);
+  $("room-wall").addEventListener("change", function () {
+    if (!roomSpec) return;
+    if (this.value) localStorage.setItem("ab-wall-" + roomSpec.room, this.value);
+    else localStorage.removeItem("ab-wall-" + roomSpec.room);
+    log.className = "wp-" + (this.value || LOOK.wallpaper);
+  });
+  $("clear-btn").addEventListener("click", function () {
+    if (!window.confirm("Clear the chat for everyone in this room?")) return;
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "clear" }));
+  });
+
+  function renderMembers(info) {
+    var panel = $("members-panel");
+    panel.textContent = "";
+    info.members.forEach(function (m) {
+      var row = document.createElement("div");
+      row.className = "member";
+      row.appendChild(avatar(m.avatar, 20));
+      var name = document.createElement("span");
+      name.textContent = m.username;
+      row.appendChild(name);
+      if (info.group.owner === m.code) {
+        var tag = document.createElement("span");
+        tag.className = "admin-tag";
+        tag.textContent = "admin";
+        row.appendChild(tag);
+      }
+      var sp = document.createElement("span");
+      sp.className = "sp";
+      row.appendChild(sp);
+      if (info.isOwner && m.code !== me.code) {
+        var rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "ghost danger";
+        rm.textContent = "Remove";
+        rm.addEventListener("click", async function () {
+          var groupCode = roomSpec && roomSpec.group;
+          if (!groupCode) return;
+          try {
+            await api("/api/group/kick", { method: "POST", body: { group: groupCode, member: m.code } });
+            if (roomSpec && roomSpec.group === groupCode) {
+              renderMembers(await api("/api/group?code=" + encodeURIComponent(groupCode)));
+            }
+          } catch (err) {
+            addSystem(err.message);
+          }
+        });
+        row.appendChild(rm);
+      }
+      panel.appendChild(row);
+    });
+  }
+
+  $("members-btn").addEventListener("click", async function () {
+    var panel = $("members-panel");
+    if (!panel.hidden) {
+      panel.hidden = true;
+      $("members-btn").setAttribute("aria-expanded", "false");
+      return;
+    }
+    if (!roomSpec || !roomSpec.group) return;
+    try {
+      renderMembers(await api("/api/group?code=" + encodeURIComponent(roomSpec.group)));
+      panel.hidden = false;
+      $("members-btn").setAttribute("aria-expanded", "true");
+    } catch (err) {
+      addSystem(err.message);
+    }
+  });
+
+  $("block-btn").addEventListener("click", function () {
+    if (!roomSpec || !roomSpec.peer) return;
+    var peer = roomSpec.peer;
+    api("/api/block", { method: "POST", body: { code: peer, action: "block" } })
+      .then(function () {
+        closeRoom();
+        return api("/api/me").then(function (data) { me = data.user; renderMe(); });
+      })
+      .catch(function (err) { appMsg(err.message); });
+  });
+
+  $("open-dm").addEventListener("click", async function () {
+    var code = normCode($("peer-code").value);
+    if (code.length !== 6) { $("peer-code").focus(); return; }
+    if (code === me.code) return;
+    $("peer-code").value = "";
+    try {
+      var who = await api("/api/user?code=" + encodeURIComponent(code));
+      openRoom({ peer: code, peerName: who.user.username, title: "Chat with " + who.user.username, room: "dm:" + [me.code, code].sort().join(":") });
+    } catch (err) {
+      $("peer-code").placeholder = err.message;
+    }
+  });
+
+  $("new-group").addEventListener("click", function () {
+    api("/api/group", { method: "POST" }).then(function (data) {
+      openRoom({ group: data.group.code, title: "Group " + fmtCode(data.group.code), room: "group:" + data.group.code });
+    }).catch(function (err) { appMsg(err.message); });
+  });
+
+  $("join-group").addEventListener("click", function () {
+    var code = normCode($("group-code").value);
+    if (code.length !== 6) { $("group-code").focus(); return; }
+    openRoom({ group: code, title: "Group " + fmtCode(code), room: "group:" + code });
+    $("group-code").value = "";
+  });
+
+  /* ---------- composer + emoji ---------- */
+  var input = $("input");
+  input.addEventListener("input", function () {
+    var now = Date.now();
+    if (now - lastTypingSent > 1500 && ws && ws.readyState === 1) {
+      lastTypingSent = now;
+      ws.send(JSON.stringify({ type: "typing" }));
+    }
+  });
+
+  /* ---------- voice messages ---------- */
+  var mediaRecorder = null;
+  var recChunks = [];
+  var recStart = 0;
+  var recTimer = null;
+  var recClock = null;
+  var recCancelled = false;
+
+  function setRecordingUi(on) {
+    $("rec-bar").hidden = !on;
+    $("input").hidden = on;
+    $("send").hidden = on;
+    $("emoji-btn").hidden = on;
+    $("mic-btn").hidden = on;
+    $("mic-btn").classList.toggle("recording", on);
+    if (on) {
+      recClock = setInterval(function () {
+        var s = Math.floor((Date.now() - recStart) / 1000);
+        $("rec-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      }, 500);
+    } else {
+      if (recClock) { clearInterval(recClock); recClock = null; }
+      $("rec-time").textContent = "0:00";
+    }
+  }
+
+  $("mic-btn").addEventListener("click", async function () {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+      return;
+    }
+    if (!roomKey || !ws || ws.readyState !== 1) return;
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      addSystem("Voice messages are not supported in this browser.");
+      return;
+    }
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      startRecording(stream);
+    } catch (err) {
+      addSystem("Microphone not available: " + err.message);
+    }
+  });
+  $("rec-send").addEventListener("click", function () {
+    if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+  });
+  $("rec-cancel").addEventListener("click", function () {
+    recCancelled = true;
+    if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+  });
+
+  async function startRecording(stream) {
+    var gen = roomGen;
+    recChunks = [];
+    recCancelled = false;
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    mediaRecorder.onstop = async function () {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      if (recTimer) { clearTimeout(recTimer); recTimer = null; }
+      setRecordingUi(false);
+      var type = mediaRecorder.mimeType || "audio/webm";
+      mediaRecorder = null;
+      if (recCancelled) { recChunks = []; return; }
+      if (gen !== roomGen) { recChunks = []; return; } // room switched while recording
+      var blob = new Blob(recChunks, { type: type });
+      recChunks = [];
+      if (blob.size < 200) return;
+      if (blob.size > 250000) { addSystem("Voice message too long."); return; }
+      if (!roomKey || !ws || ws.readyState !== 1) { addSystem("Not connected - voice message not sent."); return; }
+      var sock = ws;
+      var key = roomKey;
+      var raw = await blob.arrayBuffer();
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      var ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, raw);
+      if (gen !== roomGen || sock !== ws) { addSystem("Room changed - voice message not sent."); return; }
+      sock.send(JSON.stringify({ type: "msg", a: { iv: b64(iv), ct: b64(ct), mime: type, dur: Math.round((Date.now() - recStart) / 1000) } }));
+    };
+    recStart = Date.now();
+    mediaRecorder.start();
+    setRecordingUi(true);
+    recTimer = setTimeout(function () {
+      if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+    }, 60000);
+  }
+
+  $("form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    var sock = ws;
+    var key = roomKey;
+    if (!text || !sock || sock.readyState !== 1 || !key) return;
+    var plain = replyTo ? JSON.stringify({ ab: 1, v: 1, t: text, q: replyTo }) : text;
+    var payload = await encryptText(key, plain);
+    replyTo = null;
+    $("reply-bar").hidden = true;
+    if (sock !== ws || sock.readyState !== 1) return; // room changed while encrypting
+    sock.send(JSON.stringify({ type: "msg", e: payload }));
+    var sendBtn = $("send");
+    sendBtn.classList.remove("sent");
+    void sendBtn.offsetWidth;
+    sendBtn.classList.add("sent");
+    input.value = "";
+    input.focus();
+  });
+
+  var emojiPanel = $("emoji-panel");
+  var emojiBtn = $("emoji-btn");
+  if (window.EmojiPicker) {
+    new window.EmojiPicker(emojiPanel, {
+      onPick: function (emoji) {
+        input.value += emoji;
+        input.focus();
+      },
+    });
+  }
+  emojiBtn.addEventListener("click", function () {
+    var open = emojiPanel.classList.toggle("open");
+    if (open) { gifPanel.hidden = true; gifBtn.setAttribute("aria-expanded", "false"); }
+    emojiBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && emojiPanel.classList.contains("open")) {
+      emojiPanel.classList.remove("open");
+      emojiBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  /* ---------- GIF picker (GIPHY, proxied through our worker) ---------- */
+  var gifBtn = $("gif-btn");
+  var gifPanel = $("gif-panel");
+  var gifSearch = $("gif-search");
+  var gifGrid = $("gif-grid");
+  var gifTimer = null;
+  var gifLoaded = false;
+  var gifCache = new Map();
+
+  function renderGifs(list) {
+    gifGrid.textContent = "";
+    if (!list.length) {
+      var none = document.createElement("p");
+      none.className = "gif-hint";
+      none.textContent = "Nothing found.";
+      gifGrid.appendChild(none);
+      return;
+    }
+    list.forEach(function (g) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.title = g.title || "GIF";
+      b.setAttribute("aria-label", g.title || "GIF");
+      var img = document.createElement("img");
+      img.loading = "lazy";
+      img.src = g.preview;
+      img.alt = "";
+      b.appendChild(img);
+      b.addEventListener("click", function () { sendGif(g.url); });
+      gifGrid.appendChild(b);
+    });
+  }
+
+  function gifHint(text) {
+    gifGrid.textContent = "";
+    var p = document.createElement("p");
+    p.className = "gif-hint";
+    p.textContent = text;
+    gifGrid.appendChild(p);
+  }
+
+  async function loadGifs() {
+    var q = gifSearch.value.trim();
+    if (gifCache.has(q)) { renderGifs(gifCache.get(q)); return; }
+    gifHint("Loading...");
+    try {
+      var data = await api("/api/gif/search?q=" + encodeURIComponent(q));
+      gifCache.set(q, data.gifs || []);
+      renderGifs(data.gifs || []);
+    } catch (e) {
+      gifHint(e.message || "Could not load GIFs.");
+    }
+  }
+
+  function sendGif(url) {
+    var sock = ws;
+    var key = roomKey;
+    if (!sock || sock.readyState !== 1 || !key) return;
+    var plain = replyTo ? JSON.stringify({ ab: 1, v: 1, t: "gif:" + url, q: replyTo }) : "gif:" + url;
+    replyTo = null;
+    $("reply-bar").hidden = true;
+    encryptText(key, plain).then(function (payload) {
+      if (sock !== ws || sock.readyState !== 1) return;
+      sock.send(JSON.stringify({ type: "msg", e: payload }));
+      toggleGifPanel(false);
+    }).catch(function () {});
+  }
+
+  function toggleGifPanel(open) {
+    var willOpen = open === undefined ? gifPanel.hidden : open;
+    gifPanel.hidden = !willOpen;
+    gifBtn.setAttribute("aria-expanded", String(willOpen));
+    if (willOpen) {
+      emojiPanel.classList.remove("open");
+      if (!gifLoaded) { gifLoaded = true; loadGifs(); }
+      gifSearch.focus();
+    }
+  }
+  gifBtn.addEventListener("click", function () { toggleGifPanel(); });
+  gifSearch.addEventListener("input", function () {
+    if (gifTimer) clearTimeout(gifTimer);
+    gifTimer = setTimeout(loadGifs, 400);
+  });
+  gifSearch.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); if (gifTimer) clearTimeout(gifTimer); loadGifs(); }
+  });
+
+  /* ---------- light / dark appearance ---------- */
+  var lookMode = $("look-mode");
+  function applyMode(m) {
+    document.body.classList.toggle("light", m === "light");
+    localStorage.setItem("ab-mode", m);
+  }
+  lookMode.value = localStorage.getItem("ab-mode") || "dark";
+  applyMode(lookMode.value);
+  lookMode.addEventListener("change", function () { applyMode(lookMode.value); });
+
+  /* rail shortcuts reuse the existing controls */
+  $("rail-theme").addEventListener("click", function () {
+    lookMode.value = lookMode.value === "light" ? "dark" : "light";
+    lookMode.dispatchEvent(new Event("change"));
+  });
+  $("rail-settings").addEventListener("click", function () { toggleSettings(); });
+
+  /* ---------- boot ---------- */
+  if (session && session.token && session.user) {
+    $("auth").hidden = true;
+    enterApp();
+  } else {
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>

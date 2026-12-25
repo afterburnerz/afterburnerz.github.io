@@ -307,8 +307,9 @@
   @keyframes bubbleIn { from { opacity: 0; transform: translateY(10px) scale(.95); } }
   .bubble.mine { transform-origin: 100% 100%; }
   .bubble .body.deleted { color: var(--faint); font-style: italic; }
-  .ticks { font-size: 10.5px; letter-spacing: -1px; color: var(--faint); }
-  .ticks.seen { color: #4fc3f7; letter-spacing: 0; }
+  .ticks { display: inline-flex; align-items: center; vertical-align: -3px; margin-left: 2px; color: var(--dim); }
+  .ticks svg { width: 16px; height: 16px; display: block; }
+  .ticks.seen { color: #53bdeb; }
   .peer-status { font-size: 12px; color: var(--dim); }
   .peer-status:empty { display: none; }
   .quote {
@@ -464,11 +465,12 @@
   /* ---- settings ---- */
   #settings { padding: 12px 14px; border-top: 1px solid var(--line); overflow-y: auto; max-height: 60%; }
   .profile-head { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .profile-head #prof-avatar { flex: none; display: block; line-height: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 8px 20px rgba(0,0,0,.32); }
   .prof-name { font-size: 18px; font-weight: 700; }
   .prof-code { font-family: Consolas, monospace; font-size: 13px; color: #ffcf9e; margin-top: 2px; }
   .prof-bio { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
-  .avatar-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .avatar-fams { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .avatar-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+  .avatar-fams { display: flex; gap: 4px; flex-wrap: wrap; }
   .avatar-fams button {
     font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
     background: transparent; border: 1px solid var(--line-2); color: var(--dim);
@@ -480,21 +482,29 @@
     color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2));
     border-color: transparent; font-weight: 600;
   }
-  .avatar-shuffle { font-size: 11.5px; padding: 3px 10px; }
+  .avatar-actions { display: flex; gap: 6px; }
+  .avatar-shuffle { font-size: 11.5px; padding: 5px 10px; }
+  .avatar-actions .avatar-shuffle { flex: 1; }
   .avatar-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 7px;
-    margin-top: 8px; max-height: 172px; overflow-y: auto; padding: 2px; justify-content: start;
+    display: grid; grid-template-columns: repeat(auto-fill, 48px); gap: 8px;
+    margin-top: 8px; max-height: 214px; overflow-y: auto; padding: 8px; justify-content: start;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: color-mix(in srgb, var(--panel) 72%, transparent);
     scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
   }
   .avatar-opt {
+    width: 48px; height: 48px; display: grid; place-items: center;
     background: transparent; border: 2px solid transparent; border-radius: 50%;
     padding: 2px; cursor: pointer; line-height: 0;
-    transition: border-color .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
+    transition: border-color .2s, background .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
   }
-  .avatar-opt.sel { border-color: var(--accent1); }
+  .avatar-opt.sel {
+    border-color: var(--accent1); background: rgba(255,255,255,.06);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent1) 22%, transparent);
+  }
   .avatar-opt.sel svg { animation: avatarPop .35s cubic-bezier(.34, 1.56, .64, 1); }
   @keyframes avatarPop { 40% { transform: scale(1.18); } }
-  .avatar-opt:hover { border-color: var(--line-2); transform: scale(1.08); }
+  .avatar-opt:hover { border-color: var(--line-2); background: rgba(255,255,255,.04); transform: scale(1.08); }
   .theme-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
   .theme-opt {
     width: 44px; height: 30px; border-radius: 9px; cursor: pointer; border: 2px solid transparent; padding: 0;
@@ -703,16 +713,20 @@
             <div>
               <div class="prof-name" id="prof-name"></div>
               <div class="prof-code" id="prof-code"></div>
+              <div class="prof-code" id="prof-joined" style="font-family:inherit;color:var(--dim);font-size:12px;margin-top:2px"></div>
               <p class="prof-bio" id="prof-bio"></p>
             </div>
           </div>
           <div class="field">
-            <label>Avatar</label>
+            <label>Profile photo</label>
             <div class="avatar-tools">
               <div class="avatar-fams" id="avatar-fams" role="group" aria-label="Avatar style"></div>
-              <button class="ghost avatar-shuffle" id="avatar-shuffle" type="button">Shuffle</button>
+              <div class="avatar-actions">
+                <button class="ghost avatar-shuffle" id="avatar-initial" type="button">Use my initial</button>
+                <button class="ghost avatar-shuffle" id="avatar-shuffle" type="button">Shuffle</button>
+              </div>
             </div>
-            <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Avatar"></div>
+            <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Profile photo"></div>
           </div>
           <h3 style="margin-top:18px">Appearance</h3>
           <div class="field">
@@ -774,8 +788,54 @@
           <p class="msg ok" id="pw-msg"></p>
           <button class="primary" id="save-password" type="button">Change password</button>
 
+          <h3 style="margin-top:18px">Privacy</h3>
+          <div class="field">
+            <label for="priv-lastSeen">Last seen</label>
+            <select id="priv-lastSeen">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="priv-online">Online status</label>
+            <select id="priv-online">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="priv-profilePhoto">Profile photo</label>
+            <select id="priv-profilePhoto">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="priv-about">About / bio</label>
+            <select id="priv-about">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="priv-receipts" style="width:auto" />
+            <label for="priv-receipts" style="margin:0">Send read receipts</label>
+          </div>
+          <p class="msg ok" id="privacy-msg"></p>
+          <button class="primary" id="save-privacy" type="button">Save privacy</button>
+
           <h3 style="margin-top:18px">Blocked users</h3>
           <ul id="blocked-list"></ul>
+
+          <h3 style="margin-top:18px">Active sessions</h3>
+          <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Signed-in devices for this account. Revoking ends that session immediately.</p>
+          <ul id="sessions-list"></ul>
+          <p class="msg ok" id="sessions-msg"></p>
+          <button class="ghost" id="revoke-others" type="button">Log out other devices</button>
         </div>
       </aside>
 
@@ -869,25 +929,49 @@
   var API_BASE = "https://afterburner-chat.afterburnerz.workers.dev";
   var TURNSTILE_SITE_KEY = "";
   var RECAPTCHA_SITE_KEY = "6Ld1iU4uAAAAAJhIhXCQXwVHF2Oy2UKMI5SwScOc";
+  var BACKEND_DOWN = false;
 
   var $ = function (id) { return document.getElementById(id); };
   var enc = new TextEncoder();
   var dec = new TextDecoder();
 
   function fmtCode(code) { return code ? code.slice(0, 3) + "-" + code.slice(3) : ""; }
-  function avatar(id, size) {
-    return window.ABAvatars ? window.ABAvatars.make(id || "a1", size || 24) : document.createTextNode("");
+  function avatar(id, size, name) {
+    // No photo yet, or an id from the retired families: Google-style initial.
+    var A = window.ABAvatars;
+    if (!A) return document.createTextNode("");
+    if (!id || !A.has(id)) id = name ? A.initialId(name) : "in-a";
+    return A.make(id, size || 24);
   }
-  function avatarWithDot(id, size, online) {
+  function avatarWithDot(id, size, online, name) {
     var wrap = document.createElement("span");
     wrap.className = "avatar-wrap";
-    wrap.appendChild(avatar(id, size));
+    wrap.appendChild(avatar(id, size, name));
     if (online !== undefined) {
       var dot = document.createElement("span");
       dot.className = "pres" + (online ? " on" : "");
       wrap.appendChild(dot);
     }
     return wrap;
+  }
+
+  function fmtDay(at) {
+    return at ? new Date(at).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }) : "";
+  }
+  function fmtWhen(at) {
+    if (!at) return "";
+    var d = new Date(at), now = new Date(), diff = now - d;
+    if (diff < 60000) return "just now";
+    if (diff < 3600000) return Math.max(1, Math.round(diff / 60000)) + "m ago";
+    if (d.toDateString() === now.toDateString()) return "today at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return fmtDay(at) + " at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  // online is true (online), false (offline) or null (hidden by their privacy setting).
+  function presenceText(p) {
+    if (!p) return "";
+    if (p.online === true) return "online";
+    if (p.lastSeenAt) return "last seen " + fmtWhen(p.lastSeenAt);
+    return "offline";
   }
 
   /* ---------- themes ---------- */
@@ -1002,6 +1086,7 @@
       headers: headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     }).then(function (r) {
+      BACKEND_DOWN = false;
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (!r.ok) {
           var err = new Error(data.error || ("Request failed (" + r.status + ")"));
@@ -1014,6 +1099,12 @@
         }
         return data;
       });
+    }).catch(function (err) {
+      if (err.name === "TypeError" && err.message && err.message.includes("Failed to fetch")) {
+        BACKEND_DOWN = true;
+        throw new Error("Chat server is unreachable. Please check your connection and try again.");
+      }
+      throw err;
     });
   }
 
@@ -1228,6 +1319,7 @@
       authError("Passwords don't match.");
       return;
     }
+    if (BACKEND_DOWN) { authError("Chat server is unreachable. Please check your internet connection."); return; }
     var body = { username: username, password: password };
     if (mode === "register") body.dob = $("adob").value;
 
@@ -1235,6 +1327,10 @@
     $("auth-btn").classList.add("loading");
     try {
       body.captchaToken = await getCaptchaToken();
+      if (!body.captchaToken && RECAPTCHA_SITE_KEY) {
+        authError("Verification challenge didn't complete. Please try again.");
+        return;
+      }
       var data = await api(mode === "login" ? "/api/login" : "/api/register", { method: "POST", body: body });
       saveSession({ token: data.token, user: data.user });
       $("ap").value = "";
@@ -1254,8 +1350,10 @@
   /* ---------- app shell ---------- */
   var ws = null;
   var retry = 0;
-  var peerDelivered = 0;
-  var peerSeen = 0;
+  // Read receipts, per person: code -> latest timestamp they received / read.
+  var deliveredBy = {};
+  var seenBy = {};
+  var groupMembers = [];
   var roomFails = 0;
   var roomGen = 0;
   var roomSpec = null;
@@ -1273,8 +1371,17 @@
   var me = null;
   var selectedAvatar = null;
   var activeRoom = null;
+  var peerProf = null; // viewer-aware DM peer profile: online true/false/null, lastSeenAt
 
   async function enterApp() {
+    if (BACKEND_DOWN) {
+      $("auth").hidden = true;
+      $("app-wrap").hidden = false;
+      $("app-wrap").classList.add("enter");
+      $("pane-empty").hidden = false;
+      $("pane-empty").innerHTML = '<svg style="width:48px;height:48px;opacity:.3" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M4.93 4.93l14.14 14.14"/></svg><div style="margin-top:12px;color:var(--muted)">Chat server is unreachable. Please check your internet connection and refresh.</div>';
+      return;
+    }
     try {
       var data = await api("/api/me");
       me = data.user;
@@ -1297,6 +1404,7 @@
     void $("app-wrap").offsetWidth;
     $("app-wrap").classList.add("enter");
     renderMe();
+    startHeartbeat();
     loadConversations().catch(function () {});
     loadRequests().catch(function () {});
     maybeShowTour();
@@ -1311,20 +1419,35 @@
   function renderMe() {
     $("me-name").textContent = me.username;
     $("me-code").textContent = fmtCode(me.code);
-    $("me-avatar").replaceChildren(avatar(me.avatar, 30));
-    $("prof-avatar").replaceChildren(avatar(me.avatar, 52));
+    var A = window.ABAvatars;
+    var myAvatar = me.avatar && A && A.has(me.avatar) ? me.avatar : (A ? A.initialId(me.username) : "in-a");
+    $("me-avatar").replaceChildren(avatar(myAvatar, 30));
+    $("prof-avatar").replaceChildren(avatar(myAvatar, 64));
     $("prof-name").textContent = me.username;
     $("prof-code").textContent = fmtCode(me.code);
+    $("prof-joined").textContent = me.joinedAt ? "Joined " + fmtDay(me.joinedAt) : "";
     $("prof-bio").textContent = me.bio || "No bio yet.";
     $("bio").value = me.bio || "";
-    selectedAvatar = me.avatar || "a1";
+    selectedAvatar = myAvatar;
     renderBlocked();
+    renderPrivacy();
+  }
+
+  var heartbeatTimer = null;
+  function startHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    api("/api/heartbeat", { method: "POST" }).catch(function () {});
+    heartbeatTimer = setInterval(function () {
+      if (document.hidden || !session || !session.token) return;
+      api("/api/heartbeat", { method: "POST" }).catch(function () {});
+    }, 45000);
   }
 
   function showAuth() {
     $("auth").hidden = false;
     $("app-wrap").hidden = true;
     if (listTimer) { clearInterval(listTimer); listTimer = null; }
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
     closeRoom();
     requestAnimationFrame(moveThumb);
   }
@@ -1389,7 +1512,7 @@
       li.className = "conv" + (activeRoom === c.room ? " active" : "");
       li.tabIndex = 0;
       li.setAttribute("role", "button");
-      li.appendChild(c.type === "dm" ? avatarWithDot(c.avatar, 40, c.online) : avatarWithDot(c.avatar, 40));
+      li.appendChild(c.type === "dm" ? avatarWithDot(c.avatar, 40, c.online, c.username) : avatarWithDot(c.avatar, 40, undefined, c.username));
       var meta = document.createElement("div");
       meta.className = "meta";
       var name = document.createElement("div");
@@ -1397,7 +1520,9 @@
       name.textContent = c.username;
       var sub = document.createElement("div");
       sub.className = "sub";
-      sub.textContent = c.type === "dm" ? (c.online ? "online" : "offline") + " - " + fmtCode(c.code) : "group - " + fmtCode(c.code);
+      sub.textContent = c.type === "dm"
+        ? presenceText({ online: c.online ? true : (c.onlineHidden ? null : false), lastSeenAt: c.lastSeenAt }) + " - " + fmtCode(c.code)
+        : "group - " + fmtCode(c.code);
       meta.appendChild(name);
       meta.appendChild(sub);
       var right = document.createElement("div");
@@ -1460,7 +1585,7 @@
     $("requests").hidden = !data.requests.length;
     data.requests.forEach(function (req) {
       var li = document.createElement("li");
-      li.appendChild(avatar(req.avatar, 22));
+      li.appendChild(avatar(req.avatar, 22, req.username));
       var name = document.createElement("span");
       name.className = "name";
       name.textContent = req.username;
@@ -1502,10 +1627,12 @@
     $("profile-btn").setAttribute("aria-expanded", box.hidden ? "false" : "true");
     document.querySelector(".sidebar").classList.toggle("settings-open", !box.hidden);
     if (!box.hidden) {
-      selectedAvatar = me.avatar || "a1";
+      selectedAvatar = me.avatar && window.ABAvatars && window.ABAvatars.has(me.avatar) ? me.avatar : (window.ABAvatars ? window.ABAvatars.initialId(me.username) : "in-a");
       renderAvatarGrid();
       renderThemeGrid();
       renderBlocked();
+      renderPrivacy();
+      loadSessions().catch(function () {});
       $("look-wall").value = LOOK.wallpaper;
       $("look-bubble").value = LOOK.bubble;
       $("look-font").value = LOOK.font;
@@ -1618,20 +1745,32 @@
       b.className = "avatar-opt" + (p.id === selectedAvatar ? " sel" : "");
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", p.id === selectedAvatar ? "true" : "false");
-      b.setAttribute("aria-label", window.ABAvatars.family(p.id) + " avatar " + p.id);
-      b.appendChild(window.ABAvatars.make(p.id, 34));
+      var label = p.label || (p.initial ? "Initial " + p.initial : window.ABAvatars.family(p.id) + " avatar " + p.id);
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      b.appendChild(window.ABAvatars.make(p.id, 38));
       b.addEventListener("click", function () {
         selectedAvatar = p.id;
-        $("prof-avatar").replaceChildren(avatar(selectedAvatar, 52));
+        $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
         renderAvatarGrid();
       });
       grid.appendChild(b);
     });
   }
 
+  $("avatar-initial").addEventListener("click", function () {
+    selectedAvatar = window.ABAvatars.initialId(me.username);
+    if (avatarFam !== "all" && avatarFam !== "initials") avatarFam = "all";
+    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
+    renderAvatarGrid();
+    var chosen = $("avatar-grid").querySelector(".sel");
+    if (chosen && chosen.scrollIntoView) chosen.scrollIntoView({ block: "nearest" });
+  });
+
   $("avatar-shuffle").addEventListener("click", function () {
     selectedAvatar = window.ABAvatars.randomId();
-    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 52));
+    if (avatarFam === "initials") avatarFam = "all";
+    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
     renderAvatarGrid();
   });
 
@@ -1715,6 +1854,96 @@
       list.appendChild(li);
     });
   }
+
+  /* ---------- privacy & sessions ---------- */
+  function renderPrivacy() {
+    var st = (me && me.settings) || {};
+    var p = st.privacy || {};
+    ["lastSeen", "online", "profilePhoto", "about"].forEach(function (k) {
+      var el = $("priv-" + k);
+      if (el) el.value = p[k] || "everyone";
+    });
+    $("priv-receipts").checked = st.readReceipts !== false;
+  }
+  $("save-privacy").addEventListener("click", async function () {
+    var msg = $("privacy-msg");
+    msg.className = "msg ok";
+    msg.textContent = "";
+    var patch = {
+      privacy: {
+        lastSeen: $("priv-lastSeen").value,
+        online: $("priv-online").value,
+        profilePhoto: $("priv-profilePhoto").value,
+        about: $("priv-about").value,
+      },
+      readReceipts: $("priv-receipts").checked,
+    };
+    try {
+      var r = await api("/api/settings", { method: "POST", body: patch });
+      me.settings = r.settings;
+      renderPrivacy();
+      msg.textContent = "Privacy settings saved.";
+      loadConversations().catch(function () {});
+    } catch (err) {
+      msg.className = "msg err";
+      msg.textContent = err.message;
+    }
+  });
+
+  function renderSessions(sessions) {
+    var list = $("sessions-list");
+    list.textContent = "";
+    if (!sessions.length) {
+      var li = document.createElement("li");
+      li.textContent = "No active sessions.";
+      li.style.fontFamily = "inherit";
+      list.appendChild(li);
+      return;
+    }
+    sessions.forEach(function (s) {
+      var row = document.createElement("li");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;font-family:inherit;padding:6px 0;border-bottom:1px solid var(--line)";
+      var info = document.createElement("span");
+      info.style.cssText = "flex:1;min-width:0";
+      var dev = document.createElement("strong");
+      dev.textContent = s.device + (s.current ? " (this device)" : "");
+      dev.style.cssText = "display:block;font-size:13px";
+      var meta = document.createElement("span");
+      meta.style.cssText = "font-size:11px;color:var(--dim)";
+      meta.textContent = (s.createdAt ? "Signed in " + fmtWhen(s.createdAt) : "") + (s.lastUsedAt ? " - last active " + fmtWhen(s.lastUsedAt) : "");
+      info.appendChild(dev);
+      info.appendChild(meta);
+      row.appendChild(info);
+      if (!s.current) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "ghost";
+        b.textContent = "Revoke";
+        b.addEventListener("click", function () {
+          $("sessions-msg").textContent = "";
+          api("/api/sessions/revoke", { method: "POST", body: { id: s.id } })
+            .then(function () { $("sessions-msg").textContent = "Session revoked."; return loadSessions(); })
+            .catch(function (err) { $("sessions-msg").textContent = err.message; });
+        });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+  }
+  async function loadSessions() {
+    var r = await api("/api/sessions");
+    renderSessions(r.sessions || []);
+  }
+  $("revoke-others").addEventListener("click", function () {
+    var msg = $("sessions-msg");
+    msg.textContent = "";
+    api("/api/sessions/revoke", { method: "POST", body: { others: true } })
+      .then(function (r) {
+        msg.textContent = r.revoked ? "Signed out " + r.revoked + " other device" + (r.revoked === 1 ? "" : "s") + "." : "No other devices were signed in.";
+        return loadSessions();
+      })
+      .catch(function (err) { msg.textContent = err.message; });
+  });
 
   /* ---------- room ---------- */
   var log = $("log");
@@ -1967,7 +2196,7 @@
     if (!mineMsg) {
       var who = document.createElement("div");
       who.className = "who";
-      who.appendChild(avatar(m.avatar, 14));
+      who.appendChild(avatar(m.avatar, 14, m.name));
       who.appendChild(document.createTextNode(m.name));
       el.appendChild(who);
     }
@@ -2050,7 +2279,10 @@
       el.dataset.at = String(m.at);
       var ticks = document.createElement("span");
       ticks.className = "ticks";
-      ticks.textContent = "✓";
+      ticks.dataset.state = "sent";
+      ticks.innerHTML = TICK_SVG_SINGLE;
+      ticks.title = "Sent";
+      ticks.setAttribute("aria-label", "Sent");
       meta.appendChild(document.createTextNode(" "));
       meta.appendChild(ticks);
     }
@@ -2074,6 +2306,7 @@
 
   function markRead() {
     if (!roomSpec || !roomSpec.room || !roomLastAt) return;
+    if (document.hidden) return; // don't send blue ticks while the tab is in the background
     api("/api/read", { method: "POST", body: { room: roomSpec.room, at: roomLastAt } }).catch(function () {});
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "seen", at: roomLastAt }));
   }
@@ -2093,16 +2326,59 @@
     el.insertBefore(ph, el.querySelector(".meta"));
     delete el.dataset.plain;
   }
+  var TICK_SVG_SINGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+  var TICK_SVG_DOUBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z"/></svg>';
+  function receiptTargets() {
+    if (!roomSpec) return [];
+    if (roomSpec.peer) return [roomSpec.peer];
+    if (roomSpec.group) return groupMembers.filter(function (c) { return c !== me.code; });
+    return [];
+  }
+  function receiptState(at) {
+    var targets = receiptTargets();
+    if (!targets.length) return "sent";
+    var allDelivered = true, allSeen = true;
+    for (var i = 0; i < targets.length; i++) {
+      var c = targets[i];
+      if ((deliveredBy[c] || 0) < at) allDelivered = false;
+      if ((seenBy[c] || 0) < at) allSeen = false;
+    }
+    if (allSeen) return "seen";
+    if (allDelivered) return "delivered";
+    return "sent";
+  }
   function updateTicks() {
     document.querySelectorAll("#log .bubble.mine[data-at]").forEach(function (el) {
       var at = Number(el.dataset.at) || 0;
       var t = el.querySelector(".ticks");
       if (!t) return;
-      if (at <= peerSeen) { t.textContent = "✓✓"; t.className = "ticks seen"; t.title = "seen"; }
-      else if (at <= peerDelivered) { t.textContent = "✓✓"; t.className = "ticks"; t.title = "delivered"; }
-      else { t.textContent = "✓"; t.className = "ticks"; t.title = "sent"; }
+      var state = receiptState(at);
+      if (t.dataset.state === state) return;
+      t.dataset.state = state;
+      if (state === "seen") {
+        t.className = "ticks seen";
+        t.innerHTML = TICK_SVG_DOUBLE;
+        t.title = "Read";
+        t.setAttribute("aria-label", "Read");
+      } else if (state === "delivered") {
+        t.className = "ticks delivered";
+        t.innerHTML = TICK_SVG_DOUBLE;
+        t.title = "Delivered";
+        t.setAttribute("aria-label", "Delivered");
+      } else {
+        t.className = "ticks";
+        t.innerHTML = TICK_SVG_SINGLE;
+        t.title = "Sent";
+        t.setAttribute("aria-label", "Sent");
+      }
     });
   }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && roomSpec && roomSpec.room && roomLastAt) markRead();
+  });
+  window.addEventListener("focus", function () {
+    if (roomSpec && roomSpec.room && roomLastAt) markRead();
+  });
   var replyTo = null;
   $("reply-cancel").addEventListener("click", function () {
     replyTo = null;
@@ -2201,6 +2477,11 @@
     st.textContent = $("peer-status").textContent || "";
     card.appendChild(st);
 
+    var joined = document.createElement("p");
+    joined.style.cssText = "font-size:12px;color:var(--dim);margin-top:2px";
+    joined.hidden = true;
+    card.appendChild(joined);
+
     var bio = document.createElement("p");
     bio.style.cssText = "color:var(--muted);font-size:14px;line-height:1.5;min-height:20px";
     bio.textContent = "Loading...";
@@ -2214,9 +2495,14 @@
 
     api("/api/user?code=" + encodeURIComponent(code)).then(function (data) {
       var u = data.user || {};
-      av.replaceChildren(avatar(u.avatar || "a1", 46));
+      av.replaceChildren(avatar(u.avatar, 46, u.username || name));
       nm.textContent = u.username || name || "User";
-      bio.textContent = u.bio || "No bio yet.";
+      st.textContent = presenceText({ online: u.online, lastSeenAt: u.lastSeenAt });
+      if (u.joinedAt) {
+        joined.hidden = false;
+        joined.textContent = "Joined " + fmtDay(u.joinedAt);
+      }
+      bio.textContent = u.bio === null ? "Hidden by privacy settings." : (u.bio || "No bio yet.");
     }).catch(function (err) {
       bio.textContent = err.message || "Could not load profile.";
     });
@@ -2234,8 +2520,16 @@
     roomLastAt = 0;
     roomFails = 0;
     retry = 0;
-    peerDelivered = 0;
-    peerSeen = 0;
+    deliveredBy = {};
+    seenBy = {};
+    groupMembers = [];
+    if (spec.group) {
+      api("/api/group?code=" + encodeURIComponent(spec.group)).then(function (info) {
+        if (roomSpec !== spec) return;
+        groupMembers = (info.members || []).map(function (m) { return m.code; }).filter(Boolean);
+        updateTicks();
+      }).catch(function () {});
+    }
     $("peer-status").textContent = spec.peer ? "connecting..." : "";
     replyTo = null;
     $("reply-bar").hidden = true;
@@ -2254,12 +2548,17 @@
     document.body.classList.add("room-open");
 
     var key = null;
+    peerProf = null;
     try {
       if (spec.group) {
         key = await groupKey(spec.group);
       } else {
         if (!privKeyJwk) throw new Error("No encryption key on this device - log in again.");
         var lookup = await api("/api/user?code=" + encodeURIComponent(spec.peer));
+        if (roomSpec === spec) {
+          peerProf = lookup.user;
+          $("peer-status").textContent = presenceText(peerProf);
+        }
         if (!lookup.user.publicKey) throw new Error("That user hasn't set up encryption yet.");
         var priv = await importPriv(privKeyJwk);
         var pub = await importPeer(lookup.user.publicKey);
@@ -2281,7 +2580,17 @@
   var reconnectTimer = null;
   function connect() {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (BACKEND_DOWN) {
+      setStatus("off", "Server unreachable");
+      addSystem("Chat server is unreachable. Please check your internet connection.");
+      return;
+    }
     setStatus("", "connecting...");
+    if (ws) {
+      // drop any previous socket (pending or reconnecting) before opening a fresh one
+      try { ws.onclose = null; ws.onmessage = null; ws.onerror = null; ws.onopen = null; ws.close(); } catch (e) {}
+      ws = null;
+    }
     var spec = roomSpec;
     var gen = roomGen;
     api("/api/wsticket", { method: "POST" }).then(function (data) {
@@ -2295,11 +2604,17 @@
         sock = new WebSocket(url);
       } catch (e) {
         setStatus("off", "offline");
+        addSystem("Could not open chat connection.");
         return;
       }
       attachSocket(sock, gen);
-    }).catch(function () {
-      setStatus("off", "offline");
+    }).catch(function (err) {
+      if (BACKEND_DOWN) {
+        setStatus("off", "Server unreachable");
+      } else {
+        setStatus("off", "offline");
+        addSystem("Could not reach chat server: " + (err && err.message));
+      }
     });
   }
 
@@ -2324,11 +2639,15 @@
       if (ws !== sock) return; // stale socket from an older room
       $("send").disabled = true;
       if (!roomSpec) return;
+      if (BACKEND_DOWN) {
+        setStatus("off", "Server unreachable");
+        return;
+      }
       setStatus("off", "offline");
       if (!opened) {
         roomFails++;
         if (roomFails >= 3) {
-          addSystem("Can't reach this room - check the code.");
+          addSystem("Can't reach this room - the chat server may be down.");
           return;
         }
       } else {
@@ -2396,10 +2715,12 @@
       var gone = log.querySelector('[data-id="' + data.id + '"]');
       if (gone) markDeleted(gone);
     } else if (data.type === "delivered" && data.code !== me.code) {
-      peerDelivered = Math.max(peerDelivered, data.at || 0);
+      deliveredBy[data.code] = Math.max(deliveredBy[data.code] || 0, data.at || 0);
+      if (seenBy[data.code] > deliveredBy[data.code]) seenBy[data.code] = deliveredBy[data.code];
       updateTicks();
     } else if (data.type === "seen" && data.code !== me.code) {
-      peerSeen = Math.max(peerSeen, data.at || 0);
+      seenBy[data.code] = Math.max(seenBy[data.code] || 0, data.at || 0);
+      if (deliveredBy[data.code] < seenBy[data.code]) deliveredBy[data.code] = seenBy[data.code];
       updateTicks();
     } else if (data.type === "reacted") {
       var rBubble = log.querySelector('[data-id="' + data.to + '"]');
@@ -2408,13 +2729,17 @@
         else decryptText(roomKey, data.e).then(function (emoji) { applyReaction(rBubble, data.code, emoji); }).catch(function () {});
       }
     } else if (data.type === "status") {
-      Object.keys(data.delivered || {}).forEach(function (c) { if (c !== me.code) peerDelivered = Math.max(peerDelivered, data.delivered[c]); });
-      Object.keys(data.seen || {}).forEach(function (c) { if (c !== me.code) peerSeen = Math.max(peerSeen, data.seen[c]); });
+      var dl = data.delivered || {}, sn = data.seen || {};
+      Object.keys(dl).forEach(function (c) { if (c !== me.code) deliveredBy[c] = Number(dl[c]) || 0; });
+      Object.keys(sn).forEach(function (c) { if (c !== me.code) seenBy[c] = Number(sn[c]) || 0; });
       updateTicks();
     } else if (data.type === "presence") {
       count.textContent = data.users + (data.users === 1 ? " person here" : " people here");
       if (roomSpec && roomSpec.peer && data.codes) {
-        $("peer-status").textContent = data.codes.indexOf(roomSpec.peer) >= 0 ? "online" : "offline";
+        var onlineNow = data.codes.indexOf(roomSpec.peer) >= 0;
+        $("peer-status").textContent = onlineNow
+          ? "online"
+          : presenceText({ online: false, lastSeenAt: peerProf ? peerProf.lastSeenAt : null });
       }
     } else if (data.type === "typing") {
       $("typing").textContent = data.name + " is typing";
@@ -2441,14 +2766,17 @@
   function startPolling() {
     stopPolling();
     pollTimer = setInterval(async function () {
-      if (!roomSpec || !roomSpec.peer) return;
+      if (!roomSpec || !roomSpec.peer || !pendingMode) { stopPolling(); return; }
+      var peer = roomSpec.peer;
       try {
-        var c = await api("/api/contact?code=" + encodeURIComponent(roomSpec.peer));
+        var c = await api("/api/contact?code=" + encodeURIComponent(peer));
+        if (!pendingMode || !roomSpec || roomSpec.peer !== peer) return;
         if (c.status === "approved") {
           stopPolling();
           pendingMode = false;
           addSystem("Approved - you can chat now.");
           $("send").disabled = false;
+          connect();
         }
       } catch (e) { /* keep polling */ }
     }, 1500);
@@ -2460,6 +2788,7 @@
   function closeRoom() {
     roomSpec = null;
     roomKey = null;
+    peerProf = null;
     pendingMode = false;
     activeRoom = null;
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
@@ -2491,7 +2820,7 @@
     info.members.forEach(function (m) {
       var row = document.createElement("div");
       row.className = "member";
-      row.appendChild(avatar(m.avatar, 20));
+      row.appendChild(avatar(m.avatar, 20, m.username));
       var name = document.createElement("span");
       name.textContent = m.username;
       row.appendChild(name);
@@ -2515,7 +2844,10 @@
           try {
             await api("/api/group/kick", { method: "POST", body: { group: groupCode, member: m.code } });
             if (roomSpec && roomSpec.group === groupCode) {
-              renderMembers(await api("/api/group?code=" + encodeURIComponent(groupCode)));
+              var info = await api("/api/group?code=" + encodeURIComponent(groupCode));
+              groupMembers = (info.members || []).map(function (x) { return x.code; }).filter(Boolean);
+              updateTicks();
+              renderMembers(info);
             }
           } catch (err) {
             addSystem(err.message);

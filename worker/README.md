@@ -58,7 +58,31 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
 - A signed-in sender is linked by their account code; an anonymous sender gets
   a 48-hex private receipt stored in their browser. Only the hash of the
   receipt is kept server-side. Senders read replies with their receipt or by
-  signing in; opening a reply records when it was seen.
+  signing in; opening a reply records when it was seen. Replies are one-way:
+  the sender reads the developer's reply but has no reply box in the thread;
+  to write back they submit a new message through the form.
+- Bans: the owner can ban the sender of a feedback item for 1 hour, 24 hours,
+  7 days, 30 days, a chosen date or permanently (`POST /api/admin/bans`, plus
+  unban and `GET /api/admin/bans`). A signed-in sender is banned by their
+  account code; an anonymous sender is banned by a salted SHA-256 hash of
+  their connection IP (first 32 hex chars, with the feedback `ipHash` stored on
+  the record) - the raw IP is never stored for feedback. A signed-in ban also
+  carries the sender's `ipHash` so switching to anonymous on the same
+  connection does not bypass it. Banned senders get HTTP 403 with a `banned`
+  flag and the expiry from `POST /api/feedback`; expired bans are pruned
+  automatically. Ban records hold the key, optional label/reason, timestamps
+  and never a password or raw IP.
+- Chat reports (WhatsApp-style "Report to Afterburner"): a signed-in user can
+  report the open direct or group chat. The browser collects the last 5
+  messages of that chat (for a direct chat, the last 5 from the other person)
+  as plaintext and sends them explicitly to `POST /api/report`; the report is
+  stored in the `Registry` Durable Object and only the owner account can list,
+  resolve, dismiss or delete it (`/api/admin/reports*`). The reporter never
+  sees anything different afterwards and the reported person is not told. This
+  is the only place the server stores plaintext chat content, and only because
+  the reporter deliberately submits it. Reporting is limited to 10 per hour
+  per account. In a direct chat the dialog also offers "Report and block",
+  which adds the usual block entry.
 - `admin` also has private temporary file storage in the `Registry` Durable
   Object: up to 4 GB per file and 4 GB total, 30-day automatic expiry
   (unfinished uploads are pruned after 1 day). Chunks are stored base64
@@ -80,23 +104,33 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   (Chromium) and ask for confirmation before being buffered in memory
   elsewhere (Firefox/Safari can hold a large Blob, but it costs RAM).
 - The File storage tab offers "Upload directly" and "Compress & upload". The
-  converter runs entirely in the browser: it picks many files, estimates a
-  ZIP size from a small sample, lets the owner rename the archive (the `.zip`
-  ending is added automatically and any typed `.zip`/`.rar` ending is
-  replaced), builds a real `.zip` (CRC32, Deflate, or Store when compression
-  would make an entry larger; UTF-8 names, 4 GB / 65535 entry limits), and
-  only uploads the archive when the owner presses "Save to cloud storage".
-  Files are read and compressed one at a time and finished bytes are moved
-  into Blobs as it goes, so memory stays near one file. With "Shrink photos
-  too" ticked (default), JPEG/PNG/WebP photos are resized to at most 2048 px
-  and re-saved as WebP when that is smaller; the archive entry is renamed to
-  `.webp` to match. HEIC, GIF and videos are left untouched, and an animated
-  WebP is flattened to its first frame if it is re-saved. Input is capped at
-  3 GB, 128 MB per added file and 2000 files. RAR archives cannot be created
-  here because RAR compression is proprietary WinRAR software; a `.rar` made
-  elsewhere can still be uploaded directly and stored as-is. Photos are often
-  already compressed, so the converter reports honestly when a plain ZIP saves
-  little.
+  converter runs entirely in the browser with two formats: ZIP (built in,
+  opens everywhere: CRC32, Deflate, or Store when compression would make an
+  entry larger; UTF-8 names, 4 GB / 65535 entry limits) and 7Z (via the
+  bundled `vendor/7z-wasm/` build of 7-Zip 1.2.0 running in
+  `archive-worker.js` as a Web Worker; usually 10-30% smaller but slower and
+  needs 7-Zip or a recent Windows to open). The converter is fed one file at
+  a time, estimates the archive size for both formats, recommends whichever
+  comes out smallest (and preselects it), and shows every chosen file with its
+  own remove (x) button so single files can be dropped before building. A
+  typed `.zip`/`.7z` ending is replaced to match the picked format; RAR is no
+  longer offered (RAR compression is proprietary WinRAR software). The
+  archive is only uploaded when the owner presses "Save to cloud storage",
+  and finished bytes move into Blobs as it goes so memory stays near one file.
+  With "Shrink photos too" ticked (default), JPEG/PNG/WebP photos are resized
+  to at most 2048 px and re-saved as WebP when that is smaller; the archive
+  entry is renamed to `.webp` to match. HEIC, GIF and videos are left
+  untouched, and an animated WebP is flattened to its first frame if it is
+  re-saved. Input is capped at 3 GB total, 128 MB per added file and 2000
+  files; 7Z input is capped at 1 GB. Photos are often already compressed, so
+  the converter reports honestly when neither format saves much. If the 7z
+  worker fails to start, the UI falls back to ZIP.
+- The Extract panel reads both `.zip` and `.7z` archives entirely in the
+  browser (`archive-worker.js` lists the entries, then extracts only the ones
+  ticked, each with its own checkbox; files can be unchecked one by one or
+  with Select all). Limits: 512 MB archive, 1 GB extracted total, 2000
+  entries; paths are sanitized and reserved Windows names are rewritten.
+  Extracted files stay in memory until the owner downloads or discards them.
 - Owner login log: every sign-in attempt for the username `admin` (success,
   wrong password, locked out, captcha failure) and every owner password
   change (success or failure) is recorded in the `Registry` Durable Object

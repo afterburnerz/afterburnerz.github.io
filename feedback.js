@@ -181,11 +181,11 @@
           txt.textContent = f.reply.text;
           var seen = document.createElement("div");
           seen.className = "fb-reply-seen";
-          seen.textContent = f.reply.seenAt ? "You've seen this reply." : "";
+          seen.textContent = (f.reply.seenAt ? "You've seen this reply. " : "") + "Replies are one-way \u2014 to write back, send a new message with the form.";
           replyBox.appendChild(who); replyBox.appendChild(txt); replyBox.appendChild(seen);
           if (!f.reply.seenAt) {
             call("/api/feedback/seen", { body: { receipt: r.receipt } }).then(function (ok) {
-              if (ok && ok.ok) { seen.textContent = "You've seen this reply."; f.reply.seenAt = Date.now(); }
+              if (ok && ok.ok) { seen.textContent = "You've seen this reply. Replies are one-way \u2014 to write back, send a new message with the form."; f.reply.seenAt = Date.now(); }
             }).catch(function () {});
           }
         }
@@ -289,7 +289,7 @@
     });
     window.addEventListener("ab-feedback-refresh", function () { renderList(listEl); });
     window.addEventListener("storage", function (e) {
-      if (e.key === RECEIPTS_KEY) renderList(listEl);
+      if (e.key === STORE_KEY) renderList(listEl);
     });
   }
 

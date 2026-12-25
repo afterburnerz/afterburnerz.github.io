@@ -88,6 +88,21 @@ const FEEDBACK_MAX = 4000;
 const FEEDBACK_PER_HOUR = 10;
 // In-memory only (never written to storage): coarse anti-spam window.
 const feedbackHits = new Map();
+// ---- moderation: feedback bans and user reports ----
+// The owner can ban a feedback/suggestion sender. A ban is keyed by the
+// sender's 6-character code when signed in, or by a salted hash of the IP
+// address for anonymous visitors (the raw IP is never stored). A ban with
+// `until: 0` is permanent; otherwise `until` is an epoch-ms expiry.
+const BAN_DURATIONS = { "1h": 3600 * 1000, "24h": 24 * 3600 * 1000, "7d": 7 * 86400 * 1000, "30d": 30 * 86400 * 1000 };
+const BAN_KEY_RE = /^(code:[A-Z0-9]{6}|ip:[0-9a-f]{32})$/;
+const BAN_MAX = 500;
+// Reports are explicit, user-submitted plaintext excerpts of the last few
+// chat messages (capped at 5). They are visible only to the owner account.
+const REPORT_MAX_MESSAGES = 5;
+const REPORT_TEXT_MAX = 2000;
+const REPORT_ID_RE = /^rp[0-9a-f]{16}$/;
+const REPORT_STATUSES = new Set(["open", "resolved", "dismissed"]);
+const REPORT_PER_HOUR = 10;
 
 // ---- developer (admin) login log ----
 // Records who tried to sign in to the owner account, with the IP address and
@@ -268,6 +283,16 @@ function corsHeaders(request, env) {
   };
 }
 
+// Stable, non-reversible handle for a visitor's connection so feedback bans
+// can apply to anonymous senders without keeping the IP address itself.
+async function feedbackIpHash(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "local";
+  return (await sha256("afterburner-fb-ip:" + ip)).slice(0, 32);
+}
+function banMessage(ban) {
+  const until = ban && ban.until ? new Date(ban.until).toISOString().slice(0, 10) : "";
+  return "You can't send messages right now" + (until ? " (banned until " + until + ")" : "") + ".";
+}
 async function verifyCaptcha(request, env, token) {
   if (env.RECAPTCHA_SECRET) {
     const body = new FormData();
@@ -887,13 +912,20 @@ async function handleFeedbackSubmit(request, env) {
     return json({ error: "Please write at least " + FEEDBACK_MIN + " characters." }, 400);
   }
   const ipKey = request.headers.get("CF-Connecting-IP") || "local";
+  const ipHash = await feedbackIpHash(request);
+  const me = await userFromRequest(request, env);
+  // Banned senders (signed-in code or anonymous IP hash) cannot submit.
+  const ban = await callRegistry(env, "banCheck", { code: me ? me.code : "", ipHash });
+  if (ban && ban.banned) {
+    const b = ban.ban || {};
+    return json({ error: banMessage(b), banned: true, until: b.until || 0 }, 403);
+  }
   if (!rateOk(feedbackHits, "fb:" + ipKey, FEEDBACK_PER_HOUR, 3600 * 1000)) {
     return json({ error: "Too many messages from this connection. Try again later." }, 429);
   }
   const ts = await verifyCaptcha(request, env, body.captchaToken);
   if (!ts.ok) return json({ error: ts.error }, 403);
 
-  const me = await userFromRequest(request, env);
   const receipt = randomHex(24);
   const record = {
     id: "fb" + randomHex(8),
@@ -904,6 +936,7 @@ async function handleFeedbackSubmit(request, env) {
     contact: cleanText(body.contact, 120),
     page: cleanText(body.page, 160),
     sender: me ? { code: me.code, username: me.username, developer: !!isDevUser(me) } : null,
+    ipHash,
     at: Date.now(),
     status: "open",
     reply: null,
@@ -1003,6 +1036,157 @@ async function handleAdminFeedbackUpdate(request, env) {
   const r = await callRegistry(env, "feedbackStatus", { id, status });
   if (r.error) return json({ error: r.error }, 404);
   return json({ ok: true, feedback: r.feedback });
+}
+// ---- moderation: reporting a chat to the owner ----
+// A signed-in user explicitly sends the last few plaintext messages of a chat
+// to the owner account. Only the owner can read reports.
+async function handleReportSubmit(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Log in to report a chat." }, 401);
+  if (isDevUser(me)) return json({ error: "The developer account can't report chats." }, 400);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const kind = body.kind === "group" ? "group" : "dm";
+  const target = normalizeCode(body.peer || body.group || "");
+  if (kind === "dm") {
+    if (target.length !== 6 || target === me.code) return json({ error: "Invalid chat." }, 400);
+    const p = await callRegistry(env, "getByCode", { code: target });
+    if (!p.user) return json({ error: "Invalid chat." }, 400);
+  } else {
+    if (target.length !== 6) return json({ error: "Invalid group." }, 400);
+    const g = await callRegistry(env, "getGroup", { code: target });
+    if (!g.group) return json({ error: "Invalid group." }, 404);
+    if (g.group.owner !== me.code) {
+      const mem = await callRegistry(env, "isMember", { group: target, code: me.code });
+      if (!mem.member) return json({ error: "You're not a member of that group." }, 403);
+    }
+  }
+  if (!rateOk(feedbackHits, "rp:" + me.code, REPORT_PER_HOUR, 3600 * 1000)) {
+    return json({ error: "Too many reports. Try again later." }, 429);
+  }
+  const raw = Array.isArray(body.messages) ? body.messages.slice(-REPORT_MAX_MESSAGES) : [];
+  const messages = [];
+  for (const m of raw) {
+    if (!m || typeof m !== "object") continue;
+    const text = cleanText(m.text, REPORT_TEXT_MAX);
+    if (!text) continue;
+    messages.push({
+      from: cleanText(m.from, 40) || (m.mine ? "You" : "Them"),
+      mine: m.mine === true,
+      text,
+      at: Math.max(0, Math.min(Number(m.at) || 0, Date.now())),
+    });
+  }
+  if (!messages.length) return json({ error: "There are no messages to report in this chat." }, 400);
+  const record = {
+    id: "rp" + randomHex(8),
+    kind,
+    target,
+    peer: kind === "dm" ? target : "",
+    group: kind === "group" ? target : "",
+    reporter: { code: me.code, username: me.username },
+    messages,
+    at: Date.now(),
+    status: "open",
+  };
+  const r = await callRegistry(env, "reportCreate", { record });
+  if (r.error) return json({ error: "Could not save the report. Try again." }, 500);
+  try {
+    await callRegistry(env, "notifyInbox", {
+      code: DEV_CODE,
+      payload: { type: "report-new", id: record.id, kind, count: messages.length },
+    });
+  } catch {
+    // notification is optional
+  }
+  return json({ ok: true, id: record.id, count: messages.length });
+}
+// ---- admin (dev only): reports ----
+async function handleAdminReportsList(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const r = await callRegistry(env, "reportList", {});
+  return json({ reports: r.reports || [] });
+}
+async function handleAdminReportUpdate(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const id = String(body.id || "");
+  if (!REPORT_ID_RE.test(id)) return json({ error: "Invalid report id." }, 400);
+  if (body.delete === true) {
+    const r = await callRegistry(env, "reportDelete", { id });
+    if (r.error) return json({ error: r.error }, 404);
+    return json({ ok: true, deleted: id });
+  }
+  const status = String(body.status || "");
+  if (!REPORT_STATUSES.has(status)) return json({ error: "Invalid status." }, 400);
+  const r = await callRegistry(env, "reportUpdate", { id, status });
+  if (r.error) return json({ error: r.error }, 404);
+  return json({ ok: true, report: r.report });
+}
+// ---- admin (dev only): feedback bans ----
+async function handleAdminBans(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  if (request.method === "GET") {
+    const r = await callRegistry(env, "banList", {});
+    return json({ bans: r.bans || [] });
+  }
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const action = String(body.action || "");
+  if (action === "unban") {
+    const key = String(body.key || "");
+    if (!BAN_KEY_RE.test(key)) return json({ error: "Invalid ban key." }, 400);
+    await callRegistry(env, "banRemove", { key });
+    return json({ ok: true, key });
+  }
+  if (action !== "ban") return json({ error: "Invalid action." }, 400);
+  const id = String(body.feedbackId || "");
+  if (!FEEDBACK_ID_RE.test(id)) return json({ error: "Invalid message id." }, 400);
+  const found = await callRegistry(env, "feedbackGet", { id });
+  const f = found.feedback;
+  if (!f) return json({ error: "That message no longer exists." }, 404);
+  let key = "";
+  let ipHash = f.ipHash || "";
+  let label = "";
+  if (f.sender && /^[A-Z0-9]{6}$/.test(f.sender.code || "") && f.sender.code !== DEV_CODE) {
+    key = "code:" + f.sender.code;
+    label = (f.sender.username || "user") + " (" + f.sender.code + ")";
+  } else if (/^[0-9a-f]{32}$/.test(ipHash)) {
+    key = "ip:" + ipHash;
+    label = "Anonymous visitor";
+  } else {
+    return json({ error: "This message has no sender that can be banned." }, 400);
+  }
+  let until = 0;
+  const duration = String(body.duration || "");
+  if (duration === "forever") {
+    until = 0;
+  } else if (BAN_DURATIONS[duration]) {
+    until = Date.now() + BAN_DURATIONS[duration];
+  } else if (body.until !== undefined && body.until !== null) {
+    const t = Number(body.until);
+    if (!isFinite(t) || t <= Date.now() || t > Date.now() + 10 * 365 * 24 * 3600 * 1000) {
+      return json({ error: "Pick a ban end date in the future (or permanent)." }, 400);
+    }
+    until = Math.round(t);
+  } else {
+    return json({ error: "Choose how long the ban lasts." }, 400);
+  }
+  const ban = {
+    key,
+    label,
+    ipHash: key.startsWith("ip:") ? key.slice(3) : (/^[0-9a-f]{32}$/.test(ipHash) ? ipHash : ""),
+    reason: cleanText(body.reason, 200),
+    at: Date.now(),
+    until,
+  };
+  const r = await callRegistry(env, "banAdd", { ban });
+  if (r.error) return json({ error: "Couldn't save the ban." }, 500);
+  return json({ ok: true, ban: r.ban || ban });
 }
 
 // ---- admin (dev only): private temporary file storage ----
@@ -1366,6 +1550,10 @@ export default {
         const res = await handleFeedbackMine(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/report" && request.method === "POST") {
+        const res = await handleReportSubmit(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/api/admin/feedback" && request.method === "GET") {
         const res = await handleAdminFeedbackList(request, env);
         return addCors(res, cors);
@@ -1376,6 +1564,18 @@ export default {
       }
       if (url.pathname === "/api/admin/feedback/update" && request.method === "POST") {
         const res = await handleAdminFeedbackUpdate(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/reports" && request.method === "GET") {
+        const res = await handleAdminReportsList(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/reports/update" && request.method === "POST") {
+        const res = await handleAdminReportUpdate(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/bans" && (request.method === "GET" || request.method === "POST")) {
+        const res = await handleAdminBans(request, env);
         return addCors(res, cors);
       }
       if (url.pathname === "/api/admin/files" && request.method === "GET") {
@@ -1539,6 +1739,15 @@ export class Registry {
         case "feedbackReply": return json(await this.feedbackReply(data));
         case "feedbackStatus": return json(await this.feedbackStatus(data));
         case "feedbackDelete": return json(await this.feedbackDelete(data));
+        case "feedbackGet": return json(await this.feedbackGet(data));
+        case "banList": return json(await this.banList());
+        case "banCheck": return json(await this.banCheck(data));
+        case "banAdd": return json(await this.banAdd(data));
+        case "banRemove": return json(await this.banRemove(data));
+        case "reportCreate": return json(await this.reportCreate(data));
+        case "reportList": return json(await this.reportList());
+        case "reportUpdate": return json(await this.reportUpdate(data));
+        case "reportDelete": return json(await this.reportDelete(data));
         case "fileBegin": return json(await this.fileBegin(data));
         case "fileMeta": return json(await this.fileMeta(data));
         case "fileChunk": return json(await this.fileChunk(data));
@@ -2215,10 +2424,12 @@ export class Registry {
 
   // ---- feedback ----
   adminFeedback(f) {
+    const signedCode = f.sender && /^[A-Z0-9]{6}$/.test(f.sender.code || "") && f.sender.code !== DEV_CODE;
     return {
       id: f.id, type: f.type, message: f.message, area: f.area || "", browser: f.browser || "",
       contact: f.contact || "", page: f.page || "", sender: f.sender || null,
       at: f.at || 0, status: f.status || "open", reply: f.reply || null,
+      canBan: !!(signedCode || /^[0-9a-f]{32}$/.test(f.ipHash || "")),
     };
   }
 
@@ -2237,7 +2448,17 @@ export class Registry {
   async feedbackList() {
     const rows = await this.ctx.storage.list({ prefix: "feedback:" });
     const feedback = [];
-    for (const [, f] of rows) if (f && f.id) feedback.push(this.adminFeedback(f));
+    for (const [, f] of rows) {
+      if (!f || !f.id) continue;
+      const out = this.adminFeedback(f);
+      const b = await this.banCheck({ code: f.sender && f.sender.code, ipHash: f.ipHash });
+      out.banned = !!(b && b.banned);
+      out.banUntil = b && b.banned ? b.ban.until || 0 : 0;
+      out.banKey = f.sender && /^[A-Z0-9]{6}$/.test(f.sender.code || "") && f.sender.code !== DEV_CODE
+        ? "code:" + f.sender.code
+        : (/^[0-9a-f]{32}$/.test(f.ipHash || "") ? "ip:" + f.ipHash : "");
+      feedback.push(out);
+    }
     feedback.sort((a, b) => (b.at || 0) - (a.at || 0));
     return { feedback };
   }
@@ -2309,6 +2530,120 @@ export class Registry {
   async feedbackDelete({ id }) {
     const key = "feedback:" + id;
     if (!(await this.ctx.storage.get(key))) return { error: "No such message." };
+    await this.ctx.storage.delete(key);
+    return { ok: true };
+  }
+  async feedbackGet({ id }) {
+    const f = await this.ctx.storage.get("feedback:" + id);
+    if (!f || !f.id) return { feedback: null };
+    const out = this.adminFeedback(f);
+    out.ipHash = f.ipHash || "";
+    return { feedback: out };
+  }
+  // ---- moderation: feedback bans ----
+  async banList() {
+    const rows = await this.ctx.storage.list({ prefix: "ban:" });
+    const now = Date.now();
+    const bans = [];
+    for (const [key, b] of rows) {
+      if (!b || !b.key) continue;
+      if (b.until && b.until <= now) {
+        await this.ctx.storage.delete(key);
+        continue;
+      }
+      bans.push(b);
+    }
+    bans.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return { bans };
+  }
+  async banCheck({ code, ipHash }) {
+    const now = Date.now();
+    const keys = [];
+    if (code && /^[A-Z0-9]{6}$/.test(code)) keys.push("ban:code:" + code);
+    if (ipHash && /^[0-9a-f]{32}$/.test(ipHash)) keys.push("ban:ip:" + ipHash);
+    for (const key of keys) {
+      const b = await this.ctx.storage.get(key);
+      if (!b) continue;
+      if (b.until && b.until <= now) {
+        await this.ctx.storage.delete(key);
+        continue;
+      }
+      return { banned: true, ban: b };
+    }
+    // A signed-in sender's ban also covers anonymous submissions from the
+    // same connection (the ban carries that sender's ipHash). Other signed-in
+    // accounts on a shared connection are not affected by someone else's
+    // code ban - only anonymous requests fall back to the connection hash.
+    if (!code && ipHash && /^[0-9a-f]{32}$/.test(ipHash)) {
+      const rows = await this.ctx.storage.list({ prefix: "ban:code:" });
+      for (const [key, b] of rows) {
+        if (!b || b.ipHash !== ipHash) continue;
+        if (b.until && b.until <= now) {
+          await this.ctx.storage.delete(key);
+          continue;
+        }
+        return { banned: true, ban: b };
+      }
+    }
+    return { banned: false };
+  }
+  async banAdd({ ban }) {
+    if (!ban || !BAN_KEY_RE.test(String(ban.key || ""))) return { error: "bad key" };
+    const key = "ban:" + ban.key;
+    const rows = await this.ctx.storage.list({ prefix: "ban:" });
+    const now = Date.now();
+    for (const [k, b] of rows) {
+      if (b && b.until && b.until <= now) await this.ctx.storage.delete(k);
+    }
+    if (!rows.has(key) && rows.size >= BAN_MAX) return { error: "too many" };
+    const out = {
+      key: ban.key,
+      label: ban.label || "",
+      ipHash: /^[0-9a-f]{32}$/.test(ban.ipHash || "") ? ban.ipHash : "",
+      reason: ban.reason || "",
+      at: ban.at || now,
+      until: Number(ban.until) > 0 ? Number(ban.until) : 0,
+    };
+    await this.ctx.storage.put(key, out);
+    return { ok: true, ban: out };
+  }
+  async banRemove({ key }) {
+    await this.ctx.storage.delete("ban:" + key);
+    return { ok: true };
+  }
+  // ---- moderation: chat reports (owner-only plaintext excerpts) ----
+  reportOut(r) {
+    return {
+      id: r.id, kind: r.kind === "group" ? "group" : "dm", target: r.target || "",
+      peer: r.peer || "", group: r.group || "", reporter: r.reporter || null,
+      messages: Array.isArray(r.messages) ? r.messages : [], at: r.at || 0, status: r.status || "open",
+    };
+  }
+  async reportCreate({ record }) {
+    if (!record || !REPORT_ID_RE.test(String(record.id || ""))) return { error: "bad id" };
+    const key = "report:" + record.id;
+    if (await this.ctx.storage.get(key)) return { error: "exists" };
+    await this.ctx.storage.put(key, record);
+    return { ok: true };
+  }
+  async reportList() {
+    const rows = await this.ctx.storage.list({ prefix: "report:" });
+    const reports = [];
+    for (const [, r] of rows) if (r && r.id) reports.push(this.reportOut(r));
+    reports.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return { reports };
+  }
+  async reportUpdate({ id, status }) {
+    const key = "report:" + id;
+    const r = await this.ctx.storage.get(key);
+    if (!r) return { error: "No such report." };
+    r.status = REPORT_STATUSES.has(status) ? status : "open";
+    await this.ctx.storage.put(key, r);
+    return { report: this.reportOut(r) };
+  }
+  async reportDelete({ id }) {
+    const key = "report:" + id;
+    if (!(await this.ctx.storage.get(key))) return { error: "No such report." };
     await this.ctx.storage.delete(key);
     return { ok: true };
   }

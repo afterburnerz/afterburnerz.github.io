@@ -1090,6 +1090,25 @@
   }
   .member-add-row input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
   .member-add-row button { flex: none; padding: 8px 14px; font-size: 13px; }
+  /* ---------- report dialog (WhatsApp-style) ---------- */
+  .report-card { gap: 12px; }
+  .report-title { margin: 0; padding-right: 28px; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text); }
+  .report-text { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+  .report-warn { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--text); }
+  .report-actions { display: grid; gap: 8px; margin-top: 4px; }
+  .report-btn {
+    width: 100%; padding: 12px 16px; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--line-2); background: transparent; color: var(--text);
+    transition: filter .15s ease, transform .12s ease, background .15s ease;
+  }
+  .report-btn:hover { filter: brightness(1.08); }
+  .report-btn:active { transform: scale(.985); }
+  .report-btn:focus-visible { outline: 2px solid var(--accent1); outline-offset: 2px; }
+  .report-btn[disabled] { opacity: .55; cursor: default; transform: none; }
+  .report-btn.block { background: #b3261e; border-color: #b3261e; color: #fff; }
+  .report-btn.send { background: #1c7c54; border-color: #1c7c54; color: #fff; }
+  .report-btn.cancel { color: var(--muted); }
+  .report-msg { min-height: 0; margin: 0; font-size: 13px; }
   .conv.conv-self .sub { color: var(--accent1); }
   body.light .info-picker { background: rgba(30, 38, 56, .38); }
   @media (max-width: 640px) {
@@ -1168,6 +1187,21 @@
   .dev-actions .danger { color: #ff8a9a; border-color: #ff6b8166; }
   .dev-actions .sp { flex: 1; }
   .dev-actions .dev-card-msg { flex-basis: 100%; font-size: 12.5px; color: var(--dim); min-height: 0; }
+  .dev-report-msgs { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .dev-report-msgs li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--panel); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .dev-report-msgs .rm-from { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin-bottom: 2px; white-space: normal; }
+  .dev-report-msgs li.mine { border-color: var(--line-2); opacity: .88; }
+  .dev-report-msgs .rm-when { font-weight: 400; margin-left: 6px; opacity: .8; }
+  .dev-ban-box { margin-top: 8px; }
+  .dev-ban-box summary { cursor: pointer; font-size: 12.5px; color: var(--dim); padding: 4px 0; }
+  .dev-ban-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+  .dev-ban-form select, .dev-ban-form input[type="text"], .dev-ban-form input[type="datetime-local"] {
+    font: inherit; font-size: 12.5px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text);
+  }
+  .dev-ban-form input[type="text"] { flex: 1; min-width: 140px; }
+  .dev-ban-form .ghost, .dev-ban-form .primary { padding: 6px 12px; font-size: 12.5px; }
+  .dev-ban-form .danger { color: #ff8a9a; border-color: #ff6b8166; }
+  .dev-ban-form .dev-banned-until { flex-basis: 100%; font-size: 12px; color: var(--dim); }
   .dev-note { font-size: 12.5px; color: var(--dim); }
   .dev-quota { margin-bottom: 14px; }
   .dev-quota-bar { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
@@ -1175,14 +1209,31 @@
   .dev-quota p { margin: 7px 0 0; font-size: 12.5px; color: var(--dim); }
   .dev-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
   .msg.ok { color: #8fe3b0; }
-  .dev-conv { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 14px 16px; margin-bottom: 14px; }
+  .dev-conv { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 14px 16px; margin-bottom: 14px;
   .dev-conv h3 { margin: 0 0 4px; font-size: 15px; }
   .dev-conv-lead { margin: 0 0 10px; }
-  .dev-conv-files { font-size: 12.5px; color: var(--dim); margin: 2px 0 2px; overflow-wrap: anywhere; }
+  .dev-conv-tabs { display: flex; gap: 6px; margin: 10px 0 12px; border-bottom: 1px solid var(--line); }
+  .dev-conv-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); font: inherit; font-size: 13.5px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
+  .dev-conv-tab.active { color: var(--text); border-bottom-color: var(--accent1); }
+  .dev-conv-tab:focus-visible, .dev-conv-opt:focus-visible, .dev-conv-row-x:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .dev-conv-list { list-style: none; margin: 0 0 10px; padding: 0; max-height: 200px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); scrollbar-width: thin; }
+  .dev-conv-list:empty { display: none; }
+  .dev-conv-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; border-top: 1px solid var(--line); }
+  .dev-conv-row:first-child { border-top: 0; }
+  .dev-conv-row input[type="checkbox"] { margin: 0; accent-color: var(--accent2); flex: none; }
+  .dev-conv-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-conv-row-size { flex: none; color: var(--dim); font-size: 11.5px; }
+  .dev-conv-row-x { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1px solid var(--line-2); background: transparent; color: var(--dim); font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }
+  .dev-conv-row-x:hover { color: #ff8a9a; border-color: #ff6b8188; }
+  .dev-conv-row-x:disabled { opacity: .45; cursor: default; }
+  .dev-conv-row-x.dl { width: auto; padding: 0 9px; font-size: 12px; font-weight: 600; color: var(--accent2); }
+  .dev-conv-row-x.dl:hover { color: var(--accent2); border-color: var(--accent2); }
   .dev-conv-opts { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 10px 0; }
-  .dev-conv-opt { border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
-  .dev-conv-opt > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 14px; }
-  .dev-conv-opt.is-off { opacity: .78; }
+  .dev-conv-opt { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+  .dev-conv-opt.is-picked { border-color: var(--accent1); box-shadow: 0 0 0 1px var(--accent1) inset; background: color-mix(in srgb, var(--accent1) 7%, var(--bg)); }
+  .dev-conv-opt.is-off { opacity: .55; cursor: not-allowed; }
+  .dev-conv-opt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 14px; }
+  .dev-conv-opt .dev-note { display: block; }
   .dev-conv-reco { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; border: 1px solid color-mix(in srgb, var(--accent2) 50%, var(--line)); background: color-mix(in srgb, var(--accent2) 8%, transparent); overflow-wrap: anywhere; }
   .dev-conv-check { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 2px; font-size: 13.5px; line-height: 1.5; cursor: pointer; }
   .dev-conv-check input { margin-top: 3px; accent-color: var(--accent2); flex: none; }
@@ -1192,6 +1243,9 @@
   .dev-conv-name-row input { flex: 1; width: auto; min-width: 0; }
   .dev-ext { font-size: 14px; color: var(--dim); font-weight: 600; flex: none; }
   .dev-conv .dev-progress { max-width: 540px; }
+  .dev-progress.is-busy span { width: 30% !important; animation: devSlide 1.1s linear infinite; }
+  @keyframes devSlide { from { transform: translateX(-110%); } to { transform: translateX(360%); } }
+  @media (prefers-reduced-motion: reduce) { .dev-progress.is-busy span { animation: none; width: 100% !important; opacity: .6; } }
   .dev-file-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
   .dev-file-meta { font-size: 12px; color: var(--dim); margin-top: 3px; }
   .dev-progress { height: 6px; border-radius: 999px; background: var(--panel); overflow: hidden; margin-top: 8px; }
@@ -1565,6 +1619,7 @@
             </button>
             <button class="ghost" id="members-btn" type="button" hidden aria-expanded="false" aria-controls="members-panel">Members</button>
             <button class="ghost" id="clear-btn" type="button">Clear</button>
+            <button class="ghost danger" id="report-btn" type="button" hidden>Report</button>
             <button class="ghost danger" id="block-btn" type="button" hidden>Block</button>
             <button class="ghost" id="leave" type="button">Close</button>
           </div>
@@ -1642,6 +1697,8 @@
     </header>
     <div class="dev-tabs" role="tablist" aria-label="Developer tools">
       <button type="button" class="dev-tab active" id="dev-tab-fb" role="tab" aria-selected="true" aria-controls="dev-pane-fb">Inbox <span class="dev-count" id="dev-fb-count" hidden>0</span></button>
+      <button type="button" class="dev-tab" id="dev-tab-reports" role="tab" aria-selected="false" aria-controls="dev-pane-reports">Reports <span class="dev-count" id="dev-reports-count" hidden>0</span></button>
+      <button type="button" class="dev-tab" id="dev-tab-bans" role="tab" aria-selected="false" aria-controls="dev-pane-bans">Banned <span class="dev-count" id="dev-bans-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-files" role="tab" aria-selected="false" aria-controls="dev-pane-files">File storage</button>
       <button type="button" class="dev-tab" id="dev-tab-logs" role="tab" aria-selected="false" aria-controls="dev-pane-logs">Login logs</button>
       <button type="button" class="dev-tab" id="dev-tab-tools" role="tab" aria-selected="false" aria-controls="dev-pane-tools">Admin tools</button>
@@ -1659,6 +1716,24 @@
         </div>
         <div id="dev-fb-list" class="dev-list" aria-live="polite"></div>
       </section>
+      <section id="dev-pane-reports" role="tabpanel" aria-labelledby="dev-tab-reports" hidden>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-reports-refresh" type="button">Refresh</button>
+          <span class="sp"></span>
+          <span class="dev-note" id="dev-reports-note">Only you can read reports. They hold the messages the reporter chose to send.</span>
+        </div>
+        <p class="msg err" id="dev-reports-msg" role="alert"></p>
+        <div id="dev-reports-list" class="dev-list" aria-live="polite"></div>
+      </section>
+      <section id="dev-pane-bans" role="tabpanel" aria-labelledby="dev-tab-bans" hidden>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-bans-refresh" type="button">Refresh</button>
+          <span class="sp"></span>
+          <span class="dev-note">Banned senders can't submit bug reports, suggestions or help questions.</span>
+        </div>
+        <p class="msg err" id="dev-bans-msg" role="alert"></p>
+        <div id="dev-bans-list" class="dev-list" aria-live="polite"></div>
+      </section>
       <section id="dev-pane-files" role="tabpanel" aria-labelledby="dev-tab-files" hidden>
         <div class="dev-quota">
           <div class="dev-quota-bar" aria-hidden="true"><span id="dev-quota-fill"></span></div>
@@ -1672,47 +1747,77 @@
         </div>
         <p class="msg" id="dev-file-msg" role="alert"></p>
         <div id="dev-conv" class="dev-conv" hidden>
-          <h3>Compress files into an archive</h3>
+          <h3>Compress or extract archives</h3>
           <p class="dev-note dev-conv-lead">Runs in your browser. Nothing is uploaded until you press "Save to cloud storage".</p>
-          <input type="file" id="conv-input" multiple hidden />
-          <div class="dev-upload-row">
-            <button class="ghost" id="conv-pick" type="button">Choose files</button>
-            <span class="dev-note" id="conv-count">No files chosen.</span>
-            <span style="flex:1"></span>
-            <button class="ghost danger" id="conv-reset" type="button">Discard</button>
+          <div class="dev-conv-tabs" role="tablist" aria-label="Archive tool">
+            <button type="button" role="tab" class="dev-conv-tab active" id="conv-tab-compress" aria-selected="true" aria-controls="conv-panel-compress">Compress</button>
+            <button type="button" role="tab" class="dev-conv-tab" id="conv-tab-extract" aria-selected="false" aria-controls="conv-panel-extract" tabindex="-1">Extract</button>
           </div>
-          <div class="dev-conv-files" id="conv-files"></div>
-          <div class="dev-conv-opts" role="group" aria-label="Archive format">
-            <div class="dev-conv-opt">
-              <div><b>ZIP</b> <span class="dev-pill ok">Recommended</span></div>
-              <div class="dev-note">Deflate compression, or stored as-is when a file won't shrink. Saves as .zip.</div>
+
+          <div id="conv-panel-compress" role="tabpanel" aria-labelledby="conv-tab-compress">
+            <input type="file" id="conv-input" multiple hidden />
+            <div class="dev-upload-row">
+              <button class="ghost" id="conv-pick" type="button">Choose files</button>
+              <span class="dev-note" id="conv-count">No files chosen.</span>
+              <span style="flex:1"></span>
+              <button class="ghost danger" id="conv-reset" type="button">Discard</button>
             </div>
-            <div class="dev-conv-opt is-off" id="conv-rar">
-              <div><b>RAR</b> <span class="dev-pill">Not available</span></div>
-              <div class="dev-note">Only WinRAR's proprietary software can create RAR archives, so this site can't make a .rar for you. Upload a .rar you already made with "Upload directly", or use ZIP here.</div>
+            <ul class="dev-conv-list" id="conv-files" aria-label="Files to compress"></ul>
+            <div class="dev-conv-opts" role="radiogroup" aria-label="Archive format">
+              <button type="button" class="dev-conv-opt is-picked" id="conv-fmt-zip" role="radio" aria-checked="true" data-fmt="zip">
+                <span class="dev-conv-opt-head"><b>ZIP</b> <span class="dev-pill" id="conv-badge-zip">Opens everywhere</span></span>
+                <span class="dev-note" id="conv-note-zip">Works on every phone and computer. Saves as .zip.</span>
+              </button>
+              <button type="button" class="dev-conv-opt" id="conv-fmt-7z" role="radio" aria-checked="false" data-fmt="7z" tabindex="-1">
+                <span class="dev-conv-opt-head"><b>7Z</b> <span class="dev-pill" id="conv-badge-7z">Usually smaller</span></span>
+                <span class="dev-note" id="conv-note-7z">Usually 10&ndash;30% smaller than ZIP. Takes longer, and needs 7-Zip or a recent Windows to open. Saves as .7z.</span>
+              </button>
+            </div>
+            <label class="dev-conv-check" for="conv-photos">
+              <input type="checkbox" id="conv-photos" checked />
+              <span><b>Shrink photos too</b> &mdash; JPEG, PNG and WebP photos are resized to at most 2048 px and re-saved as WebP when that is smaller (slightly lower quality). HEIC, GIF and videos are kept as they are.</span>
+            </label>
+            <p class="dev-conv-reco" id="conv-reco" role="status">Choose files to see which format saves space.</p>
+            <div class="dev-conv-name">
+              <label for="conv-name">Archive name</label>
+              <div class="dev-conv-name-row">
+                <input type="text" id="conv-name" maxlength="100" autocomplete="off" spellcheck="false" placeholder="archive" />
+                <span class="dev-ext" id="conv-ext">.zip</span>
+              </div>
+              <p class="dev-note" style="margin:6px 0 0">Rename it however you like, before or after compressing. The ending is added automatically.</p>
+            </div>
+            <div class="dev-actions">
+              <button class="primary" id="conv-build" type="button" disabled>Compress to ZIP</button>
+              <button class="primary" id="conv-save" type="button" disabled hidden>Save to cloud storage</button>
+              <span class="sp"></span>
+              <span class="dev-note" id="conv-msg" role="status"></span>
+            </div>
+            <div class="dev-progress" id="conv-progress" hidden><span id="conv-fill"></span></div>
+            <p class="msg err" id="conv-err" role="alert"></p>
+          </div>
+
+          <div id="conv-panel-extract" role="tabpanel" aria-labelledby="conv-tab-extract" hidden>
+            <input type="file" id="ext-input" accept=".zip,.7z,application/zip,application/x-7z-compressed" hidden />
+            <div class="dev-upload-row">
+              <button class="ghost" id="ext-pick" type="button">Choose .zip or .7z</button>
+              <span class="dev-note" id="ext-count">No archive chosen.</span>
+              <span style="flex:1"></span>
+              <button class="ghost danger" id="ext-reset" type="button" disabled>Clear</button>
+            </div>
+            <ul class="dev-conv-list" id="ext-files" aria-label="Files inside the archive"></ul>
+            <div class="dev-actions">
+              <button class="primary" id="ext-run" type="button" disabled>Extract selected</button>
+              <button class="ghost" id="ext-all" type="button" hidden>Select all</button>
+              <span class="sp"></span>
+              <span class="dev-note" id="ext-msg" role="status"></span>
+            </div>
+            <div class="dev-progress" id="ext-progress" hidden><span id="ext-fill"></span></div>
+            <p class="msg err" id="ext-err" role="alert"></p>
+            <div id="ext-result-wrap" hidden>
+              <p class="dev-note" id="ext-result-note" style="margin:10px 0 4px"></p>
+              <ul class="dev-conv-list" id="ext-result" aria-label="Extracted files"></ul>
             </div>
           </div>
-          <label class="dev-conv-check" for="conv-photos">
-            <input type="checkbox" id="conv-photos" checked />
-            <span><b>Shrink photos too</b> &mdash; JPEG, PNG and WebP photos are resized to at most 2048 px and re-saved as WebP when that is smaller (slightly lower quality). HEIC, GIF and videos are kept as they are.</span>
-          </label>
-          <p class="dev-conv-reco" id="conv-reco" role="status">Choose files to see which format saves space.</p>
-          <div class="dev-conv-name">
-            <label for="conv-name">Archive name</label>
-            <div class="dev-conv-name-row">
-              <input type="text" id="conv-name" maxlength="100" autocomplete="off" spellcheck="false" placeholder="archive" />
-              <span class="dev-ext" id="conv-ext">.zip</span>
-            </div>
-            <p class="dev-note" style="margin:6px 0 0">Rename it however you like, before or after compressing. The .zip ending is added automatically.</p>
-          </div>
-          <div class="dev-actions">
-            <button class="primary" id="conv-build" type="button" disabled>Compress to ZIP</button>
-            <button class="primary" id="conv-save" type="button" disabled hidden>Save to cloud storage</button>
-            <span class="sp"></span>
-            <span class="dev-note" id="conv-msg" role="status"></span>
-          </div>
-          <div class="dev-progress" id="conv-progress" hidden><span id="conv-fill"></span></div>
-          <p class="msg err" id="conv-err" role="alert"></p>
         </div>
         <div id="dev-upload-list" class="dev-list" style="margin-bottom:10px"></div>
         <div id="dev-file-list" class="dev-list" aria-live="polite"></div>
@@ -3002,7 +3107,8 @@
 
   var devTab = "fb", devFilter = "open", devFeedback = [], devFiles = [], devUploading = false;
   var devLogs = [], devLogCurrent = "", devLogFilter = "all";
-  var DEV_TABS = ["fb", "files", "logs", "tools"];
+  var devReports = [], devBans = [];
+  var DEV_TABS = ["fb", "reports", "bans", "files", "logs", "tools"];
 
   function openDevPanel(tab) {
     if (!isDev()) return;
@@ -3020,6 +3126,8 @@
     if (e.key === "Escape" && !$("dev-layer").hidden) closeDevPanel();
   });
   $("dev-tab-fb").addEventListener("click", function () { setDevTab("fb"); });
+  $("dev-tab-reports").addEventListener("click", function () { setDevTab("reports"); });
+  $("dev-tab-bans").addEventListener("click", function () { setDevTab("bans"); });
   $("dev-tab-files").addEventListener("click", function () { setDevTab("files"); });
   $("dev-tab-logs").addEventListener("click", function () { setDevTab("logs"); });
   $("dev-tab-tools").addEventListener("click", function () { setDevTab("tools"); });
@@ -3033,6 +3141,8 @@
       $("dev-pane-" + t).hidden = t !== tab;
     });
     if (tab === "fb") loadDevFeedback();
+    else if (tab === "reports") loadDevReports();
+    else if (tab === "bans") loadDevBans();
     else if (tab === "files") loadDevFiles();
     else if (tab === "logs") loadDevLogs();
     else loadDevTools();
@@ -3080,6 +3190,7 @@
     var top = devEl("div", "dev-card-top");
     top.appendChild(devEl("span", "dev-pill " + f.type, DEV_TYPE_LABEL[f.type] || f.type));
     top.appendChild(devEl("span", "dev-pill status-" + f.status, DEV_STATUS_LABEL[f.status] || f.status));
+    if (f.banned) top.appendChild(devEl("span", "dev-pill fail", f.banUntil ? "Banned until " + fmtDay(f.banUntil) : "Banned"));
     top.appendChild(devEl("span", "dev-when", fmtWhen(f.at)));
     card.appendChild(top);
 
@@ -3158,8 +3269,229 @@
         del.disabled = false;
       }
     });
+
+    // Ban / unban the sender of this feedback item. Signed-in senders are
+    // banned by their code; anonymous visitors by a hash of their connection
+    // (the raw IP is never stored). Banned senders can't submit again.
+    if (f.canBan) {
+      var banBox = devEl("details", "dev-ban-box");
+      var sum = devEl("summary", "", f.banned ? "Banned \u00b7 manage" : "Ban sender");
+      banBox.appendChild(sum);
+      if (f.banned) {
+        var unban = devEl("button", "ghost danger", "Unban");
+        unban.type = "button";
+        var unMsg = devEl("div", "dev-card-msg");
+        unMsg.setAttribute("role", "status");
+        var unRow = devEl("div", "dev-ban-form");
+        unRow.appendChild(unban);
+        unRow.appendChild(unMsg);
+        var untilTxt = f.banUntil ? "Banned until " + fmtDay(f.banUntil) : "Banned permanently";
+        banBox.appendChild(devEl("div", "dev-banned-until", untilTxt + ". Unbanning lets them submit again."));
+        banBox.appendChild(unRow);
+        unban.addEventListener("click", async function () {
+          if (!f.banKey) { unMsg.textContent = "This sender can't be unbanned from here."; return; }
+          if (!window.confirm("Unban this sender? They will be able to submit feedback again.")) return;
+          unban.disabled = true;
+          unMsg.textContent = "Unbanning\u2026";
+          try {
+            await api("/api/admin/bans", { method: "POST", body: { action: "unban", key: f.banKey } });
+            await loadDevFeedback();
+          } catch (err) {
+            unMsg.textContent = err.message || "Couldn't unban the sender.";
+            unban.disabled = false;
+          }
+        });
+      } else {
+        var form = devEl("div", "dev-ban-form");
+        var dur = devEl("select");
+        dur.setAttribute("aria-label", "Ban duration");
+        [["24h", "1 day"], ["7d", "7 days"], ["30d", "30 days"], ["forever", "Permanent"], ["custom", "Until a date\u2026"]].forEach(function (o) {
+          var opt = document.createElement("option");
+          opt.value = o[0]; opt.textContent = o[1];
+          dur.appendChild(opt);
+        });
+        var when = devEl("input");
+        when.type = "datetime-local";
+        when.hidden = true;
+        when.setAttribute("aria-label", "Ban until date and time");
+        var reason = devEl("input");
+        reason.type = "text";
+        reason.maxLength = 200;
+        reason.placeholder = "Reason (optional)";
+        reason.setAttribute("aria-label", "Ban reason");
+        var go = devEl("button", "ghost danger", "Ban");
+        go.type = "button";
+        var bMsg = devEl("div", "dev-card-msg");
+        bMsg.setAttribute("role", "status");
+        form.appendChild(dur); form.appendChild(when); form.appendChild(reason); form.appendChild(go);
+        banBox.appendChild(form);
+        banBox.appendChild(bMsg);
+        dur.addEventListener("change", function () {
+          when.hidden = dur.value !== "custom";
+          if (dur.value === "custom" && !when.value) {
+            var d = new Date(Date.now() + 86400000);
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            when.value = d.toISOString().slice(0, 16);
+          }
+        });
+        go.addEventListener("click", async function () {
+          var body = { action: "ban", feedbackId: f.id, reason: reason.value.trim() };
+          if (dur.value === "custom") {
+            var t = when.value ? new Date(when.value).getTime() : 0;
+            if (!t || t <= Date.now()) { bMsg.textContent = "Pick a date and time in the future."; when.focus(); return; }
+            body.until = t;
+          } else {
+            body.duration = dur.value;
+          }
+          go.disabled = true;
+          bMsg.textContent = "Banning\u2026";
+          try {
+            await api("/api/admin/bans", { method: "POST", body: body });
+            await loadDevFeedback();
+          } catch (err) {
+            bMsg.textContent = err.message || "Couldn't ban the sender.";
+            go.disabled = false;
+          }
+        });
+      }
+      card.appendChild(banBox);
+    }
     return card;
   }
+
+  /* ----- developer reports (owner-only) ----- */
+  async function loadDevReports() {
+    if (!isDev()) return;
+    $("dev-reports-msg").textContent = "";
+    try {
+      var data = await api("/api/admin/reports");
+      devReports = data.reports || [];
+      var open = devReports.filter(function (r) { return r.status === "open"; }).length;
+      var badge = $("dev-reports-count");
+      badge.hidden = open === 0;
+      badge.textContent = open > 99 ? "99+" : String(open);
+      renderDevReports();
+    } catch (err) {
+      $("dev-reports-list").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load reports."));
+    }
+  }
+  function renderDevReports() {
+    var host = $("dev-reports-list");
+    host.replaceChildren();
+    $("dev-reports-note").textContent = devReports.length
+      ? devReports.length + " report" + (devReports.length === 1 ? "" : "s") + " \u00b7 only you can read them"
+      : "Only you can read reports. They hold the messages the reporter chose to send.";
+    if (!devReports.length) { host.appendChild(devEl("div", "dev-empty", "No reports yet.")); return; }
+    devReports.forEach(function (r) {
+      var card = devEl("article", "dev-card" + (r.status === "open" ? " is-open" : ""));
+      var top = devEl("div", "dev-card-top");
+      top.appendChild(devEl("span", "dev-pill " + (r.kind === "group" ? "suggestion" : "bug"), r.kind === "group" ? "Group chat" : "Direct chat"));
+      top.appendChild(devEl("span", "dev-pill " + (r.status === "open" ? "status-open" : "status-closed"), r.status.charAt(0).toUpperCase() + r.status.slice(1)));
+      top.appendChild(devEl("span", "dev-when", fmtWhen(r.at)));
+      card.appendChild(top);
+      var rep = r.reporter ? (r.reporter.username || "user") + " (" + fmtCode(r.reporter.code) + ")" : "unknown";
+      var target = r.kind === "group" ? "group " + fmtCode(r.group) : "chat with " + fmtCode(r.peer);
+      card.appendChild(devEl("div", "dev-meta", "Reported by " + rep + " \u00b7 " + target + " \u00b7 " + r.messages.length + " message" + (r.messages.length === 1 ? "" : "s")));
+      var ol = devEl("ol", "dev-report-msgs");
+      r.messages.forEach(function (m) {
+        var li = devEl("li", m.mine ? "mine" : "");
+        var from = devEl("span", "rm-from");
+        from.textContent = (m.mine ? "Reporter" : m.from || "Them") + (m.mine && m.from ? " (" + m.from + ")" : "");
+        if (m.at) {
+          var when = devEl("span", "rm-when", fmtWhen(m.at));
+          from.appendChild(when);
+        }
+        li.appendChild(from);
+        li.appendChild(document.createTextNode(m.text));
+        ol.appendChild(li);
+      });
+      card.appendChild(ol);
+      var row = devEl("div", "dev-actions");
+      var msg = devEl("div", "dev-card-msg");
+      msg.setAttribute("role", "status");
+      if (r.status !== "resolved") {
+        var res = devEl("button", "primary", "Resolve");
+        res.type = "button";
+        res.addEventListener("click", async function () {
+          res.disabled = true; msg.textContent = "Saving\u2026";
+          try { await api("/api/admin/reports/update", { method: "POST", body: { id: r.id, status: "resolved" } }); await loadDevReports(); }
+          catch (err) { msg.textContent = err.message || "Couldn't update the report."; res.disabled = false; }
+        });
+        row.appendChild(res);
+      }
+      if (r.status !== "dismissed") {
+        var dis = devEl("button", "ghost", "Dismiss");
+        dis.type = "button";
+        dis.addEventListener("click", async function () {
+          dis.disabled = true; msg.textContent = "Saving\u2026";
+          try { await api("/api/admin/reports/update", { method: "POST", body: { id: r.id, status: "dismissed" } }); await loadDevReports(); }
+          catch (err) { msg.textContent = err.message || "Couldn't update the report."; dis.disabled = false; }
+        });
+        row.appendChild(dis);
+      }
+      var del = devEl("button", "ghost danger", "Delete");
+      del.type = "button";
+      del.addEventListener("click", async function () {
+        if (!window.confirm("Delete this report permanently?")) return;
+        del.disabled = true; msg.textContent = "Deleting\u2026";
+        try { await api("/api/admin/reports/update", { method: "POST", body: { id: r.id, delete: true } }); await loadDevReports(); }
+        catch (err) { msg.textContent = err.message || "Couldn't delete the report."; del.disabled = false; }
+      });
+      row.appendChild(devEl("span", "sp"));
+      row.appendChild(del);
+      row.appendChild(msg);
+      card.appendChild(row);
+      host.appendChild(card);
+    });
+  }
+  $("dev-reports-refresh").addEventListener("click", function () { loadDevReports(); });
+
+  /* ----- developer bans (owner-only) ----- */
+  async function loadDevBans() {
+    if (!isDev()) return;
+    $("dev-bans-msg").textContent = "";
+    try {
+      var data = await api("/api/admin/bans");
+      devBans = data.bans || [];
+      var badge = $("dev-bans-count");
+      badge.hidden = devBans.length === 0;
+      badge.textContent = devBans.length > 99 ? "99+" : String(devBans.length);
+      renderDevBans();
+    } catch (err) {
+      $("dev-bans-list").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load bans."));
+    }
+  }
+  function renderDevBans() {
+    var host = $("dev-bans-list");
+    host.replaceChildren();
+    if (!devBans.length) { host.appendChild(devEl("div", "dev-empty", "No banned senders.")); return; }
+    devBans.forEach(function (b) {
+      var card = devEl("article", "dev-card");
+      var top = devEl("div", "dev-card-top");
+      top.appendChild(devEl("span", "dev-pill fail", b.until ? "Banned until " + fmtDay(b.until) : "Banned permanently"));
+      top.appendChild(devEl("span", "dev-pill", b.key.indexOf("code:") === 0 ? "Signed-in sender" : "Anonymous visitor"));
+      top.appendChild(devEl("span", "dev-when", fmtWhen(b.at)));
+      card.appendChild(top);
+      var bits = [b.label || (b.key.indexOf("code:") === 0 ? fmtCode(b.key.slice(5)) : "Visitor " + String(b.ipHash || "").slice(0, 8))];
+      if (b.reason) bits.push("Reason: " + b.reason);
+      card.appendChild(devEl("div", "dev-meta", bits.join(" \u00b7 ")));
+      var row = devEl("div", "dev-actions");
+      var msg = devEl("div", "dev-card-msg");
+      msg.setAttribute("role", "status");
+      var un = devEl("button", "primary", "Unban");
+      un.type = "button";
+      un.addEventListener("click", async function () {
+        if (!window.confirm("Unban this sender? They will be able to submit feedback again.")) return;
+        un.disabled = true; msg.textContent = "Unbanning\u2026";
+        try { await api("/api/admin/bans", { method: "POST", body: { action: "unban", key: b.key } }); await loadDevBans(); await loadDevFeedback(); }
+        catch (err) { msg.textContent = err.message || "Couldn't unban the sender."; un.disabled = false; }
+      });
+      row.appendChild(un); row.appendChild(devEl("span", "sp")); row.appendChild(msg);
+      card.appendChild(row);
+      host.appendChild(card);
+    });
+  }
+  $("dev-bans-refresh").addEventListener("click", function () { loadDevBans(); });
 
   /* ----- developer file storage ----- */
   async function loadDevFiles() {
@@ -3399,13 +3731,78 @@
     meta.textContent = devBytes(file.size) + " \u00b7 uploaded in " + total.toFixed(1) + "s (" + devBytes(file.size / total) + "/s)";
   }
 
-  /* ----- archive converter (runs fully in the browser, real ZIP) ----- */
+  /* ----- archive converter & extractor (runs fully in the browser: real ZIP and 7Z) ----- */
   var CONV_MAX_TOTAL = 3 * 1024 * 1024 * 1024;
   var CONV_MAX_FILE = 128 * 1024 * 1024;
   var CONV_MAX_FILES = 2000;
+  var CONV_7Z_MAX_TOTAL = 1024 * 1024 * 1024;
   var CONV_PHOTO_RE = /^image\/(jpeg|png|webp)$/i;
-  var convState = { files: [], archive: null, busy: false, seq: 0, timer: null };
+  var EXT_MAX_ARCHIVE = 512 * 1024 * 1024;
+  var EXT_MAX_TOTAL = 1024 * 1024 * 1024;
+  var EXT_MAX_ENTRIES = 2000;
+  var CONV_FMT = {
+    zip: { ext: ".zip", label: "ZIP", type: "application/zip" },
+    "7z": { ext: ".7z", label: "7Z", type: "application/x-7z-compressed" }
+  };
+  var convState = { files: [], fmt: "zip", picked: false, archive: null, archiveFmt: "zip", busy: false, seq: 0, timer: null, est: null };
+  var extState = { archive: null, entries: [], picked: {}, busy: false, results: [] };
   var CONV_CRC_TABLE = null;
+  var archiveEngineErr = null; // set when the 7-Zip engine can't run in this browser
+
+  // The 7-Zip engine (vendor/7z-wasm) runs inside a module Worker so the page
+  // never freezes while compressing, listing or extracting.
+  var arcWorker = null, arcSeq = 0, arcPending = {};
+  function arcFailAll(msg) {
+    Object.keys(arcPending).forEach(function (k) {
+      var p = arcPending[k];
+      delete arcPending[k];
+      p.reject(new Error(msg));
+    });
+  }
+  function arcWorkerGet() {
+    if (arcWorker) return arcWorker;
+    if (typeof Worker === "undefined") throw new Error("This browser can't run the archive engine.");
+    var w = new Worker("archive-worker.js", { type: "module" });
+    w.onmessage = function (ev) {
+      var d = ev.data || {}, p = arcPending[d.id];
+      if (!p) return;
+      delete arcPending[d.id];
+      if (d.ok) p.resolve(d.result || {});
+      else p.reject(new Error(d.error || "The archive engine couldn't finish."));
+    };
+    w.onerror = function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      arcFailAll("The archive engine couldn't load in this browser.");
+      try { w.terminate(); } catch (e) {}
+      if (arcWorker === w) arcWorker = null;
+    };
+    arcWorker = w;
+    return w;
+  }
+  function arcCall(msg, transfer, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var w;
+      try { w = arcWorkerGet(); } catch (e) { reject(e); return; }
+      var id = ++arcSeq, timer = null;
+      if (timeoutMs) timer = setTimeout(function () {
+        if (!arcPending[id]) return;
+        delete arcPending[id];
+        reject(new Error("The archive engine took too long and was stopped. Try fewer or smaller files."));
+      }, timeoutMs);
+      arcPending[id] = {
+        resolve: function (v) { clearTimeout(timer); resolve(v); },
+        reject: function (e) { clearTimeout(timer); reject(e); }
+      };
+      msg.id = id;
+      w.postMessage(msg, transfer || []);
+    });
+  }
+  function friendlyArchiveError(err) {
+    var msg = String((err && err.message) || err || "");
+    if (/engine couldn't load|can't run the archive engine|engine failed/i.test(msg)) return "The archive engine couldn't load in this browser. Try a recent Chrome, Edge, Firefox or Safari.";
+    if (/could not process this archive/i.test(msg)) return "7-Zip couldn't open this archive. It may be damaged, password-protected, or use a compression method this engine doesn't support.";
+    return msg || "The archive engine couldn't finish.";
+  }
 
   function convCrc32(u8) {
     if (!CONV_CRC_TABLE) {
@@ -3462,7 +3859,7 @@
 
   function convCleanName(raw, fallback) {
     var s = String(raw == null ? "" : raw).replace(/[\u0000-\u001f\u007f]/g, "").replace(/[\\/:*?"<>|]/g, "-").trim();
-    if (fallback) s = s.replace(/\.(zip|rar)$/i, "");
+    if (fallback) s = s.replace(/\.(zip|7z)$/i, "");
     s = s.replace(/[. ]+$/g, "").trim();
     if (s.length > 80) s = s.slice(0, 80).trim();
     s = s || fallback || "archive";
@@ -3471,8 +3868,9 @@
     return s;
   }
 
+  function convFormat() { return CONV_FMT[convState.fmt] || CONV_FMT.zip; }
   function convBaseName() { return convCleanName($("conv-name").value, true); }
-  function convArchiveName() { return convBaseName() + ".zip"; }
+  function convArchiveName() { return convBaseName() + convFormat().ext; }
 
   function convUniqueName(name, used) {
     var clean = convCleanName(name, false);
@@ -3581,74 +3979,200 @@
     return new Blob(blobs.concat(parts), { type: "application/zip" });
   }
 
+  // Builds a real .7z with the 7-Zip engine in the worker. Photos are shrunk
+  // the same way as for ZIP, and every entry is kept in the archive root.
+  async function convBuild7z(items, shrink, onFile, onProgress) {
+    var used = {}, prepared = [], total = 0;
+    for (var i = 0; i < items.length; i++) {
+      var f = items[i];
+      if (onFile) onFile(i, f);
+      var name = convCleanName(f.name || ("file-" + (i + 1)), false);
+      if (name.charAt(0) === "@") name = "_" + name; // 7-Zip would read an @file argument as a list file
+      var data = null;
+      if (shrink && CONV_PHOTO_RE.test(f.type || "")) {
+        var small = await convShrinkImage(f);
+        if (small) { data = small; name = name.replace(/\.[^.\/]+$/, "") + ".webp"; }
+      }
+      name = convUniqueName(name, used);
+      var file = data ? new File([data], name, { type: "image/webp" }) : (name === f.name ? f : new File([f], name, { type: f.type || "" }));
+      total += file.size;
+      if (total > CONV_7Z_MAX_TOTAL) throw new Error("7Z compression is limited to " + devBytes(CONV_7Z_MAX_TOTAL) + " of input. Choose ZIP for larger sets or remove some files.");
+      prepared.push(file);
+      if (onProgress) onProgress(i + 1, items.length, total);
+      data = null;
+      await new Promise(function (res) { setTimeout(res, 0); });
+    }
+    // Faster levels for large inputs so a phone isn't stuck for many minutes.
+    var lvl = total > 256 * 1024 * 1024 ? 1 : total > 32 * 1024 * 1024 ? 3 : 5;
+    $("conv-msg").textContent = "Compressing " + prepared.length + " file" + (prepared.length === 1 ? "" : "s") + " with 7-Zip (level " + lvl + ")\u2026 this can take a while.";
+    var out = await arcCall({ op: "build", files: prepared, names: prepared.map(function (x) { return x.name; }), level: lvl }, []);
+    if (!out || !out.buffer) throw new Error("7-Zip did not produce an archive.");
+    return new Blob([out.buffer], { type: "application/x-7z-compressed" });
+  }
+
   function convTotal() { return convState.files.reduce(function (a, f) { return a + (Number(f.size) || 0); }, 0); }
+  function extSelected() { return extState.entries.filter(function (e) { return !!extState.picked[e.path]; }); }
 
   function updateConvUI() {
     var busy = convState.busy;
     $("conv-pick").disabled = busy;
     $("conv-reset").disabled = busy || !convState.files.length;
-    $("conv-build").disabled = busy || !convState.files.length;
+    $("conv-build").disabled = busy || !convState.files.length || (convState.fmt === "7z" && !!archiveEngineErr);
     $("conv-save").hidden = !convState.archive;
     $("conv-save").disabled = busy || !convState.archive;
     $("conv-photos").disabled = busy;
     $("conv-name").disabled = busy;
     $("dev-open-conv").disabled = busy;
     $("dev-pick-file").disabled = busy || devUploading;
+    $("conv-fmt-zip").disabled = busy;
+    $("conv-fmt-7z").disabled = busy || !!archiveEngineErr;
+    $("conv-fmt-7z").classList.toggle("is-off", !!archiveEngineErr);
+    $("conv-progress").classList.toggle("is-busy", busy);
+    updateExtUI();
   }
 
+  function updateExtUI() {
+    var busy = extState.busy;
+    var sel = extSelected().length, all = extState.entries.length;
+    $("ext-pick").disabled = busy;
+    $("ext-reset").disabled = busy || !extState.archive;
+    $("ext-run").disabled = busy || !extState.archive || !sel;
+    $("ext-run").textContent = sel ? "Extract selected (" + sel + ")" : "Extract selected";
+    $("ext-all").hidden = !all;
+    $("ext-all").disabled = busy;
+    $("ext-all").textContent = sel === all ? "Select none" : "Select all";
+    $("ext-progress").classList.toggle("is-busy", busy);
+  }
+
+  // Chosen files are listed one per row with their own remove button.
   function convRenderFiles() {
     var files = convState.files;
     $("conv-count").textContent = files.length ? files.length + " file" + (files.length === 1 ? "" : "s") + " \u00b7 " + devBytes(convTotal()) : "No files chosen.";
-    $("conv-files").textContent = files.length ? files.map(function (f) { return f.name + " (" + devBytes(f.size) + ")"; }).join(" \u00b7 ") : "";
-    $("conv-ext").textContent = ".zip";
+    var host = $("conv-files");
+    host.textContent = "";
+    files.forEach(function (f, i) {
+      var li = devEl("li", "dev-conv-row");
+      var nm = devEl("span", "dev-conv-row-name", f.name);
+      nm.title = f.name;
+      li.appendChild(nm);
+      li.appendChild(devEl("span", "dev-conv-row-size", devBytes(f.size)));
+      var rm = devEl("button", "dev-conv-row-x", "\u00d7");
+      rm.type = "button";
+      rm.disabled = convState.busy;
+      rm.title = "Remove this file";
+      rm.setAttribute("aria-label", "Remove " + f.name);
+      rm.addEventListener("click", function () { convRemoveFile(i); });
+      li.appendChild(rm);
+      host.appendChild(li);
+    });
+    var fmt = convFormat();
+    $("conv-ext").textContent = fmt.ext;
+    $("conv-build").textContent = "Compress to " + fmt.label;
     updateConvUI();
   }
 
-  // Estimate how well the chosen files compress by deflating a small sample.
+  function convPaintReco(rec, text) {
+    $("conv-reco").textContent = text;
+    $("conv-badge-zip").textContent = rec === "zip" ? "Recommended" : (rec === "7z" ? "Bigger here" : "Opens everywhere");
+    $("conv-badge-7z").textContent = rec === "7z" ? "Recommended" : (rec === "zip" ? "Bigger here" : "Usually smaller");
+    $("conv-badge-zip").className = "dev-pill" + (rec === "zip" ? " ok" : "");
+    $("conv-badge-7z").className = "dev-pill" + (rec === "7z" ? " ok" : "");
+  }
+
+  function convSetFormat(fmt, byUser) {
+    if (!CONV_FMT[fmt] || (fmt === "7z" && archiveEngineErr)) return;
+    convState.fmt = fmt;
+    if (byUser) convState.picked = true;
+    var zipOn = fmt === "zip";
+    $("conv-fmt-zip").setAttribute("aria-checked", zipOn ? "true" : "false");
+    $("conv-fmt-7z").setAttribute("aria-checked", zipOn ? "false" : "true");
+    $("conv-fmt-zip").classList.toggle("is-picked", zipOn);
+    $("conv-fmt-7z").classList.toggle("is-picked", !zipOn);
+    $("conv-fmt-zip").tabIndex = zipOn ? 0 : -1;
+    $("conv-fmt-7z").tabIndex = zipOn ? -1 : 0;
+    if (convState.archive && convState.archiveFmt !== fmt) {
+      convState.archive = null;
+      $("conv-msg").textContent = "Format changed \u2014 press \u201cCompress to " + CONV_FMT[fmt].label + "\u201d again.";
+    }
+    convRenderFiles();
+  }
+
+  function convEngineDown(err) {
+    if (!archiveEngineErr) archiveEngineErr = friendlyArchiveError(err);
+    $("conv-note-7z").textContent = archiveEngineErr + " ZIP still works.";
+    $("conv-badge-7z").textContent = "Not available";
+    if (convState.fmt === "7z") {
+      convState.fmt = "zip";
+      convSetFormat("zip", false);
+    }
+    updateConvUI();
+  }
+
+  // Estimate how well the chosen files compress: deflate a sample for ZIP and
+  // ask the 7-Zip engine how much it shrinks the same sample. Photos are
+  // counted at their current size (or shrunk as WebP when that option is on).
   async function convEstimate() {
     var seq = ++convState.seq;
     var files = convState.files.slice();
     var shrink = $("conv-photos").checked;
-    var reco = $("conv-reco");
-    if (!files.length) { reco.textContent = "Choose files to see which format saves space."; return; }
+    if (!files.length) { convState.est = null; convPaintReco(null, "Choose files to see which format saves space."); return; }
     var total = 0, photoBytes = 0, photoCount = 0, otherBytes = 0;
     files.forEach(function (f) {
       total += f.size;
       if (CONV_PHOTO_RE.test(f.type || "")) { photoBytes += f.size; photoCount++; } else otherBytes += f.size;
     });
     var canDeflate = typeof CompressionStream !== "undefined";
-    if (!canDeflate) {
-      reco.textContent = "This browser can't deflate files, so ZIP will store them without shrinking (still saves them in one .zip). RAR can't be created here: only WinRAR makes .rar files.";
-      return;
-    }
-    reco.textContent = "Estimating how well these files compress\u2026";
+    convPaintReco(null, "Estimating how well these files compress\u2026");
     var samples = files.filter(function (f) { return !/^image\//i.test(f.type || "") && f.size > 0; }).slice(0, 6);
-    var ratioSum = 0, ratioN = 0;
+    function sampleOf(f) {
+      return f.size <= 262144 ? f : new Blob([f.slice(0, 131072), f.slice(Math.floor(f.size / 2), Math.floor(f.size / 2) + 131072)]);
+    }
+    var zSum = 0, zN = 0, sSum = 0, sN = 0;
     for (var i = 0; i < samples.length; i++) {
-      var f = samples[i];
       try {
-        var piece = f.size <= 262144 ? f : new Blob([f.slice(0, 131072), f.slice(Math.floor(f.size / 2), Math.floor(f.size / 2) + 131072)]);
-        var raw = new Uint8Array(await piece.arrayBuffer());
-        var z = await convDeflate(raw);
-        if (z) { ratioSum += Math.min(1, z.length / Math.max(1, raw.length)); ratioN++; }
-      } catch (e) {}
+        var raw = new Uint8Array(await sampleOf(samples[i]).arrayBuffer());
+        if (!raw.length) continue;
+        if (canDeflate) {
+          var z = await convDeflate(raw);
+          if (z) { zSum += Math.min(1, z.length / raw.length); zN++; }
+        }
+        if (!archiveEngineErr && sN < 4) {
+          var est = await arcCall({ op: "estimate", data: raw.buffer }, [raw.buffer]);
+          if (est && est.raw > 0) { sSum += Math.min(1, est.size / est.raw); sN++; }
+        }
+      } catch (err) {
+        convEngineDown(err);
+      }
+      if (seq !== convState.seq) return;
     }
     if (seq !== convState.seq) return;
-    var ratio = ratioN ? ratioSum / ratioN : 1;
-    var estZip = otherBytes * ratio + photoBytes;
-    var pct = total ? Math.max(0, Math.round((1 - estZip / total) * 100)) : 0;
-    var otherPct = otherBytes ? Math.max(0, Math.round((1 - ratio) * 100)) : 0;
+    var ratioZip = zN ? zSum / zN : 1;
+    var estZip = canDeflate ? otherBytes * ratioZip + photoBytes : total;
+    var have7z = !archiveEngineErr && sN > 0;
+    var est7z = have7z ? otherBytes * (sSum / Math.max(1, sN)) + photoBytes : null;
+    var rec = "zip";
+    if (have7z && otherBytes > 0 && est7z < estZip * 0.98) rec = "7z";
+    convState.est = { estZip: estZip, est7z: est7z, rec: rec, canDeflate: canDeflate };
     var bits = [];
-    if (shrink && photoCount) {
-      bits.push("ZIP with \u201cShrink photos\u201d on: " + photoCount + " photo" + (photoCount === 1 ? "" : "s") + " will be re-saved smaller as WebP (up to 2048 px); the exact size is shown after compressing.");
-      if (otherBytes) bits.push("The other files should compress by about " + otherPct + "% (estimated from a sample).");
-    } else if (photoCount && !otherBytes) {
-      bits.push("These are photos, which are usually already compressed, so a plain ZIP would save only about " + pct + "% (estimated). Tick \u201cShrink photos too\u201d to make JPEG/PNG photos much smaller.");
-    } else {
-      bits.push("Estimated ZIP size: about " + devBytes(estZip) + " of " + devBytes(total) + " (" + pct + "% smaller). " + (pct < 3 ? "These files barely compress, so the ZIP will be close to the original size \u2014 ticking \u201cShrink photos too\u201d can save much more on photos." : "ZIP is the best choice here."));
+    if (!canDeflate && !have7z) bits.push("This browser can't compress files here, so ZIP would store them unchanged.");
+    if (shrink && photoCount) bits.push(photoCount + " photo" + (photoCount === 1 ? "" : "s") + " will be re-saved smaller as WebP (up to 2048 px); the exact size is shown after compressing.");
+    if (have7z && otherBytes > 0) {
+      if (rec === "7z") {
+        bits.push("7Z is recommended: about " + devBytes(est7z) + " versus " + devBytes(estZip) + " for ZIP (about " + Math.max(1, Math.round((1 - est7z / Math.max(1, estZip)) * 100)) + "% smaller, estimated from a sample). 7Z takes longer to compress and needs 7-Zip or a recent Windows to open.");
+      } else {
+        var gap = est7z < estZip ? Math.round((1 - est7z / Math.max(1, estZip)) * 100) : 0;
+        bits.push("ZIP is recommended: about " + devBytes(estZip) + " versus " + devBytes(est7z) + " for 7Z" + (gap > 0 ? " (7Z would save only about " + Math.max(1, gap) + "%, not worth the extra time)" : ", which isn't smaller") + ".");
+      }
+      if (!canDeflate) bits.push("This browser can't deflate for ZIP, so ZIP would store files without compressing, while 7Z still compresses.");
+    } else if (otherBytes > 0) {
+      var pctZip = Math.max(0, Math.round((1 - ratioZip) * 100));
+      if (!have7z) bits.push("Estimated ZIP size: about " + devBytes(estZip) + " of " + devBytes(total) + " (" + pctZip + "% smaller). " + (pctZip < 3 ? "These files barely compress, so the archive will be close to the original size." : "ZIP is the best choice here."));
+    } else if (photoCount) {
+      bits.push("These are photos, which are already compressed, so neither format shrinks them much" + (shrink ? " beyond \u201cShrink photos too\u201d" : "") + ". Tick \u201cShrink photos too\u201d to make JPEG/PNG photos much smaller.");
     }
-    bits.push("RAR is not offered because only WinRAR's proprietary software can create .rar files; this converter makes a real .zip.");
-    reco.textContent = bits.join(" ");
+    if (archiveEngineErr) bits.push("7Z isn't available in this browser.");
+    convPaintReco(archiveEngineErr ? (rec === "zip" ? "zip" : null) : rec, bits.join(" ") || "ZIP is the best choice here.");
+    if (!convState.picked) convSetFormat(rec, false);
   }
 
   function convAddFiles(list) {
@@ -3677,9 +4201,24 @@
     convState.timer = setTimeout(convEstimate, 40);
   }
 
+  function convRemoveFile(i) {
+    if (convState.busy) return;
+    convState.files.splice(i, 1);
+    convState.archive = null;
+    $("conv-msg").textContent = "";
+    $("conv-err").textContent = "";
+    $("conv-progress").hidden = true;
+    $("conv-fill").style.width = "0%";
+    convRenderFiles();
+    clearTimeout(convState.timer);
+    convState.timer = setTimeout(convEstimate, 30);
+  }
+
   function convReset(keepOpen) {
     convState.files = [];
     convState.archive = null;
+    convState.picked = false;
+    convState.est = null;
     convState.seq++;
     clearTimeout(convState.timer);
     $("conv-input").value = "";
@@ -3687,39 +4226,48 @@
     $("conv-msg").textContent = "";
     $("conv-progress").hidden = true;
     $("conv-fill").style.width = "0%";
-    $("conv-reco").textContent = "Choose files to see which format saves space.";
+    convPaintReco(null, "Choose files to see which format saves space.");
+    if (!archiveEngineErr) {
+      $("conv-badge-7z").textContent = "Usually smaller";
+      $("conv-note-7z").textContent = "Usually 10\u201330% smaller than ZIP. Takes longer, and needs 7-Zip or a recent Windows to open. Saves as .7z.";
+    }
+    convSetFormat("zip", false);
     convRenderFiles();
     if (!keepOpen) $("dev-conv").hidden = true;
   }
 
   async function convBuild() {
     if (convState.busy || devUploading || !convState.files.length || !isDev()) return;
+    if (convState.fmt === "7z" && archiveEngineErr) return;
     convState.busy = true;
     $("conv-err").textContent = "";
     $("conv-progress").hidden = false;
     $("conv-fill").style.width = "0%";
     $("conv-save").hidden = true;
     $("conv-msg").textContent = "Preparing\u2026";
-    updateConvUI();
+    convRenderFiles();
+    var fmt = convFormat(), is7z = convState.fmt === "7z";
     try {
       var shrink = $("conv-photos").checked;
       var files = convState.files.slice();
       var totalIn = convTotal(), t0 = performance.now();
-      var blob = await convBuildZip(files, shrink, function (i, f) {
-        $("conv-msg").textContent = "Compressing " + (i + 1) + " of " + files.length + " \u00b7 " + f.name;
-      }, function (done, all, outBytes) {
+      var onFile = function (i, f) { $("conv-msg").textContent = "Compressing " + (i + 1) + " of " + files.length + " \u00b7 " + f.name; };
+      var onProg = function (done, all, outBytes) {
         $("conv-fill").style.width = Math.min(99, Math.round((done / all) * 100)) + "%";
         $("conv-msg").textContent = "Compressing " + done + " of " + all + " (" + devBytes(outBytes) + " so far)\u2026";
-      });
+      };
+      var blob = is7z ? await convBuild7z(files, shrink, onFile, onProg) : await convBuildZip(files, shrink, onFile, onProg);
       var secs = Math.max(0.1, (performance.now() - t0) / 1000);
       var saved = totalIn - blob.size;
       convState.archive = blob;
+      convState.archiveFmt = convState.fmt;
       $("conv-fill").style.width = "100%";
-      $("conv-msg").textContent = "Compressed " + devBytes(totalIn) + " \u2192 " + devBytes(blob.size) + (saved > 0 ? " (saved " + devBytes(saved) + ", " + Math.round((saved / Math.max(1, totalIn)) * 100) + "%)" : " (no size saving)") + " in " + secs.toFixed(1) + "s. Rename it if you like, then press \u201cSave to cloud storage\u201d.";
+      $("conv-msg").textContent = "Compressed to " + fmt.label + ": " + devBytes(totalIn) + " \u2192 " + devBytes(blob.size) + (saved > 0 ? " (saved " + devBytes(saved) + ", " + Math.round((saved / Math.max(1, totalIn)) * 100) + "%)" : " (no size saving)") + " in " + secs.toFixed(1) + "s. Rename it if you like, then press \u201cSave to cloud storage\u201d.";
     } catch (err) {
       convState.archive = null;
       $("conv-msg").textContent = "";
-      $("conv-err").textContent = /memory|allocat/i.test(String(err && err.message)) ? "This browser ran out of memory building the archive. Try fewer or smaller files, or upload the big ones directly." : (err.message || "Couldn't build the archive.");
+      if (/engine/i.test(String(err && err.message))) convEngineDown(err);
+      $("conv-err").textContent = /memory|allocat/i.test(String(err && err.message)) ? "This browser ran out of memory building the archive. Try the other format, fewer files, or upload the big ones directly." : friendlyArchiveError(err);
     }
     convState.busy = false;
     convRenderFiles();
@@ -3729,14 +4277,15 @@
     if (convState.busy || devUploading || !convState.archive || !isDev()) return;
     $("conv-name").value = convBaseName();
     var name = convArchiveName();
+    var fmt = convFormat();
     convState.busy = true;
     devUploading = true;
     $("conv-err").textContent = "";
     $("conv-progress").hidden = false;
     $("conv-fill").style.width = "0%";
     $("conv-msg").textContent = "Uploading " + name + " (" + devBytes(convState.archive.size) + ")\u2026";
-    updateConvUI();
-    var file = new File([convState.archive], name, { type: "application/zip" });
+    convRenderFiles();
+    var file = new File([convState.archive], name, { type: fmt.type });
     try {
       await uploadDevFile(file, $("conv-fill"), $("conv-msg"));
       $("conv-msg").textContent = "Saved " + name + " (" + devBytes(file.size) + ") to cloud storage. It auto-deletes in 30 days.";
@@ -3744,7 +4293,7 @@
       convState.files = [];
       $("conv-input").value = "";
       $("conv-name").value = "";
-      $("conv-reco").textContent = "Choose files to see which format saves space.";
+      convPaintReco(null, "Choose files to see which format saves space.");
       await loadDevFiles();
     } catch (err) {
       $("conv-msg").textContent = "";
@@ -3755,13 +4304,219 @@
     convRenderFiles();
   }
 
+  /* ----- extractor (.zip and .7z, listed and unpacked in the worker) ----- */
+  function extCleanBase(path) {
+    var base = String(path || "").split(/[\\/]/).filter(Boolean).pop() || "file";
+    return convCleanName(base, false) || "file";
+  }
+  function extUniqueName(name, used) {
+    var dot = name.lastIndexOf("."), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
+    var out = name, n = 2;
+    while (used[out.toLowerCase()]) { out = stem + " (" + n + ")" + ext; n++; }
+    used[out.toLowerCase()] = true;
+    return out;
+  }
+
+  function extRenderEntries() {
+    var host = $("ext-files");
+    host.textContent = "";
+    extState.entries.forEach(function (e) {
+      var li = devEl("li", "dev-conv-row");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!extState.picked[e.path];
+      cb.disabled = extState.busy;
+      cb.setAttribute("aria-label", "Select " + e.path);
+      cb.addEventListener("change", function () {
+        if (cb.checked) extState.picked[e.path] = true; else delete extState.picked[e.path];
+        updateExtUI();
+      });
+      li.appendChild(cb);
+      var nm = devEl("span", "dev-conv-row-name", e.path + (e.encrypted ? " (encrypted)" : ""));
+      nm.title = e.path;
+      li.appendChild(nm);
+      li.appendChild(devEl("span", "dev-conv-row-size", devBytes(e.size)));
+      host.appendChild(li);
+    });
+    updateExtUI();
+  }
+
+  function extRenderResults() {
+    var host = $("ext-result");
+    host.textContent = "";
+    extState.results.forEach(function (r, i) {
+      var li = devEl("li", "dev-conv-row");
+      var nm = devEl("span", "dev-conv-row-name", r.name);
+      nm.title = r.name;
+      li.appendChild(nm);
+      li.appendChild(devEl("span", "dev-conv-row-size", devBytes(r.size)));
+      var dl = devEl("button", "dev-conv-row-x dl", "Download");
+      dl.type = "button";
+      dl.setAttribute("aria-label", "Download " + r.name);
+      dl.addEventListener("click", function () { extDownload(i); });
+      li.appendChild(dl);
+      host.appendChild(li);
+    });
+    $("ext-result-wrap").hidden = !extState.results.length;
+  }
+
+  function extDownload(i) {
+    var r = extState.results[i];
+    if (!r || !r.buffer) return;
+    var url = URL.createObjectURL(new Blob([r.buffer], { type: r.type || "application/octet-stream" }));
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = r.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+
+  function extReset(keepEmpty) {
+    extState.archive = null;
+    extState.entries = [];
+    extState.picked = {};
+    extState.results = [];
+    $("ext-input").value = "";
+    $("ext-count").textContent = "No archive chosen.";
+    $("ext-msg").textContent = "";
+    $("ext-err").textContent = "";
+    $("ext-progress").hidden = true;
+    $("ext-fill").style.width = "0%";
+    $("ext-files").textContent = "";
+    $("ext-result").textContent = "";
+    $("ext-result-wrap").hidden = true;
+    if (!keepEmpty) updateExtUI();
+  }
+
+  async function extAddArchive(file) {
+    extReset(true);
+    if (!file) { updateExtUI(); return; }
+    $("ext-count").textContent = file.name + " \u00b7 " + devBytes(file.size);
+    if (!/\.(zip|7z)$/i.test(file.name || "")) {
+      $("ext-err").textContent = "Only .zip and .7z archives can be extracted here. Choose a file ending in .zip or .7z.";
+      extState.archive = null;
+      updateExtUI();
+      return;
+    }
+    if (!file.size) { $("ext-err").textContent = "That archive file is empty."; updateExtUI(); return; }
+    if (file.size > EXT_MAX_ARCHIVE) { $("ext-err").textContent = "That archive is larger than the " + devBytes(EXT_MAX_ARCHIVE) + " limit for this browser tool."; updateExtUI(); return; }
+    extState.archive = file;
+    extState.busy = true;
+    $("ext-err").textContent = "";
+    $("ext-progress").hidden = false;
+    $("ext-fill").style.width = "0%";
+    $("ext-msg").textContent = "Reading the archive\u2026";
+    updateExtUI();
+    try {
+      var res = await arcCall({ op: "list", file: file }, [], 180000);
+      var entries = (res && res.entries) || [];
+      if (!entries.length) throw new Error("No files were found inside this archive.");
+      if (entries.length > EXT_MAX_ENTRIES) throw new Error("This archive has " + entries.length + " files; this browser tool can list up to " + EXT_MAX_ENTRIES + " at a time.");
+      var totalSize = entries.reduce(function (a, e) { return a + (Number(e.size) || 0); }, 0);
+      if (totalSize > EXT_MAX_TOTAL) throw new Error("This archive would extract to " + devBytes(totalSize) + ", more than the " + devBytes(EXT_MAX_TOTAL) + " limit for this browser tool.");
+      var anyEncrypted = entries.some(function (e) { return e.encrypted; });
+      extState.entries = entries.map(function (e) { return { path: String(e.path), size: Number(e.size) || 0, encrypted: !!e.encrypted }; });
+      var preselect = !anyEncrypted && totalSize <= 128 * 1024 * 1024 && extState.entries.length <= 100;
+      extState.picked = {};
+      if (preselect) extState.entries.forEach(function (e) { extState.picked[e.path] = true; });
+      extState.busy = false;
+      $("ext-progress").hidden = true;
+      $("ext-msg").textContent = extState.entries.length + " file" + (extState.entries.length === 1 ? "" : "s") + " inside \u00b7 " + devBytes(totalSize) + (anyEncrypted ? " \u00b7 password-protected (can't be extracted here)" : preselect ? "" : " \u00b7 tick the files you want");
+      extRenderEntries();
+    } catch (err) {
+      extState.busy = false;
+      extState.archive = null;
+      extState.entries = [];
+      $("ext-progress").hidden = true;
+      $("ext-msg").textContent = "";
+      $("ext-err").textContent = friendlyArchiveError(err);
+      updateExtUI();
+    }
+  }
+
+  async function extRun() {
+    if (extState.busy || !extState.archive) return;
+    var sel = extSelected();
+    if (!sel.length) return;
+    $("ext-err").textContent = "";
+    if (sel.some(function (e) { return e.encrypted; })) {
+      $("ext-err").textContent = "Some selected files are password-protected. Encrypted archives can't be opened here.";
+      return;
+    }
+    var sum = sel.reduce(function (a, e) { return a + (Number(e.size) || 0); }, 0);
+    if (sum > EXT_MAX_TOTAL) {
+      $("ext-err").textContent = "The selected files would extract to " + devBytes(sum) + ", more than the " + devBytes(EXT_MAX_TOTAL) + " limit for this browser tool. Select fewer files.";
+      return;
+    }
+    extState.busy = true;
+    extState.results = [];
+    $("ext-result").textContent = "";
+    $("ext-result-wrap").hidden = true;
+    $("ext-progress").hidden = false;
+    $("ext-fill").style.width = "0%";
+    $("ext-msg").textContent = "Extracting " + sel.length + " file" + (sel.length === 1 ? "" : "s") + " (" + devBytes(sum) + ")\u2026";
+    updateExtUI();
+    try {
+      var res = await arcCall({ op: "extract", file: extState.archive, names: sel.map(function (e) { return e.path; }) }, [], 300000);
+      var files = (res && res.files) || [];
+      if (!files.length) throw new Error("Nothing could be extracted from the selected files.");
+      var used = {};
+      var byPath = {};
+      sel.forEach(function (e) { byPath[e.path] = e; });
+      extState.results = files.map(function (f) {
+        var src = byPath[String(f.path).replace(/^\/+/, "")] || null;
+        return { name: extUniqueName(extCleanBase(f.path), used), size: Number(f.size) || 0, buffer: f.buffer, type: "application/octet-stream", srcPath: src ? src.path : String(f.path) };
+      });
+      var totalOut = extState.results.reduce(function (a, r) { return a + r.size; }, 0);
+      $("ext-progress").hidden = true;
+      $("ext-msg").textContent = "Extracted " + extState.results.length + " file" + (extState.results.length === 1 ? "" : "s") + " (" + devBytes(totalOut) + ") in your browser.";
+      $("ext-result-note").textContent = extState.results.length === 1 ? "The file was saved to your Downloads folder automatically. Press Download to save it again." : "Press Download next to each file to save it.";
+      extRenderResults();
+      if (extState.results.length === 1) extDownload(0);
+    } catch (err) {
+      $("ext-msg").textContent = "";
+      $("ext-err").textContent = friendlyArchiveError(err);
+    }
+    extState.busy = false;
+    $("ext-progress").hidden = true;
+    updateExtUI();
+  }
+
+  function convTab(which, focus) {
+    var ex = which === "extract";
+    $("conv-tab-compress").classList.toggle("active", !ex);
+    $("conv-tab-extract").classList.toggle("active", ex);
+    $("conv-tab-compress").setAttribute("aria-selected", ex ? "false" : "true");
+    $("conv-tab-extract").setAttribute("aria-selected", ex ? "true" : "false");
+    $("conv-tab-compress").tabIndex = ex ? -1 : 0;
+    $("conv-tab-extract").tabIndex = ex ? 0 : -1;
+    $("conv-panel-compress").hidden = ex;
+    $("conv-panel-extract").hidden = !ex;
+    if (focus) (ex ? $("ext-pick") : $("conv-pick")).focus();
+  }
+
   $("dev-open-conv").addEventListener("click", function () {
     var panel = $("dev-conv");
     panel.hidden = false;
     convRenderFiles();
     if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    $("conv-pick").focus();
+    (convState.fmt === "zip" && $("conv-panel-extract").hidden ? $("conv-pick") : $("ext-pick")).focus();
   });
+  $("conv-tab-compress").addEventListener("click", function () { convTab("compress", false); });
+  $("conv-tab-extract").addEventListener("click", function () { convTab("extract", false); });
+  function convTabKey(ev, which) {
+    var keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+    if (keys.indexOf(ev.key) < 0) return;
+    ev.preventDefault();
+    var next = which === "extract" ? "compress" : "extract";
+    if (ev.key === "Home") next = "compress";
+    if (ev.key === "End") next = "extract";
+    convTab(next, true);
+  }
+  $("conv-tab-compress").addEventListener("keydown", function (ev) { convTabKey(ev, "compress"); });
+  $("conv-tab-extract").addEventListener("keydown", function (ev) { convTabKey(ev, "extract"); });
   $("conv-pick").addEventListener("click", function () {
     if (convState.busy) return;
     $("conv-input").value = "";
@@ -3773,14 +4528,42 @@
   });
   $("conv-reset").addEventListener("click", function () { if (!convState.busy) convReset(true); });
   $("conv-photos").addEventListener("change", function () {
-    if (convState.archive) { convState.archive = null; $("conv-msg").textContent = ""; $("conv-save").hidden = true; }
+    if (convState.archive) { convState.archive = null; $("conv-msg").textContent = ""; }
     updateConvUI();
     convEstimate();
   });
-  $("conv-name").addEventListener("input", function () { $("conv-ext").textContent = ".zip"; });
+  $("conv-name").addEventListener("input", function () { $("conv-ext").textContent = convFormat().ext; });
   $("conv-name").addEventListener("blur", function () { $("conv-name").value = convBaseName(); });
+  $("conv-fmt-zip").addEventListener("click", function () { if (!convState.busy) convSetFormat("zip", true); });
+  $("conv-fmt-7z").addEventListener("click", function () { if (!convState.busy) convSetFormat("7z", true); });
+  $("conv-fmt-zip").addEventListener("keydown", function (ev) {
+    if (ev.key === "ArrowRight" || ev.key === "ArrowDown") { ev.preventDefault(); if (!archiveEngineErr) { convSetFormat("7z", true); $("conv-fmt-7z").focus(); } }
+  });
+  $("conv-fmt-7z").addEventListener("keydown", function (ev) {
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") { ev.preventDefault(); convSetFormat("zip", true); $("conv-fmt-zip").focus(); }
+  });
   $("conv-build").addEventListener("click", convBuild);
   $("conv-save").addEventListener("click", convSave);
+
+  $("ext-pick").addEventListener("click", function () {
+    if (extState.busy) return;
+    $("ext-input").value = "";
+    $("ext-input").click();
+  });
+  $("ext-input").addEventListener("change", function () {
+    var f = $("ext-input").files && $("ext-input").files[0];
+    $("ext-input").value = "";
+    if (!extState.busy) extAddArchive(f || null);
+  });
+  $("ext-reset").addEventListener("click", function () { if (!extState.busy) extReset(false); });
+  $("ext-run").addEventListener("click", extRun);
+  $("ext-all").addEventListener("click", function () {
+    if (extState.busy) return;
+    var all = extState.entries.length, sel = extSelected().length;
+    if (sel === all) extState.picked = {};
+    else extState.entries.forEach(function (e) { extState.picked[e.path] = true; });
+    extRenderEntries();
+  });
 
   /* ----- login log (admin only) ----- */
   function devLocation(e) {
@@ -4140,6 +4923,16 @@
         actions: [{ label: "Open inbox", primary: true, onClick: function () { openDevPanel("fb"); } }]
       });
       loadDevFeedback();
+    } else if (ev.type === "report-new") {
+      if (!isDev()) return;
+      notifySound();
+      showToast({
+        title: "New chat report",
+        text: "Someone reported a " + (ev.kind === "group" ? "group chat" : "direct chat") + " (" + (ev.count || 0) + " message" + (ev.count === 1 ? "" : "s") + "). Only you can read it.",
+        ttl: 14000,
+        actions: [{ label: "Open reports", primary: true, onClick: function () { openDevPanel("reports"); } }]
+      });
+      loadDevReports();
     } else if (ev.type === "feedback-reply") {
       if (isDev()) return;
       notifySound();
@@ -4759,6 +5552,17 @@
       });
       menu.appendChild(pinMsgBtn);
     }
+    if (m.code !== me.code && roomSpec && (roomSpec.peer || roomSpec.group)) {
+      var reportMsgBtn = document.createElement("button");
+      reportMsgBtn.type = "button";
+      reportMsgBtn.className = "danger";
+      reportMsgBtn.textContent = "Report";
+      reportMsgBtn.addEventListener("click", function () {
+        closeMsgMenu();
+        openReportDialog();
+      });
+      menu.appendChild(reportMsgBtn);
+    }
     var reactRow = document.createElement("div");
     reactRow.className = "react-row";
     ["👍", "❤️", "😂", "😮", "😢", "🔥"].forEach(function (emoji) {
@@ -5344,6 +6148,125 @@
       about.textContent = err.message || "Could not load profile.";
       commonNote.textContent = "";
     });
+    sheet.close.focus();
+  }
+
+  /* ---------- report a chat (WhatsApp-style) ----------
+     Sends the last 5 plaintext messages of the open chat to the owner account.
+     Reports are explicit and deliberate: messages are usually end-to-end
+     encrypted, so the server can only see what the reporter chooses to send. */
+  function collectReportMessages() {
+    if (!roomSpec) return [];
+    var isGroup = !!roomSpec.group;
+    var bubbles = Array.prototype.slice.call(document.querySelectorAll("#log .bubble"));
+    var out = [];
+    for (var i = bubbles.length - 1; i >= 0 && out.length < 5; i--) {
+      var b = bubbles[i];
+      if (b.querySelector(".deleted")) continue;
+      var mine = b.classList.contains("mine");
+      if (!isGroup && mine) continue;
+      var text = b.dataset.plain;
+      if (!text) text = b.querySelector(".vaudio") ? "[voice message]" : "[media]";
+      var whoEl = b.querySelector(".who");
+      var from = mine
+        ? ((me && me.username) || "You")
+        : ((whoEl && whoEl.textContent.trim()) || roomSpec.peerName || "Them");
+      out.push({ from: from, mine: mine, text: text, at: Number(b.dataset.at) || 0 });
+    }
+    return out.reverse();
+  }
+  function openReportDialog() {
+    if (!roomSpec || !me || (!roomSpec.peer && !roomSpec.group)) return;
+    var isGroup = !!roomSpec.group;
+    var messages = collectReportMessages();
+    var old = document.getElementById("report-card");
+    if (old) old.remove();
+    var sheet = infoSheet("report-card", "Report chat");
+    sheet.card.classList.add("report-card");
+    var title = document.createElement("h3");
+    title.className = "report-title";
+    title.textContent = "Report to Afterburner";
+    sheet.card.appendChild(title);
+    var lead = document.createElement("p");
+    lead.className = "report-text";
+    lead.textContent = "The last 5 messages in this chat will be sent to Afterburner. " +
+      (isGroup ? "Members won't know you reported them." : "This person won't know you reported or blocked them.");
+    sheet.card.appendChild(lead);
+    if (!isGroup) {
+      var warn = document.createElement("p");
+      warn.className = "report-warn";
+      warn.textContent = "If you report and block, this person will not be able to message or call you.";
+      sheet.card.appendChild(warn);
+    }
+    var msg = document.createElement("p");
+    msg.className = "msg err report-msg";
+    msg.setAttribute("role", "alert");
+    sheet.card.appendChild(msg);
+    var actions = document.createElement("div");
+    actions.className = "report-actions";
+    sheet.card.appendChild(actions);
+    if (!messages.length) {
+      msg.className = "report-text report-msg";
+      msg.textContent = isGroup
+        ? "There are no messages in this chat to report yet."
+        : "There are no messages from this person to report yet.";
+      var only = document.createElement("button");
+      only.type = "button";
+      only.className = "report-btn cancel";
+      only.textContent = "Cancel";
+      only.addEventListener("click", function () { sheet.box.remove(); });
+      actions.appendChild(only);
+      sheet.close.focus();
+      return;
+    }
+    var busy = false;
+    async function submitReport(alsoBlock) {
+      if (busy) return;
+      busy = true;
+      var btns = actions.querySelectorAll("button");
+      Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
+      msg.className = "msg err report-msg";
+      msg.textContent = "Sending report\u2026";
+      var payload = { kind: isGroup ? "group" : "dm", messages: messages };
+      if (isGroup) payload.group = roomSpec.group; else payload.peer = roomSpec.peer;
+      try {
+        await api("/api/report", { method: "POST", body: payload });
+        if (alsoBlock && !isGroup) {
+          await api("/api/block", { method: "POST", body: { code: roomSpec.peer, action: "block" } });
+          sheet.box.remove();
+          closeRoom();
+          api("/api/me").then(function (data) { me = data.user; renderMe(); }).catch(function () {});
+          showToast({ title: "Reported and blocked", text: "Thanks. This person won't be told, and can no longer message or call you." });
+        } else {
+          sheet.box.remove();
+          showToast({ title: "Report sent", text: isGroup ? "Thanks. The developer will review it and members won't be told." : "Thanks. The developer will review it and this person won't be told." });
+        }
+      } catch (err) {
+        busy = false;
+        Array.prototype.forEach.call(btns, function (b) { b.disabled = false; });
+        msg.textContent = err.message || "Couldn't send the report. Try again.";
+      }
+    }
+    if (!isGroup) {
+      var blockBtn = document.createElement("button");
+      blockBtn.type = "button";
+      blockBtn.className = "report-btn block";
+      blockBtn.textContent = "Report and block";
+      blockBtn.addEventListener("click", function () { submitReport(true); });
+      actions.appendChild(blockBtn);
+    }
+    var sendBtn = document.createElement("button");
+    sendBtn.type = "button";
+    sendBtn.className = "report-btn send";
+    sendBtn.textContent = "Report";
+    sendBtn.addEventListener("click", function () { submitReport(false); });
+    actions.appendChild(sendBtn);
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "report-btn cancel";
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.addEventListener("click", function () { sheet.box.remove(); });
+    actions.appendChild(cancelBtn);
     sheet.close.focus();
   }
 
@@ -6634,6 +7557,7 @@
     headBtn.setAttribute("data-peer-name", peerLabel || "");
     headBtn.setAttribute("data-peer-avatar", avId || "");
     $("block-btn").hidden = !spec.peer || !!spec.self;
+    $("report-btn").hidden = !!spec.self || (!spec.peer && !spec.group);
     $("members-btn").hidden = !spec.group;
     $("members-btn").setAttribute("aria-expanded", "false");
     $("wall-panel").hidden = true;
@@ -6985,6 +7909,7 @@
     showProfile(roomSpec.peer, nm);
   });
 
+  $("report-btn").addEventListener("click", function () { openReportDialog(); });
   $("block-btn").addEventListener("click", function () {
     if (!roomSpec || !roomSpec.peer) return;
     var peer = roomSpec.peer;

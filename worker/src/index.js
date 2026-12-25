@@ -714,7 +714,9 @@ export class Registry {
         if (!(await txn.get("code:" + candidate)) && !(await txn.get("group:" + candidate))) code = candidate;
       }
       if (!code) return { error: "Could not allocate a code. Try again." };
-      const user = { code, username, usernameLower, salt, hash, iterations, createdAt: Date.now() };
+      // New profiles start with a Google-style initial photo (e.g. "in-a").
+      const initial = /^[a-z]/.test(usernameLower) ? usernameLower[0] : "a";
+      const user = { code, username, usernameLower, salt, hash, iterations, avatar: "in-" + initial, createdAt: Date.now() };
       await txn.put("user:" + usernameLower, user);
       await txn.put("code:" + code, usernameLower);
       return { user: publicUser(user) };
@@ -1047,7 +1049,7 @@ export class Registry {
         room,
         code: group,
         username: "Group " + group.slice(0, 3) + "-" + group.slice(3),
-        avatar: "a6",
+        avatar: "il-rainbow",
         lastAt: last ? last.at : 0,
         unread: !!(last && last.at > readAt && last.from !== code),
         online: false,

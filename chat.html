@@ -307,8 +307,9 @@
   @keyframes bubbleIn { from { opacity: 0; transform: translateY(10px) scale(.95); } }
   .bubble.mine { transform-origin: 100% 100%; }
   .bubble .body.deleted { color: var(--faint); font-style: italic; }
-  .ticks { font-size: 10.5px; letter-spacing: -1px; color: var(--faint); }
-  .ticks.seen { color: #4fc3f7; letter-spacing: 0; }
+  .ticks { display: inline-flex; align-items: center; vertical-align: -3px; margin-left: 2px; color: var(--dim); }
+  .ticks svg { width: 16px; height: 16px; display: block; }
+  .ticks.seen { color: #53bdeb; }
   .peer-status { font-size: 12px; color: var(--dim); }
   .peer-status:empty { display: none; }
   .quote {
@@ -464,11 +465,12 @@
   /* ---- settings ---- */
   #settings { padding: 12px 14px; border-top: 1px solid var(--line); overflow-y: auto; max-height: 60%; }
   .profile-head { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .profile-head #prof-avatar { flex: none; display: block; line-height: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 8px 20px rgba(0,0,0,.32); }
   .prof-name { font-size: 18px; font-weight: 700; }
   .prof-code { font-family: Consolas, monospace; font-size: 13px; color: #ffcf9e; margin-top: 2px; }
   .prof-bio { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
-  .avatar-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .avatar-fams { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+  .avatar-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+  .avatar-fams { display: flex; gap: 4px; flex-wrap: wrap; }
   .avatar-fams button {
     font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
     background: transparent; border: 1px solid var(--line-2); color: var(--dim);
@@ -480,21 +482,29 @@
     color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2));
     border-color: transparent; font-weight: 600;
   }
-  .avatar-shuffle { font-size: 11.5px; padding: 3px 10px; }
+  .avatar-actions { display: flex; gap: 6px; }
+  .avatar-shuffle { font-size: 11.5px; padding: 5px 10px; }
+  .avatar-actions .avatar-shuffle { flex: 1; }
   .avatar-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 7px;
-    margin-top: 8px; max-height: 172px; overflow-y: auto; padding: 2px; justify-content: start;
+    display: grid; grid-template-columns: repeat(auto-fill, 48px); gap: 8px;
+    margin-top: 8px; max-height: 214px; overflow-y: auto; padding: 8px; justify-content: start;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: color-mix(in srgb, var(--panel) 72%, transparent);
     scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
   }
   .avatar-opt {
+    width: 48px; height: 48px; display: grid; place-items: center;
     background: transparent; border: 2px solid transparent; border-radius: 50%;
     padding: 2px; cursor: pointer; line-height: 0;
-    transition: border-color .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
+    transition: border-color .2s, background .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
   }
-  .avatar-opt.sel { border-color: var(--accent1); }
+  .avatar-opt.sel {
+    border-color: var(--accent1); background: rgba(255,255,255,.06);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent1) 22%, transparent);
+  }
   .avatar-opt.sel svg { animation: avatarPop .35s cubic-bezier(.34, 1.56, .64, 1); }
   @keyframes avatarPop { 40% { transform: scale(1.18); } }
-  .avatar-opt:hover { border-color: var(--line-2); transform: scale(1.08); }
+  .avatar-opt:hover { border-color: var(--line-2); background: rgba(255,255,255,.04); transform: scale(1.08); }
   .theme-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
   .theme-opt {
     width: 44px; height: 30px; border-radius: 9px; cursor: pointer; border: 2px solid transparent; padding: 0;
@@ -707,12 +717,15 @@
             </div>
           </div>
           <div class="field">
-            <label>Avatar</label>
+            <label>Profile photo</label>
             <div class="avatar-tools">
               <div class="avatar-fams" id="avatar-fams" role="group" aria-label="Avatar style"></div>
-              <button class="ghost avatar-shuffle" id="avatar-shuffle" type="button">Shuffle</button>
+              <div class="avatar-actions">
+                <button class="ghost avatar-shuffle" id="avatar-initial" type="button">Use my initial</button>
+                <button class="ghost avatar-shuffle" id="avatar-shuffle" type="button">Shuffle</button>
+              </div>
             </div>
-            <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Avatar"></div>
+            <div class="avatar-grid" id="avatar-grid" role="radiogroup" aria-label="Profile photo"></div>
           </div>
           <h3 style="margin-top:18px">Appearance</h3>
           <div class="field">
@@ -876,13 +889,17 @@
   var dec = new TextDecoder();
 
   function fmtCode(code) { return code ? code.slice(0, 3) + "-" + code.slice(3) : ""; }
-  function avatar(id, size) {
-    return window.ABAvatars ? window.ABAvatars.make(id || "a1", size || 24) : document.createTextNode("");
+  function avatar(id, size, name) {
+    // No photo yet, or an id from the retired families: Google-style initial.
+    var A = window.ABAvatars;
+    if (!A) return document.createTextNode("");
+    if (!id || !A.has(id)) id = name ? A.initialId(name) : "in-a";
+    return A.make(id, size || 24);
   }
-  function avatarWithDot(id, size, online) {
+  function avatarWithDot(id, size, online, name) {
     var wrap = document.createElement("span");
     wrap.className = "avatar-wrap";
-    wrap.appendChild(avatar(id, size));
+    wrap.appendChild(avatar(id, size, name));
     if (online !== undefined) {
       var dot = document.createElement("span");
       dot.className = "pres" + (online ? " on" : "");
@@ -1267,8 +1284,10 @@
   /* ---------- app shell ---------- */
   var ws = null;
   var retry = 0;
-  var peerDelivered = 0;
-  var peerSeen = 0;
+  // Read receipts, per person: code -> latest timestamp they received / read.
+  var deliveredBy = {};
+  var seenBy = {};
+  var groupMembers = [];
   var roomFails = 0;
   var roomGen = 0;
   var roomSpec = null;
@@ -1332,13 +1351,15 @@
   function renderMe() {
     $("me-name").textContent = me.username;
     $("me-code").textContent = fmtCode(me.code);
-    $("me-avatar").replaceChildren(avatar(me.avatar, 30));
-    $("prof-avatar").replaceChildren(avatar(me.avatar, 52));
+    var A = window.ABAvatars;
+    var myAvatar = me.avatar && A && A.has(me.avatar) ? me.avatar : (A ? A.initialId(me.username) : "in-a");
+    $("me-avatar").replaceChildren(avatar(myAvatar, 30));
+    $("prof-avatar").replaceChildren(avatar(myAvatar, 64));
     $("prof-name").textContent = me.username;
     $("prof-code").textContent = fmtCode(me.code);
     $("prof-bio").textContent = me.bio || "No bio yet.";
     $("bio").value = me.bio || "";
-    selectedAvatar = me.avatar || "a1";
+    selectedAvatar = myAvatar;
     renderBlocked();
   }
 
@@ -1410,7 +1431,7 @@
       li.className = "conv" + (activeRoom === c.room ? " active" : "");
       li.tabIndex = 0;
       li.setAttribute("role", "button");
-      li.appendChild(c.type === "dm" ? avatarWithDot(c.avatar, 40, c.online) : avatarWithDot(c.avatar, 40));
+      li.appendChild(c.type === "dm" ? avatarWithDot(c.avatar, 40, c.online, c.username) : avatarWithDot(c.avatar, 40, undefined, c.username));
       var meta = document.createElement("div");
       meta.className = "meta";
       var name = document.createElement("div");
@@ -1481,7 +1502,7 @@
     $("requests").hidden = !data.requests.length;
     data.requests.forEach(function (req) {
       var li = document.createElement("li");
-      li.appendChild(avatar(req.avatar, 22));
+      li.appendChild(avatar(req.avatar, 22, req.username));
       var name = document.createElement("span");
       name.className = "name";
       name.textContent = req.username;
@@ -1523,7 +1544,7 @@
     $("profile-btn").setAttribute("aria-expanded", box.hidden ? "false" : "true");
     document.querySelector(".sidebar").classList.toggle("settings-open", !box.hidden);
     if (!box.hidden) {
-      selectedAvatar = me.avatar || "a1";
+      selectedAvatar = me.avatar && window.ABAvatars && window.ABAvatars.has(me.avatar) ? me.avatar : (window.ABAvatars ? window.ABAvatars.initialId(me.username) : "in-a");
       renderAvatarGrid();
       renderThemeGrid();
       renderBlocked();
@@ -1639,20 +1660,32 @@
       b.className = "avatar-opt" + (p.id === selectedAvatar ? " sel" : "");
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", p.id === selectedAvatar ? "true" : "false");
-      b.setAttribute("aria-label", window.ABAvatars.family(p.id) + " avatar " + p.id);
-      b.appendChild(window.ABAvatars.make(p.id, 34));
+      var label = p.label || (p.initial ? "Initial " + p.initial : window.ABAvatars.family(p.id) + " avatar " + p.id);
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      b.appendChild(window.ABAvatars.make(p.id, 38));
       b.addEventListener("click", function () {
         selectedAvatar = p.id;
-        $("prof-avatar").replaceChildren(avatar(selectedAvatar, 52));
+        $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
         renderAvatarGrid();
       });
       grid.appendChild(b);
     });
   }
 
+  $("avatar-initial").addEventListener("click", function () {
+    selectedAvatar = window.ABAvatars.initialId(me.username);
+    if (avatarFam !== "all" && avatarFam !== "initials") avatarFam = "all";
+    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
+    renderAvatarGrid();
+    var chosen = $("avatar-grid").querySelector(".sel");
+    if (chosen && chosen.scrollIntoView) chosen.scrollIntoView({ block: "nearest" });
+  });
+
   $("avatar-shuffle").addEventListener("click", function () {
     selectedAvatar = window.ABAvatars.randomId();
-    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 52));
+    if (avatarFam === "initials") avatarFam = "all";
+    $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
     renderAvatarGrid();
   });
 
@@ -1988,7 +2021,7 @@
     if (!mineMsg) {
       var who = document.createElement("div");
       who.className = "who";
-      who.appendChild(avatar(m.avatar, 14));
+      who.appendChild(avatar(m.avatar, 14, m.name));
       who.appendChild(document.createTextNode(m.name));
       el.appendChild(who);
     }
@@ -2071,7 +2104,10 @@
       el.dataset.at = String(m.at);
       var ticks = document.createElement("span");
       ticks.className = "ticks";
-      ticks.textContent = "✓";
+      ticks.dataset.state = "sent";
+      ticks.innerHTML = TICK_SVG_SINGLE;
+      ticks.title = "Sent";
+      ticks.setAttribute("aria-label", "Sent");
       meta.appendChild(document.createTextNode(" "));
       meta.appendChild(ticks);
     }
@@ -2095,6 +2131,7 @@
 
   function markRead() {
     if (!roomSpec || !roomSpec.room || !roomLastAt) return;
+    if (document.hidden) return; // don't send blue ticks while the tab is in the background
     api("/api/read", { method: "POST", body: { room: roomSpec.room, at: roomLastAt } }).catch(function () {});
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "seen", at: roomLastAt }));
   }
@@ -2114,16 +2151,59 @@
     el.insertBefore(ph, el.querySelector(".meta"));
     delete el.dataset.plain;
   }
+  var TICK_SVG_SINGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+  var TICK_SVG_DOUBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z"/></svg>';
+  function receiptTargets() {
+    if (!roomSpec) return [];
+    if (roomSpec.peer) return [roomSpec.peer];
+    if (roomSpec.group) return groupMembers.filter(function (c) { return c !== me.code; });
+    return [];
+  }
+  function receiptState(at) {
+    var targets = receiptTargets();
+    if (!targets.length) return "sent";
+    var allDelivered = true, allSeen = true;
+    for (var i = 0; i < targets.length; i++) {
+      var c = targets[i];
+      if ((deliveredBy[c] || 0) < at) allDelivered = false;
+      if ((seenBy[c] || 0) < at) allSeen = false;
+    }
+    if (allSeen) return "seen";
+    if (allDelivered) return "delivered";
+    return "sent";
+  }
   function updateTicks() {
     document.querySelectorAll("#log .bubble.mine[data-at]").forEach(function (el) {
       var at = Number(el.dataset.at) || 0;
       var t = el.querySelector(".ticks");
       if (!t) return;
-      if (at <= peerSeen) { t.textContent = "✓✓"; t.className = "ticks seen"; t.title = "seen"; }
-      else if (at <= peerDelivered) { t.textContent = "✓✓"; t.className = "ticks"; t.title = "delivered"; }
-      else { t.textContent = "✓"; t.className = "ticks"; t.title = "sent"; }
+      var state = receiptState(at);
+      if (t.dataset.state === state) return;
+      t.dataset.state = state;
+      if (state === "seen") {
+        t.className = "ticks seen";
+        t.innerHTML = TICK_SVG_DOUBLE;
+        t.title = "Read";
+        t.setAttribute("aria-label", "Read");
+      } else if (state === "delivered") {
+        t.className = "ticks delivered";
+        t.innerHTML = TICK_SVG_DOUBLE;
+        t.title = "Delivered";
+        t.setAttribute("aria-label", "Delivered");
+      } else {
+        t.className = "ticks";
+        t.innerHTML = TICK_SVG_SINGLE;
+        t.title = "Sent";
+        t.setAttribute("aria-label", "Sent");
+      }
     });
   }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && roomSpec && roomSpec.room && roomLastAt) markRead();
+  });
+  window.addEventListener("focus", function () {
+    if (roomSpec && roomSpec.room && roomLastAt) markRead();
+  });
   var replyTo = null;
   $("reply-cancel").addEventListener("click", function () {
     replyTo = null;
@@ -2235,7 +2315,7 @@
 
     api("/api/user?code=" + encodeURIComponent(code)).then(function (data) {
       var u = data.user || {};
-      av.replaceChildren(avatar(u.avatar || "a1", 46));
+      av.replaceChildren(avatar(u.avatar, 46, u.username || name));
       nm.textContent = u.username || name || "User";
       bio.textContent = u.bio || "No bio yet.";
     }).catch(function (err) {
@@ -2255,8 +2335,16 @@
     roomLastAt = 0;
     roomFails = 0;
     retry = 0;
-    peerDelivered = 0;
-    peerSeen = 0;
+    deliveredBy = {};
+    seenBy = {};
+    groupMembers = [];
+    if (spec.group) {
+      api("/api/group?code=" + encodeURIComponent(spec.group)).then(function (info) {
+        if (roomSpec !== spec) return;
+        groupMembers = (info.members || []).map(function (m) { return m.code; }).filter(Boolean);
+        updateTicks();
+      }).catch(function () {});
+    }
     $("peer-status").textContent = spec.peer ? "connecting..." : "";
     replyTo = null;
     $("reply-bar").hidden = true;
@@ -2437,10 +2525,12 @@
       var gone = log.querySelector('[data-id="' + data.id + '"]');
       if (gone) markDeleted(gone);
     } else if (data.type === "delivered" && data.code !== me.code) {
-      peerDelivered = Math.max(peerDelivered, data.at || 0);
+      deliveredBy[data.code] = Math.max(deliveredBy[data.code] || 0, data.at || 0);
+      if (seenBy[data.code] > deliveredBy[data.code]) seenBy[data.code] = deliveredBy[data.code];
       updateTicks();
     } else if (data.type === "seen" && data.code !== me.code) {
-      peerSeen = Math.max(peerSeen, data.at || 0);
+      seenBy[data.code] = Math.max(seenBy[data.code] || 0, data.at || 0);
+      if (deliveredBy[data.code] < seenBy[data.code]) deliveredBy[data.code] = seenBy[data.code];
       updateTicks();
     } else if (data.type === "reacted") {
       var rBubble = log.querySelector('[data-id="' + data.to + '"]');
@@ -2449,8 +2539,9 @@
         else decryptText(roomKey, data.e).then(function (emoji) { applyReaction(rBubble, data.code, emoji); }).catch(function () {});
       }
     } else if (data.type === "status") {
-      Object.keys(data.delivered || {}).forEach(function (c) { if (c !== me.code) peerDelivered = Math.max(peerDelivered, data.delivered[c]); });
-      Object.keys(data.seen || {}).forEach(function (c) { if (c !== me.code) peerSeen = Math.max(peerSeen, data.seen[c]); });
+      var dl = data.delivered || {}, sn = data.seen || {};
+      Object.keys(dl).forEach(function (c) { if (c !== me.code) deliveredBy[c] = Number(dl[c]) || 0; });
+      Object.keys(sn).forEach(function (c) { if (c !== me.code) seenBy[c] = Number(sn[c]) || 0; });
       updateTicks();
     } else if (data.type === "presence") {
       count.textContent = data.users + (data.users === 1 ? " person here" : " people here");
@@ -2535,7 +2626,7 @@
     info.members.forEach(function (m) {
       var row = document.createElement("div");
       row.className = "member";
-      row.appendChild(avatar(m.avatar, 20));
+      row.appendChild(avatar(m.avatar, 20, m.username));
       var name = document.createElement("span");
       name.textContent = m.username;
       row.appendChild(name);
@@ -2559,7 +2650,10 @@
           try {
             await api("/api/group/kick", { method: "POST", body: { group: groupCode, member: m.code } });
             if (roomSpec && roomSpec.group === groupCode) {
-              renderMembers(await api("/api/group?code=" + encodeURIComponent(groupCode)));
+              var info = await api("/api/group?code=" + encodeURIComponent(groupCode));
+              groupMembers = (info.members || []).map(function (x) { return x.code; }).filter(Boolean);
+              updateTicks();
+              renderMembers(info);
             }
           } catch (err) {
             addSystem(err.message);

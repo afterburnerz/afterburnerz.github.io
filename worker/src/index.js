@@ -290,8 +290,16 @@ async function feedbackIpHash(request) {
   return (await sha256("afterburner-fb-ip:" + ip)).slice(0, 32);
 }
 function banMessage(ban) {
-  const until = ban && ban.until ? new Date(ban.until).toISOString().slice(0, 10) : "";
-  return "You can't send messages right now" + (until ? " (banned until " + until + ")" : "") + ".";
+  const until = ban && ban.until ? new Date(ban.until).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
+  const reason = ban && ban.reason ? String(ban.reason) : "";
+  return "Your account is banned " + (until ? "until " + until : "permanently") +
+    (reason ? " for violating our Terms and Conditions (" + reason + ")" : " for violating our Terms and Conditions") + ".";
+}
+// Ban details that are safe to show to other users: whether the account is
+// banned, until when (0 = permanently) and the owner's reason.
+function publicBan(ban) {
+  if (!ban) return null;
+  return { until: ban.until || 0, permanent: !ban.until, reason: ban.reason || "", at: ban.at || 0 };
 }
 async function verifyCaptcha(request, env, token) {
   if (env.RECAPTCHA_SECRET) {
@@ -750,6 +758,13 @@ async function handleLogout(request, env) {
 async function handleWsTicket(request, env) {
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
+  // Banned accounts can sign in and read their ban notice, but cannot open
+  // chat or notification connections until the ban ends or the owner unbans them.
+  const ban = await callRegistry(env, "banCheck", { code: me.code });
+  if (ban && ban.banned) {
+    const b = ban.ban || {};
+    return json({ error: banMessage(b), banned: true, until: b.until || 0, reason: b.reason || "" }, 403);
+  }
   const ticket = randomHex(24);
   await callRegistry(env, "createTicket", {
     ticketHash: await sha256(ticket),
@@ -1180,7 +1195,7 @@ async function handleAdminBans(request, env) {
     key,
     label,
     ipHash: key.startsWith("ip:") ? key.slice(3) : (/^[0-9a-f]{32}$/.test(ipHash) ? ipHash : ""),
-    reason: cleanText(body.reason, 200),
+    reason: cleanText(body.reason, 200) || "Violating our Terms and Conditions",
     at: Date.now(),
     until,
   };
@@ -2113,6 +2128,10 @@ export class Registry {
       displayName: u.role === "dev" ? ownerDisplayName(u) : (u.displayName || ""),
     };
     if (u.role === "dev") out.developer = true;
+    else {
+      const ban = await this.activeBan("code:" + u.code);
+      if (ban) out.banned = publicBan(ban);
+    }
     return { user: out };
   }
 
@@ -2178,6 +2197,10 @@ export class Registry {
       displayName: u.displayName || "",
     };
     if (u.role === "dev") out.developer = true;
+    else {
+      const ban = await this.activeBan("code:" + u.code);
+      if (ban) out.banned = publicBan(ban);
+    }
     return out;
   }
 
@@ -2556,19 +2579,24 @@ export class Registry {
     bans.sort((a, b) => (b.at || 0) - (a.at || 0));
     return { bans };
   }
+  // Returns a live ban stored under "ban:<key>", deleting it when expired.
+  async activeBan(key) {
+    const b = await this.ctx.storage.get("ban:" + key);
+    if (!b) return null;
+    if (b.until && b.until <= Date.now()) {
+      await this.ctx.storage.delete("ban:" + key);
+      return null;
+    }
+    return b;
+  }
   async banCheck({ code, ipHash }) {
     const now = Date.now();
     const keys = [];
-    if (code && /^[A-Z0-9]{6}$/.test(code)) keys.push("ban:code:" + code);
-    if (ipHash && /^[0-9a-f]{32}$/.test(ipHash)) keys.push("ban:ip:" + ipHash);
+    if (code && /^[A-Z0-9]{6}$/.test(code)) keys.push("code:" + code);
+    if (ipHash && /^[0-9a-f]{32}$/.test(ipHash)) keys.push("ip:" + ipHash);
     for (const key of keys) {
-      const b = await this.ctx.storage.get(key);
-      if (!b) continue;
-      if (b.until && b.until <= now) {
-        await this.ctx.storage.delete(key);
-        continue;
-      }
-      return { banned: true, ban: b };
+      const b = await this.activeBan(key);
+      if (b) return { banned: true, ban: b };
     }
     // A signed-in sender's ban also covers anonymous submissions from the
     // same connection (the ban carries that sender's ipHash). Other signed-in

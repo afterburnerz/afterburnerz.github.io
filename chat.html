@@ -115,6 +115,16 @@
   #auth .primary { width: 100%; margin-top: 18px; padding: 13px 20px; font-size: 16px; }
   .captcha-note { margin-top: 16px; font-size: 12px; line-height: 1.5; color: var(--dim); text-align: center; }
   .captcha-note a { color: var(--accent1); text-underline-offset: 2px; }
+  .terms-note { margin-top: 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); text-align: center; }
+  .terms-note a { color: var(--accent1); text-underline-offset: 2px; }
+  .terms-note[hidden] { display: none; }
+  .ban-banner { padding: 12px 18px; font-size: 14px; line-height: 1.55; color: #ffd9d9; background: linear-gradient(90deg, #7f1d1dcc, #991b1b99); border-bottom: 1px solid #ef444488; }
+  .ban-banner strong { display: block; font-size: 14.5px; margin-bottom: 2px; color: #fff; }
+  .ban-banner a { color: #fff; text-underline-offset: 2px; }
+  .ban-banner[hidden] { display: none; }
+  .ban-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: #b91c1c; border: 1px solid #ef4444; }
+  .ban-notice { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; color: #ffd9d9; background: #7f1d1d44; border: 1px solid #ef444466; overflow-wrap: anywhere; }
+  .ban-notice b { color: #fff; }
   /* Google's floating badge is fixed at the right edge and covers the submit
      button on narrow screens. Hide it and show the attribution text instead. */
   .grecaptcha-badge { visibility: hidden !important; }
@@ -1243,6 +1253,17 @@
   .dev-conv-name-row input { flex: 1; width: auto; min-width: 0; }
   .dev-ext { font-size: 14px; color: var(--dim); font-weight: 600; flex: none; }
   .dev-conv .dev-progress { max-width: 540px; }
+  .conv-result { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent1) 45%, var(--line)); background: color-mix(in srgb, var(--accent1) 7%, transparent); display: grid; gap: 8px; max-width: 640px; }
+  .conv-result[hidden] { display: none; }
+  .conv-result-grid { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .conv-stat { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+  .conv-stat span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .conv-stat b { font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .conv-stat.is-pct b { color: #34d399; }
+  .conv-result.is-estimate { border-style: dashed; }
+  .conv-quality { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .conv-quality b { color: var(--text); }
+  @media (max-width: 520px) { .conv-result-grid { grid-template-columns: 1fr; } }
   .dev-progress.is-busy span { width: 30% !important; animation: devSlide 1.1s linear infinite; }
   @keyframes devSlide { from { transform: translateX(-110%); } to { transform: translateX(360%); } }
   @media (prefers-reduced-motion: reduce) { .dev-progress.is-busy span { animation: none; width: 100% !important; opacity: .6; } }
@@ -1338,6 +1359,11 @@
       <div id="captcha"></div>
       <p class="msg err" id="auth-msg" role="alert"></p>
       <button class="primary" id="auth-btn" type="submit">Log in</button>
+      <p class="terms-note" id="terms-note" hidden>
+        By creating an account, you agree to Afterburner's
+        <a href="terms.html" target="_blank" rel="noopener">Terms and Conditions</a>, including our rules against abuse
+        and our right to ban accounts that break them.
+      </p>
       <p class="captcha-note" id="captcha-note" hidden>
         This site is protected by reCAPTCHA. Google
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and
@@ -1368,6 +1394,7 @@
 
   <!-- signed in -->
   <section id="app-wrap" hidden>
+    <div id="ban-banner" class="ban-banner" role="alert" hidden></div>
     <section id="app" class="wa">
       <nav class="rail" aria-label="Primary">
         <a class="rail-logo" href="index.html" aria-label="Afterburner home">
@@ -1684,7 +1711,7 @@
     </section>
   </section>
 </main>
-<footer>Afterburner &middot; end-to-end encrypted chat</footer>
+<footer>Afterburner &middot; end-to-end encrypted chat &middot; <a href="terms.html">Terms and Conditions</a></footer>
 
 <div class="dev-layer" id="dev-layer" hidden>
   <section class="dev-panel" role="dialog" aria-modal="true" aria-labelledby="dev-title">
@@ -1793,6 +1820,14 @@
               <span class="dev-note" id="conv-msg" role="status"></span>
             </div>
             <div class="dev-progress" id="conv-progress" hidden><span id="conv-fill"></span></div>
+            <div class="conv-result" id="conv-result" role="status" aria-live="polite" hidden>
+              <div class="conv-result-grid">
+                <div class="conv-stat"><span id="conv-before-label">Size before</span><b id="conv-res-before">&ndash;</b></div>
+                <div class="conv-stat"><span id="conv-after-label">Size after</span><b id="conv-res-after">&ndash;</b></div>
+                <div class="conv-stat is-pct"><span id="conv-pct-label">Decrease</span><b id="conv-res-pct">&ndash;</b></div>
+              </div>
+              <p class="conv-quality" id="conv-res-quality"></p>
+            </div>
             <p class="msg err" id="conv-err" role="alert"></p>
           </div>
 
@@ -2474,6 +2509,7 @@
     $("auth-sub").textContent = m === "login" ? "Log in to your chats." : "It takes about 20 seconds.";
     $("ap").setAttribute("autocomplete", m === "login" ? "current-password" : "new-password");
     ["dob-field", "pw2-field", "pw-meter"].forEach(function (id) { $(id).hidden = m === "login"; });
+    $("terms-note").hidden = m === "login";
     $("ap2").value = "";
     updateStrength();
     authMsg.textContent = "";
@@ -2679,6 +2715,44 @@
   var activeRoom = null;
   var peerProf = null; // viewer-aware DM peer profile: online true/false/null, lastSeenAt
 
+  /* ---------- account bans ----------
+     The server attaches `banned: {until, permanent, reason, at}` to /api/me and
+     /api/user?code=... while a ban is active (until 0 = permanent). Banned
+     accounts can sign in to read the notice, but can't open chats or send. */
+  function fmtBanWhen(until) {
+    if (!until) return "permanently";
+    var d = new Date(until);
+    if (isNaN(d.getTime())) return "for a limited time";
+    try { return "until " + d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); }
+    catch (e) { return "until " + d.toLocaleString(); }
+  }
+  function banSummaryText(ban) {
+    return (ban && ban.permanent ? "permanently" : fmtBanWhen(ban && ban.until)) + " for violating our policies";
+  }
+  function peerBanText(ban, name) {
+    return (name || "This person") + " is banned " + banSummaryText(ban) + ".";
+  }
+  function renderBanBanner() {
+    var el = $("ban-banner");
+    if (!el) return;
+    var ban = me && me.banned;
+    if (!ban) { el.hidden = true; el.textContent = ""; return; }
+    el.textContent = "";
+    var head = document.createElement("strong");
+    head.textContent = "Your account is banned " + banSummaryText(ban) + ".";
+    el.appendChild(head);
+    var detail = document.createElement("span");
+    detail.textContent = "Reason: " + (ban.reason || "Violating our Terms and Conditions") +
+      ". You can't send messages, start chats or make calls" + (ban.permanent ? "." : " until the ban ends.") + " ";
+    el.appendChild(detail);
+    var link = document.createElement("a");
+    link.href = "terms.html";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Read the Terms and Conditions";
+    el.appendChild(link);
+    el.hidden = false;
+  }
   async function enterApp() {
     if (BACKEND_DOWN) {
       $("auth").hidden = true;
@@ -2701,6 +2775,7 @@
       // network hiccup: keep the session and the cached user
       if (!me) me = session.user;
     }
+    renderBanBanner();
     if (!me || !me.developer) {
       await loadPrivateKey();
       await ensureKeys().catch(function () {});
@@ -3317,7 +3392,7 @@
         var reason = devEl("input");
         reason.type = "text";
         reason.maxLength = 200;
-        reason.placeholder = "Reason (optional)";
+        reason.placeholder = "Reason shown to the user (defaults to Terms violation)";
         reason.setAttribute("aria-label", "Ban reason");
         var go = devEl("button", "ghost danger", "Ban");
         go.type = "button";
@@ -3892,7 +3967,7 @@
   // Writes a standard ZIP (local headers + central directory, Deflate or Store).
   // Files are read and compressed one at a time, and finished bytes are moved
   // into Blobs every 32 MB, so memory stays near one file instead of the whole set.
-  async function convBuildZip(items, shrink, onFile, onProgress) {
+  async function convBuildZip(items, shrink, onFile, onProgress, stats) {
     var enc = new TextEncoder();
     var parts = [], blobs = [], pending = 0, central = [], used = {};
     var offset = 0, now = new Date();
@@ -3916,6 +3991,7 @@
         if (small) {
           data = new Uint8Array(await small.arrayBuffer());
           name = name.replace(/\.[^.\/]+$/, "") + ".webp";
+          if (stats) stats.resaved++;
         }
       }
       name = convUniqueName(name, used);
@@ -3981,7 +4057,7 @@
 
   // Builds a real .7z with the 7-Zip engine in the worker. Photos are shrunk
   // the same way as for ZIP, and every entry is kept in the archive root.
-  async function convBuild7z(items, shrink, onFile, onProgress) {
+  async function convBuild7z(items, shrink, onFile, onProgress, stats) {
     var used = {}, prepared = [], total = 0;
     for (var i = 0; i < items.length; i++) {
       var f = items[i];
@@ -3991,7 +4067,7 @@
       var data = null;
       if (shrink && CONV_PHOTO_RE.test(f.type || "")) {
         var small = await convShrinkImage(f);
-        if (small) { data = small; name = name.replace(/\.[^.\/]+$/, "") + ".webp"; }
+        if (small) { data = small; name = name.replace(/\.[^.\/]+$/, "") + ".webp"; if (stats) stats.resaved++; }
       }
       name = convUniqueName(name, used);
       var file = data ? new File([data], name, { type: "image/webp" }) : (name === f.name ? f : new File([f], name, { type: f.type || "" }));
@@ -4092,9 +4168,13 @@
     $("conv-fmt-7z").tabIndex = zipOn ? -1 : 0;
     if (convState.archive && convState.archiveFmt !== fmt) {
       convState.archive = null;
+      convState.result = null;
       $("conv-msg").textContent = "Format changed \u2014 press \u201cCompress to " + CONV_FMT[fmt].label + "\u201d again.";
     }
     convRenderFiles();
+    if (convState.result) convPaintResult("done");
+    else if (convState.est) convPaintResult("estimate");
+    else convPaintResult();
   }
 
   function convEngineDown(err) {
@@ -4108,6 +4188,59 @@
     updateConvUI();
   }
 
+  // Plain-language quality statement shown with the size summary: archives are
+  // always lossless; only "Shrink photos too" (WebP re-save) lowers photo quality.
+  function convQualityNote(shrink, photoCount, resaved) {
+    if (resaved > 0) {
+      return "Quality: reduced for photos \u2014 " + resaved + " photo" + (resaved === 1 ? " was" : "s were") +
+        " resized (up to 2048 px) and re-saved as WebP, which slightly lowers photo quality. Every other file is compressed losslessly with no quality loss.";
+    }
+    if (shrink && photoCount > 0) {
+      return "Quality: not reduced \u2014 photos were checked for WebP shrinking but none got smaller, so they were kept as they were. The archive itself is lossless.";
+    }
+    return "Quality: not reduced \u2014 archives are lossless" +
+      (photoCount > 0 ? " and \u201cShrink photos too\u201d was off, so photos keep their original quality." : ".");
+  }
+  // Shows the before / after / decrease summary. "estimate" = dashed preview
+  // for the selected format before compressing; "done" = measured result.
+  function convPaintResult(kind) {
+    var box = $("conv-result");
+    if (!box) return;
+    if (kind === "estimate") {
+      var est = convState.est, fmt = convFormat();
+      if (!est || !est.total) { box.hidden = true; return; }
+      var after = fmt === CONV_FMT["7z"] && est.est7z != null ? est.est7z : est.estZip;
+      var pct = Math.max(0, Math.round((1 - after / Math.max(1, est.total)) * 100));
+      $("conv-before-label").textContent = "Size before";
+      $("conv-after-label").textContent = "Size after (estimated, " + fmt.label + ")";
+      $("conv-pct-label").textContent = "Decrease (estimated)";
+      $("conv-res-before").textContent = devBytes(est.total);
+      $("conv-res-after").textContent = "\u2248 " + devBytes(after);
+      $("conv-res-pct").textContent = "\u2248 " + pct + "% smaller";
+      $("conv-res-quality").textContent = est.shrink && est.photoCount > 0
+        ? "Quality: photos will be re-saved as WebP if that makes them smaller, which slightly lowers their quality; every other file is compressed losslessly. The exact result is shown after compressing."
+        : convQualityNote(est.shrink, est.photoCount, 0);
+      box.classList.add("is-estimate");
+      box.hidden = false;
+      return;
+    }
+    if (kind === "done" && convState.result) {
+      var r = convState.result;
+      $("conv-before-label").textContent = "Size before";
+      $("conv-after-label").textContent = "Size after";
+      $("conv-pct-label").textContent = "Decrease";
+      $("conv-res-before").textContent = devBytes(r.before);
+      $("conv-res-after").textContent = devBytes(r.after);
+      $("conv-res-pct").textContent = r.pct > 0
+        ? r.pct + "% smaller (saved " + devBytes(r.saved) + ")"
+        : (r.after > r.before ? "0% (grew by " + devBytes(r.after - r.before) + ")" : "0% (no saving)");
+      $("conv-res-quality").textContent = convQualityNote(r.shrink, r.photoCount, r.resaved);
+      box.classList.remove("is-estimate");
+      box.hidden = false;
+      return;
+    }
+    box.hidden = true;
+  }
   // Estimate how well the chosen files compress: deflate a sample for ZIP and
   // ask the 7-Zip engine how much it shrinks the same sample. Photos are
   // counted at their current size (or shrunk as WebP when that option is on).
@@ -4115,7 +4248,7 @@
     var seq = ++convState.seq;
     var files = convState.files.slice();
     var shrink = $("conv-photos").checked;
-    if (!files.length) { convState.est = null; convPaintReco(null, "Choose files to see which format saves space."); return; }
+    if (!files.length) { convState.est = null; convPaintReco(null, "Choose files to see which format saves space."); convPaintResult(); return; }
     var total = 0, photoBytes = 0, photoCount = 0, otherBytes = 0;
     files.forEach(function (f) {
       total += f.size;
@@ -4152,7 +4285,7 @@
     var est7z = have7z ? otherBytes * (sSum / Math.max(1, sN)) + photoBytes : null;
     var rec = "zip";
     if (have7z && otherBytes > 0 && est7z < estZip * 0.98) rec = "7z";
-    convState.est = { estZip: estZip, est7z: est7z, rec: rec, canDeflate: canDeflate };
+    convState.est = { estZip: estZip, est7z: est7z, rec: rec, canDeflate: canDeflate, total: total, photoCount: photoCount, shrink: shrink };
     var bits = [];
     if (!canDeflate && !have7z) bits.push("This browser can't compress files here, so ZIP would store them unchanged.");
     if (shrink && photoCount) bits.push(photoCount + " photo" + (photoCount === 1 ? "" : "s") + " will be re-saved smaller as WebP (up to 2048 px); the exact size is shown after compressing.");
@@ -4173,6 +4306,7 @@
     if (archiveEngineErr) bits.push("7Z isn't available in this browser.");
     convPaintReco(archiveEngineErr ? (rec === "zip" ? "zip" : null) : rec, bits.join(" ") || "ZIP is the best choice here.");
     if (!convState.picked) convSetFormat(rec, false);
+    if (!convState.result) convPaintResult("estimate");
   }
 
   function convAddFiles(list) {
@@ -4189,6 +4323,8 @@
     });
     $("conv-err").textContent = errs.length ? "Skipped " + errs.join("; ") + "." : "";
     convState.archive = null;
+    convState.result = null;
+    convPaintResult();
     $("conv-progress").hidden = true;
     $("conv-msg").textContent = "";
     if (convState.files.length && !$("conv-name").value.trim()) {
@@ -4205,6 +4341,8 @@
     if (convState.busy) return;
     convState.files.splice(i, 1);
     convState.archive = null;
+    convState.result = null;
+    convPaintResult();
     $("conv-msg").textContent = "";
     $("conv-err").textContent = "";
     $("conv-progress").hidden = true;
@@ -4217,9 +4355,11 @@
   function convReset(keepOpen) {
     convState.files = [];
     convState.archive = null;
+    convState.result = null;
     convState.picked = false;
     convState.est = null;
     convState.seq++;
+    convPaintResult();
     clearTimeout(convState.timer);
     $("conv-input").value = "";
     $("conv-err").textContent = "";
@@ -4240,6 +4380,8 @@
     if (convState.busy || devUploading || !convState.files.length || !isDev()) return;
     if (convState.fmt === "7z" && archiveEngineErr) return;
     convState.busy = true;
+    convState.result = null;
+    convPaintResult();
     $("conv-err").textContent = "";
     $("conv-progress").hidden = false;
     $("conv-fill").style.width = "0%";
@@ -4250,21 +4392,28 @@
     try {
       var shrink = $("conv-photos").checked;
       var files = convState.files.slice();
+      var photoCount = files.filter(function (f) { return CONV_PHOTO_RE.test(f.type || ""); }).length;
+      var stats = { resaved: 0 };
       var totalIn = convTotal(), t0 = performance.now();
       var onFile = function (i, f) { $("conv-msg").textContent = "Compressing " + (i + 1) + " of " + files.length + " \u00b7 " + f.name; };
       var onProg = function (done, all, outBytes) {
         $("conv-fill").style.width = Math.min(99, Math.round((done / all) * 100)) + "%";
         $("conv-msg").textContent = "Compressing " + done + " of " + all + " (" + devBytes(outBytes) + " so far)\u2026";
       };
-      var blob = is7z ? await convBuild7z(files, shrink, onFile, onProg) : await convBuildZip(files, shrink, onFile, onProg);
+      var blob = is7z ? await convBuild7z(files, shrink, onFile, onProg, stats) : await convBuildZip(files, shrink, onFile, onProg, stats);
       var secs = Math.max(0.1, (performance.now() - t0) / 1000);
       var saved = totalIn - blob.size;
+      var pct = totalIn > 0 ? Math.max(0, Math.round((saved / totalIn) * 100)) : 0;
       convState.archive = blob;
       convState.archiveFmt = convState.fmt;
+      convState.result = { before: totalIn, after: blob.size, saved: saved, pct: pct, shrink: shrink, photoCount: photoCount, resaved: stats.resaved };
       $("conv-fill").style.width = "100%";
-      $("conv-msg").textContent = "Compressed to " + fmt.label + ": " + devBytes(totalIn) + " \u2192 " + devBytes(blob.size) + (saved > 0 ? " (saved " + devBytes(saved) + ", " + Math.round((saved / Math.max(1, totalIn)) * 100) + "%)" : " (no size saving)") + " in " + secs.toFixed(1) + "s. Rename it if you like, then press \u201cSave to cloud storage\u201d.";
+      convPaintResult("done");
+      $("conv-msg").textContent = "Compressed to " + fmt.label + " (" + devBytes(totalIn) + " \u2192 " + devBytes(blob.size) + ", " + (saved > 0 ? pct + "% smaller" : "no size saving") + ") in " + secs.toFixed(1) + "s. Rename it if you like, then press \u201cSave to cloud storage\u201d.";
     } catch (err) {
       convState.archive = null;
+      convState.result = null;
+      convPaintResult();
       $("conv-msg").textContent = "";
       if (/engine/i.test(String(err && err.message))) convEngineDown(err);
       $("conv-err").textContent = /memory|allocat/i.test(String(err && err.message)) ? "This browser ran out of memory building the archive. Try the other format, fewer files, or upload the big ones directly." : friendlyArchiveError(err);
@@ -6142,6 +6291,20 @@
       dot.className = "pres-dot" + ((self || u.online === true) ? " on" : "");
       subText.textContent = self ? "You" : presenceText({ online: u.online, lastSeenAt: u.lastSeenAt });
       about.textContent = u.bio === null ? "Hidden by privacy settings." : (u.bio || "No bio yet.");
+      var oldBan = card.querySelector(".ban-notice");
+      if (oldBan) oldBan.remove();
+      if (u.banned) {
+        var bn = document.createElement("p");
+        bn.className = "ban-notice";
+        var pill = document.createElement("span");
+        pill.className = "ban-pill";
+        pill.textContent = "Banned";
+        bn.appendChild(pill);
+        bn.appendChild(document.createTextNode(" " + (self ? "Your account is banned " : "This person is banned ") +
+          banSummaryText(u.banned) + "." + (u.banned.reason ? " Reason: " + u.banned.reason + "." : "") +
+          (self ? "" : " You can't chat with them until the ban ends.")));
+        card.insertBefore(bn, aboutSec);
+      }
       loadCommonGroups(code, commonList, commonNote);
     }).catch(function (err) {
       subText.textContent = "";
@@ -6181,15 +6344,15 @@
     var messages = collectReportMessages();
     var old = document.getElementById("report-card");
     if (old) old.remove();
-    var sheet = infoSheet("report-card", "Report chat");
+    var sheet = infoSheet("report-card", "Report to Afterburner's developer");
     sheet.card.classList.add("report-card");
     var title = document.createElement("h3");
     title.className = "report-title";
-    title.textContent = "Report to Afterburner";
+    title.textContent = "Report to Afterburner's developer";
     sheet.card.appendChild(title);
     var lead = document.createElement("p");
     lead.className = "report-text";
-    lead.textContent = "The last 5 messages in this chat will be sent to Afterburner. " +
+    lead.textContent = "The last 5 messages in this chat will be sent to Afterburner's developer, who reviews every report. " +
       (isGroup ? "Members won't know you reported them." : "This person won't know you reported or blocked them.");
     sheet.card.appendChild(lead);
     if (!isGroup) {
@@ -6239,7 +6402,7 @@
           showToast({ title: "Reported and blocked", text: "Thanks. This person won't be told, and can no longer message or call you." });
         } else {
           sheet.box.remove();
-          showToast({ title: "Report sent", text: isGroup ? "Thanks. The developer will review it and members won't be told." : "Thanks. The developer will review it and this person won't be told." });
+          showToast({ title: "Report sent to Afterburner's developer", text: isGroup ? "Thanks. Afterburner's developer will review it and members won't be told." : "Thanks. Afterburner's developer will review it and this person won't be told." });
         }
       } catch (err) {
         busy = false;
@@ -7532,6 +7695,8 @@
       }).catch(function () {});
     }
     $("peer-status").textContent = spec.self ? "Message yourself" : (spec.peer ? "connecting..." : "");
+    $("input").disabled = false;
+    $("input").placeholder = "Message...";
     replyTo = null;
     $("reply-bar").hidden = true;
     lastDay = null;
@@ -7581,6 +7746,19 @@
         if (roomSpec === spec) {
           peerProf = lookup.user;
           if (!spec.self) $("peer-status").textContent = presenceText(peerProf);
+        }
+        // A banned peer can't read or send messages, so don't open a room or
+        // let the other person type: show why instead.
+        if (!spec.self && lookup.user.banned) {
+          if (roomSpec === spec) {
+            roomKey = null;
+            $("peer-status").textContent = "banned";
+            $("input").disabled = true;
+            $("input").placeholder = "This person is banned";
+            addSystem(peerBanText(lookup.user.banned, lookup.user.username || spec.peerName) +
+              (lookup.user.banned.reason ? " Reason: " + lookup.user.banned.reason + "." : ""));
+          }
+          return;
         }
         if (!lookup.user.publicKey) throw new Error("That user hasn't set up encryption yet.");
         var priv = await importPriv(privKeyJwk);
@@ -7846,6 +8024,8 @@
     $("room").hidden = true;
     $("pane-empty").hidden = false;
     $("send").disabled = true;
+    $("input").disabled = false;
+    $("input").placeholder = "Message...";
     setStatus("", "");
     document.body.classList.remove("room-open");
     updateCallButtons();

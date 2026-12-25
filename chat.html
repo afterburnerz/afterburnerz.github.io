@@ -1593,7 +1593,7 @@
     <header class="dev-head">
       <div>
         <h2 id="dev-title">Developer panel</h2>
-        <p class="dev-sub">Private to the <strong>dev</strong> account - messages sent from the help, bug report and suggestion pages, and files only you can open.</p>
+        <p class="dev-sub">Private to the <strong>admin</strong> account - messages sent from the help, bug report and suggestion pages, and files only you can open.</p>
       </div>
       <button class="ghost" id="dev-close" type="button" aria-label="Close developer panel">Close</button>
     </header>
@@ -2837,7 +2837,7 @@
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok) {
         msg.className = "msg err";
-        msg.textContent = data.error || "Couldn't create the dev account.";
+        msg.textContent = data.error || "Couldn't create the owner account.";
         return;
       }
       $("dev-setup-key").value = "";

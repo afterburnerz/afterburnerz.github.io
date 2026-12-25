@@ -1103,6 +1103,85 @@
     .info-picker { padding: 10px; place-items: end center; }
     .info-card { width: 100%; max-height: 90vh; border-radius: 22px 22px 16px 16px; padding: 20px 14px 16px; }
   }
+  /* ---------- developer account (owner only) ---------- */
+  .dev-badge {
+    display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    padding: 1px 7px; border-radius: 999px; line-height: 1.5;
+  }
+  #dev-setup { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+  #dev-setup h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+  #dev-setup p { font-size: 13px; color: var(--dim); line-height: 1.55; margin: 6px 0 4px; }
+  #dev-setup .field { margin-top: 12px; }
+  #dev-setup .dev-setup-btn { margin-top: 14px; width: 100%; }
+  .dev-layer {
+    position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px;
+    background: rgba(5, 8, 15, .72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  .dev-layer[hidden] { display: none; }
+  .dev-panel {
+    width: min(980px, 100%); height: min(88vh, 820px); display: flex; flex-direction: column;
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: 0 30px 80px -30px #000; overflow: hidden;
+  }
+  .dev-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+  .dev-head h2 { margin: 0; font-size: 20px; }
+  .dev-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--dim); }
+  .dev-head .ghost { margin-left: auto; flex: none; }
+  .dev-tabs { display: flex; gap: 6px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  .dev-tab {
+    border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 14px; font-weight: 600;
+    padding: 8px 14px 10px; border-bottom: 2px solid transparent; cursor: pointer;
+  }
+  .dev-tab.active { color: var(--text); border-bottom-color: var(--accent1); }
+  .dev-count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--accent2); color: #0b0f1a; font-size: 11px; line-height: 18px; text-align: center; }
+  .dev-body { flex: 1; overflow-y: auto; padding: 16px 20px 22px; }
+  .dev-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .dev-filter button { border: 1px solid var(--line-2); background: transparent; color: var(--dim); font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+  .dev-filter button.active { color: var(--text); border-color: var(--accent1); background: color-mix(in srgb, var(--accent1) 14%, transparent); }
+  .dev-list { display: grid; gap: 10px; }
+  .dev-empty { padding: 28px 10px; text-align: center; color: var(--dim); font-size: 14px; }
+  .dev-card { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 14px 16px; }
+  .dev-card.is-open { border-color: color-mix(in srgb, var(--accent2) 55%, var(--line)); }
+  .dev-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); }
+  .dev-pill { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); }
+  .dev-pill.bug { color: #ffb3b3; border-color: #ff6b8188; }
+  .dev-pill.suggestion { color: #ffd6a8; border-color: #ff9a4d88; }
+  .dev-pill.help { color: #b9e2ff; border-color: #7cc0ff88; }
+  .dev-pill.status-open { color: var(--accent2); border-color: color-mix(in srgb, var(--accent2) 60%, transparent); }
+  .dev-pill.status-answered { color: #8fe3b0; border-color: #2f7d5b; }
+  .dev-pill.status-closed { color: var(--dim); }
+  .dev-when { margin-left: auto; font-size: 12px; }
+  .dev-meta { margin-top: 6px; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; line-height: 1.55; }
+  .dev-message { margin-top: 10px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  .dev-reply-box { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--accent1); background: color-mix(in srgb, var(--accent1) 9%, transparent); border-radius: 0 10px 10px 0; }
+  .dev-reply-box .who { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent1); }
+  .dev-reply-box .txt { margin-top: 4px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dev-reply-box .seen { margin-top: 4px; font-size: 11.5px; color: var(--dim); }
+  .dev-card textarea {
+    width: 100%; margin-top: 12px; min-height: 74px; resize: vertical; background: var(--panel); color: var(--text);
+    border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; line-height: 1.5;
+  }
+  .dev-card textarea:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .dev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  .dev-actions .ghost, .dev-actions .primary { padding: 7px 14px; font-size: 13px; }
+  .dev-actions .danger { color: #ff8a9a; border-color: #ff6b8166; }
+  .dev-actions .sp { flex: 1; }
+  .dev-actions .dev-card-msg { flex-basis: 100%; font-size: 12.5px; color: var(--dim); min-height: 0; }
+  .dev-note { font-size: 12.5px; color: var(--dim); }
+  .dev-quota { margin-bottom: 14px; }
+  .dev-quota-bar { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .dev-quota-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent1), var(--accent2)); transition: width .3s; }
+  .dev-quota p { margin: 7px 0 0; font-size: 12.5px; color: var(--dim); }
+  .dev-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .dev-file-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+  .dev-file-meta { font-size: 12px; color: var(--dim); margin-top: 3px; }
+  .dev-progress { height: 6px; border-radius: 999px; background: var(--panel); overflow: hidden; margin-top: 8px; }
+  .dev-progress span { display: block; height: 100%; width: 0; background: var(--accent1); transition: width .15s; }
+  @media (max-width: 640px) {
+    .dev-layer { padding: 0; }
+    .dev-panel { width: 100%; height: 100%; border-radius: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .info-picker, .info-card, .call-log-item { animation: none !important; }
     .room-head-id, .call-log-item .cl-cb, .info-close, .info-row { transition: none !important; }
@@ -1172,6 +1251,26 @@
         <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.
       </p>
     </form>
+    <div id="dev-setup" hidden>
+      <h3>Owner setup: create the developer account</h3>
+      <p>One-time only. You need the private setup key set on the Worker (<code>DEV_SETUP_KEY</code>). You choose the password here - it is never shown to anyone else and only a salted hash is stored. The account name is <strong>dev</strong>.</p>
+      <form id="dev-setup-form" novalidate>
+        <div class="field">
+          <label for="dev-setup-key">Setup key</label>
+          <input id="dev-setup-key" type="password" autocomplete="off" maxlength="200" placeholder="the private setup key (at least 16 characters)" />
+        </div>
+        <div class="field">
+          <label for="dev-setup-pw">New dev password</label>
+          <input id="dev-setup-pw" type="password" autocomplete="new-password" maxlength="200" placeholder="at least 12 characters" />
+        </div>
+        <div class="field">
+          <label for="dev-setup-pw2">Repeat dev password</label>
+          <input id="dev-setup-pw2" type="password" autocomplete="new-password" maxlength="200" placeholder="same password again" />
+        </div>
+        <p class="msg" id="dev-setup-msg" role="alert"></p>
+        <button class="primary dev-setup-btn" id="dev-setup-btn" type="submit">Create dev account</button>
+      </form>
+    </div>
   </section>
 
   <!-- signed in -->
@@ -1197,7 +1296,7 @@
         <div class="side-top">
           <span id="me-avatar" aria-hidden="true"></span>
           <div>
-            <div style="font-size:14.5px;font-weight:600" id="me-name"></div>
+            <div style="font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="me-name"></span><span class="dev-badge" id="me-dev-badge" hidden>dev</span></div>
             <code id="me-code" title="Click to copy your code"></code>
           </div>
           <span class="grow"></span>
@@ -1358,6 +1457,12 @@
           <ul id="sessions-list"></ul>
           <p class="msg ok" id="sessions-msg"></p>
           <button class="ghost" id="revoke-others" type="button">Log out other devices</button>
+
+          <div id="dev-box" hidden>
+            <h3 style="margin-top:18px">Developer</h3>
+            <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Owner-only tools: the private inbox for help questions, bug reports and suggestions, plus temporary file storage.</p>
+            <button class="primary" id="open-dev-panel" type="button">Open developer panel</button>
+          </div>
         </div>
       </aside>
 
@@ -1477,6 +1582,50 @@
   </section>
 </main>
 <footer>Afterburner &middot; end-to-end encrypted chat</footer>
+
+<div class="dev-layer" id="dev-layer" hidden>
+  <section class="dev-panel" role="dialog" aria-modal="true" aria-labelledby="dev-title">
+    <header class="dev-head">
+      <div>
+        <h2 id="dev-title">Developer panel</h2>
+        <p class="dev-sub">Private to the <strong>dev</strong> account - messages sent from the help, bug report and suggestion pages, and files only you can open.</p>
+      </div>
+      <button class="ghost" id="dev-close" type="button" aria-label="Close developer panel">Close</button>
+    </header>
+    <div class="dev-tabs" role="tablist" aria-label="Developer tools">
+      <button type="button" class="dev-tab active" id="dev-tab-fb" role="tab" aria-selected="true" aria-controls="dev-pane-fb">Inbox <span class="dev-count" id="dev-fb-count" hidden>0</span></button>
+      <button type="button" class="dev-tab" id="dev-tab-files" role="tab" aria-selected="false" aria-controls="dev-pane-files">File storage</button>
+    </div>
+    <div class="dev-body">
+      <section id="dev-pane-fb" role="tabpanel" aria-labelledby="dev-tab-fb">
+        <div class="dev-filter" id="dev-filter" role="group" aria-label="Show messages">
+          <button type="button" data-f="open" class="active">Open</button>
+          <button type="button" data-f="all">All</button>
+          <button type="button" data-f="bug">Bugs</button>
+          <button type="button" data-f="suggestion">Suggestions</button>
+          <button type="button" data-f="help">Help questions</button>
+          <button type="button" data-f="answered">Answered</button>
+          <button type="button" data-f="closed">Closed</button>
+        </div>
+        <div id="dev-fb-list" class="dev-list" aria-live="polite"></div>
+      </section>
+      <section id="dev-pane-files" role="tabpanel" aria-labelledby="dev-tab-files" hidden>
+        <div class="dev-quota">
+          <div class="dev-quota-bar" aria-hidden="true"><span id="dev-quota-fill"></span></div>
+          <p id="dev-quota-text">Loading storage...</p>
+        </div>
+        <div class="dev-upload-row">
+          <input type="file" id="dev-file-input" multiple hidden />
+          <button class="primary" id="dev-pick-file" type="button">Choose files to upload</button>
+          <span class="dev-note">Up to 20 MB per file. Files are private and removed automatically after 30 days.</span>
+        </div>
+        <p class="msg err" id="dev-file-msg" role="alert"></p>
+        <div id="dev-upload-list" class="dev-list" style="margin-bottom:10px"></div>
+        <div id="dev-file-list" class="dev-list" aria-live="polite"></div>
+      </section>
+    </div>
+  </section>
+</div>
 
 <div class="toast-stack" id="toast-stack" aria-live="polite" aria-label="Notifications"></div>
 
@@ -2238,8 +2387,9 @@
       saveSession({ token: data.token, user: data.user });
       me = data.user;
       // Rebuild this account's encryption key from the credentials (same key
-      // on every device) and publish its public half.
-      await adoptDerivedKeys(username, password);
+      // on every device) and publish its public half. The dev account has no
+      // chats, so it doesn't need chat encryption keys.
+      if (!data.user.developer) await adoptDerivedKeys(username, password);
       $("ap").value = "";
       $("auth").classList.add("done");
       await new Promise(function (resolve) { setTimeout(resolve, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 240); });
@@ -2292,7 +2442,7 @@
     try {
       var data = await api("/api/me");
       me = data.user;
-      saveSession({ token: session.token, user: { code: me.code, username: me.username } });
+      saveSession({ token: session.token, user: { code: me.code, username: me.username, developer: !!me.developer } });
     } catch (e) {
       if (e && e.status === 401) {
         saveSession(null);
@@ -2302,8 +2452,10 @@
       // network hiccup: keep the session and the cached user
       if (!me) me = session.user;
     }
-    await loadPrivateKey();
-    await ensureKeys().catch(function () {});
+    if (!me || !me.developer) {
+      await loadPrivateKey();
+      await ensureKeys().catch(function () {});
+    }
     $("auth").hidden = true;
     $("auth").classList.remove("done");
     $("app-wrap").hidden = false;
@@ -2326,7 +2478,13 @@
 
   function renderMe() {
     $("me-name").textContent = me.username;
-    $("me-code").textContent = fmtCode(me.code);
+    $("me-code").textContent = me.developer ? "owner-only account - no 6-character code" : fmtCode(me.code);
+    $("me-dev-badge").hidden = !me.developer;
+    $("dev-box").hidden = !me.developer;
+    // The dev account is never part of groups, so it gets no group controls.
+    $("new-group").hidden = !!me.developer;
+    $("join-group").hidden = !!me.developer;
+    $("group-code").hidden = !!me.developer;
     var A = window.ABAvatars;
     var myAvatar = me.avatar && A && A.has(me.avatar) ? me.avatar : (A ? A.initialId(me.username) : "in-a");
     $("me-avatar").replaceChildren(avatar(myAvatar, 30));
@@ -2360,6 +2518,7 @@
     hideKeyUnlock();
     closeRoom();
     requestAnimationFrame(moveThumb);
+    refreshDevStatus();
   }
 
   $("logout").addEventListener("click", function () {
@@ -2370,6 +2529,7 @@
   });
 
   $("me-code").addEventListener("click", function () {
+    if (!me || me.developer) return;
     var code = fmtCode(me.code);
     navigator.clipboard && navigator.clipboard.writeText(code);
     $("me-code").textContent = "copied!";
@@ -2616,6 +2776,377 @@
       });
   }
 
+  /* ---------- developer account (owner only) ---------- */
+  function isDev() { return !!(me && me.developer); }
+  function devEl(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+  function devBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+    return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+  }
+  var DEV_TYPE_LABEL = { bug: "Bug report", suggestion: "Suggestion", help: "Help question" };
+  var DEV_STATUS_LABEL = { open: "Open", answered: "Answered", closed: "Closed" };
+
+  async function refreshDevStatus() {
+    var box = $("dev-setup");
+    if (!box) return;
+    try {
+      var res = await fetch(API_BASE + "/api/dev/status");
+      var data = await res.json();
+      var show = !!(data && data.setupAvailable && data.exists === false);
+      box.hidden = !show;
+    } catch (e) { box.hidden = true; }
+  }
+
+  $("dev-setup-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var msg = $("dev-setup-msg");
+    var key = $("dev-setup-key").value;
+    var pw = $("dev-setup-pw").value;
+    var pw2 = $("dev-setup-pw2").value;
+    msg.className = "msg err";
+    msg.textContent = "";
+    if (key.length < 16) { msg.textContent = "The setup key is at least 16 characters."; return; }
+    if (pw.length < 12) { msg.textContent = "Choose a password of at least 12 characters."; return; }
+    if (pw !== pw2) { msg.textContent = "Passwords don't match."; return; }
+    var btn = $("dev-setup-btn");
+    btn.disabled = true;
+    btn.textContent = "Creating\u2026";
+    try {
+      var res = await fetch(API_BASE + "/api/dev/setup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ setupKey: key, password: pw }),
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        msg.className = "msg err";
+        msg.textContent = data.error || "Couldn't create the dev account.";
+        return;
+      }
+      $("dev-setup-key").value = "";
+      $("dev-setup-pw").value = "";
+      $("dev-setup-pw2").value = "";
+      $("dev-setup-form").hidden = true;
+      msg.className = "msg ok";
+      msg.textContent = "Developer account created. Log in above as dev with the password you just chose.";
+      setMode("login");
+      $("au").value = "dev";
+      $("ap").focus();
+    } catch (err) {
+      msg.className = "msg err";
+      msg.textContent = "Couldn't reach the server. Try again.";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Create dev account";
+    }
+  });
+
+  var devTab = "fb", devFilter = "open", devFeedback = [], devFiles = [], devUploading = false;
+
+  function openDevPanel(tab) {
+    if (!isDev()) return;
+    var layer = $("dev-layer");
+    layer.hidden = false;
+    setDevTab(tab || devTab);
+  }
+  function closeDevPanel() { $("dev-layer").hidden = true; }
+  $("open-dev-panel").addEventListener("click", function () { openDevPanel("fb"); });
+  $("dev-close").addEventListener("click", closeDevPanel);
+  $("dev-layer").addEventListener("click", function (e) { if (e.target === $("dev-layer")) closeDevPanel(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("dev-layer").hidden) closeDevPanel();
+  });
+  $("dev-tab-fb").addEventListener("click", function () { setDevTab("fb"); });
+  $("dev-tab-files").addEventListener("click", function () { setDevTab("files"); });
+  function setDevTab(tab) {
+    devTab = tab;
+    $("dev-tab-fb").classList.toggle("active", tab === "fb");
+    $("dev-tab-files").classList.toggle("active", tab === "files");
+    $("dev-tab-fb").setAttribute("aria-selected", String(tab === "fb"));
+    $("dev-tab-files").setAttribute("aria-selected", String(tab === "files"));
+    $("dev-pane-fb").hidden = tab !== "fb";
+    $("dev-pane-files").hidden = tab !== "files";
+    if (tab === "fb") loadDevFeedback();
+    else loadDevFiles();
+  }
+
+  $("dev-filter").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-f]");
+    if (!b) return;
+    devFilter = b.getAttribute("data-f");
+    Array.prototype.forEach.call($("dev-filter").querySelectorAll("button"), function (x) {
+      x.classList.toggle("active", x === b);
+    });
+    renderDevFeedback();
+  });
+
+  async function loadDevFeedback() {
+    if (!isDev()) return;
+    try {
+      var data = await api("/api/admin/feedback");
+      devFeedback = data.feedback || [];
+      var open = devFeedback.filter(function (f) { return f.status === "open"; }).length;
+      var badge = $("dev-fb-count");
+      badge.hidden = open === 0;
+      badge.textContent = open > 99 ? "99+" : String(open);
+      renderDevFeedback();
+    } catch (err) {
+      $("dev-fb-list").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load the inbox."));
+    }
+  }
+
+  function renderDevFeedback() {
+    var host = $("dev-fb-list");
+    host.replaceChildren();
+    var list = devFeedback.filter(function (f) {
+      if (devFilter === "all") return true;
+      if (devFilter === "open" || devFilter === "answered" || devFilter === "closed") return f.status === devFilter;
+      return f.type === devFilter;
+    });
+    if (!list.length) { host.appendChild(devEl("div", "dev-empty", "Nothing here yet.")); return; }
+    list.forEach(function (f) { host.appendChild(devFeedbackCard(f)); });
+  }
+
+  function devFeedbackCard(f) {
+    var card = devEl("article", "dev-card" + (f.status === "open" ? " is-open" : ""));
+    var top = devEl("div", "dev-card-top");
+    top.appendChild(devEl("span", "dev-pill " + f.type, DEV_TYPE_LABEL[f.type] || f.type));
+    top.appendChild(devEl("span", "dev-pill status-" + f.status, DEV_STATUS_LABEL[f.status] || f.status));
+    top.appendChild(devEl("span", "dev-when", fmtWhen(f.at)));
+    card.appendChild(top);
+
+    var who = f.sender
+      ? "From " + (f.sender.username || "user") + " (" + (f.sender.code === "DEV" ? "dev" : fmtCode(f.sender.code)) + ")"
+      : "From a visitor who wasn't signed in";
+    var metaBits = [who];
+    if (f.area) metaBits.push("Area: " + f.area);
+    if (f.browser) metaBits.push("Device: " + f.browser);
+    if (f.contact) metaBits.push("Contact: " + f.contact);
+    if (f.page) metaBits.push("Page: " + f.page);
+    card.appendChild(devEl("div", "dev-meta", metaBits.join(" \u00b7 ")));
+    card.appendChild(devEl("div", "dev-message", f.message));
+
+    if (f.reply && f.reply.text) {
+      var box = devEl("div", "dev-reply-box");
+      box.appendChild(devEl("div", "who", "Your reply \u00b7 " + fmtWhen(f.reply.at)));
+      box.appendChild(devEl("div", "txt", f.reply.text));
+      box.appendChild(devEl("div", "seen", f.reply.seenAt ? "Seen by sender \u00b7 " + fmtWhen(f.reply.seenAt) : "Not opened by sender yet"));
+      card.appendChild(box);
+    }
+
+    var area = devEl("textarea");
+    area.maxLength = 2000;
+    area.placeholder = f.reply && f.reply.text ? "Update your reply\u2026" : "Write a reply to the sender\u2026";
+    area.value = f.reply && f.reply.text ? f.reply.text : "";
+    area.setAttribute("aria-label", "Reply to " + (DEV_TYPE_LABEL[f.type] || f.type));
+    card.appendChild(area);
+
+    var row = devEl("div", "dev-actions");
+    var msg = devEl("div", "dev-card-msg");
+    msg.setAttribute("role", "status");
+    var send = devEl("button", "primary", "Send reply");
+    send.type = "button";
+    var toggle = devEl("button", "ghost", f.status === "closed" ? "Reopen" : "Close");
+    toggle.type = "button";
+    var del = devEl("button", "ghost danger", "Delete");
+    del.type = "button";
+    row.appendChild(send); row.appendChild(toggle); row.appendChild(devEl("span", "sp")); row.appendChild(del); row.appendChild(msg);
+    card.appendChild(row);
+
+    send.addEventListener("click", async function () {
+      var text = area.value.trim();
+      if (!text) { msg.textContent = "Write a reply first."; area.focus(); return; }
+      send.disabled = true;
+      msg.textContent = "Sending\u2026";
+      try {
+        await api("/api/admin/feedback/reply", { method: "POST", body: { id: f.id, text: text, status: f.status === "closed" ? "answered" : "answered" } });
+        msg.textContent = "Reply saved.";
+        await loadDevFeedback();
+      } catch (err) {
+        msg.textContent = err.message || "Couldn't send the reply.";
+        send.disabled = false;
+      }
+    });
+    toggle.addEventListener("click", async function () {
+      toggle.disabled = true;
+      msg.textContent = "Saving\u2026";
+      try {
+        await api("/api/admin/feedback/update", { method: "POST", body: { id: f.id, status: f.status === "closed" ? "open" : "closed" } });
+        await loadDevFeedback();
+      } catch (err) {
+        msg.textContent = err.message || "Couldn't update the status.";
+        toggle.disabled = false;
+      }
+    });
+    del.addEventListener("click", async function () {
+      if (!window.confirm("Delete this message permanently? The sender will no longer see it or its reply.")) return;
+      del.disabled = true;
+      msg.textContent = "Deleting\u2026";
+      try {
+        await api("/api/admin/feedback/update", { method: "POST", body: { id: f.id, delete: true } });
+        await loadDevFeedback();
+      } catch (err) {
+        msg.textContent = err.message || "Couldn't delete the message.";
+        del.disabled = false;
+      }
+    });
+    return card;
+  }
+
+  /* ----- developer file storage ----- */
+  async function loadDevFiles() {
+    if (!isDev()) return;
+    try {
+      var data = await api("/api/admin/files");
+      devFiles = data.files || [];
+      var used = Number(data.used) || 0, max = Number(data.max) || 0;
+      $("dev-quota-fill").style.width = Math.min(100, max ? Math.round((used / max) * 100) : 0) + "%";
+      $("dev-quota-text").textContent = devBytes(used) + " of " + devBytes(max) + " used \u00b7 " + devFiles.length + " file" + (devFiles.length === 1 ? "" : "s");
+      renderDevFiles();
+    } catch (err) {
+      $("dev-file-list").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load files."));
+    }
+  }
+
+  function renderDevFiles() {
+    var host = $("dev-file-list");
+    host.replaceChildren();
+    if (!devFiles.length) { host.appendChild(devEl("div", "dev-empty", "No files stored yet. Upload something from a phone with little space and download it again later.")); return; }
+    devFiles.forEach(function (f) {
+      var card = devEl("article", "dev-card");
+      var name = devEl("div", "dev-file-name", f.name);
+      card.appendChild(name);
+      var bits = [devBytes(f.size), "uploaded " + fmtWhen(f.createdAt)];
+      if (f.complete) bits.push("auto-deletes " + fmtDay(f.expiresAt));
+      else bits.push("upload not finished");
+      card.appendChild(devEl("div", "dev-file-meta", bits.join(" \u00b7 ")));
+      var row = devEl("div", "dev-actions");
+      var msg = devEl("div", "dev-card-msg");
+      msg.setAttribute("role", "status");
+      if (f.complete) {
+        var dl = devEl("button", "primary", "Download");
+        dl.type = "button";
+        dl.addEventListener("click", function () { downloadDevFile(f, dl, msg); });
+        row.appendChild(dl);
+      }
+      var del = devEl("button", "ghost danger", "Delete");
+      del.type = "button";
+      del.addEventListener("click", async function () {
+        if (!window.confirm("Delete " + f.name + " from storage?")) return;
+        del.disabled = true;
+        msg.textContent = "Deleting\u2026";
+        try {
+          await api("/api/admin/files/delete", { method: "POST", body: { id: f.id } });
+          await loadDevFiles();
+        } catch (err) {
+          msg.textContent = err.message || "Couldn't delete the file.";
+          del.disabled = false;
+        }
+      });
+      row.appendChild(devEl("span", "sp"));
+      row.appendChild(del);
+      row.appendChild(msg);
+      card.appendChild(row);
+      host.appendChild(card);
+    });
+  }
+
+  async function downloadDevFile(f, btn, msg) {
+    btn.disabled = true;
+    msg.textContent = "Preparing download\u2026";
+    try {
+      var res = await fetch(API_BASE + "/api/admin/files/download?id=" + encodeURIComponent(f.id), {
+        headers: { authorization: "Bearer " + session.token },
+      });
+      if (!res.ok) {
+        var d = await res.json().catch(function () { return {}; });
+        throw new Error(d.error || "Download failed.");
+      }
+      var blob = await res.blob();
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = f.name || "file";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      msg.textContent = "Downloaded " + devBytes(blob.size) + ".";
+    } catch (err) {
+      msg.textContent = err.message || "Download failed.";
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  $("dev-pick-file").addEventListener("click", function () {
+    if (devUploading) return;
+    $("dev-file-input").value = "";
+    $("dev-file-input").click();
+  });
+  $("dev-file-input").addEventListener("change", async function () {
+    var files = Array.prototype.slice.call($("dev-file-input").files || []);
+    if (!files.length || devUploading || !isDev()) return;
+    devUploading = true;
+    $("dev-file-msg").textContent = "";
+    var host = $("dev-upload-list");
+    for (var n = 0; n < files.length; n++) {
+      var file = files[n];
+      var card = devEl("article", "dev-card");
+      card.appendChild(devEl("div", "dev-file-name", file.name));
+      var meta = devEl("div", "dev-file-meta", devBytes(file.size));
+      card.appendChild(meta);
+      var bar = devEl("div", "dev-progress");
+      var fill = devEl("span");
+      bar.appendChild(fill);
+      card.appendChild(bar);
+      host.appendChild(card);
+      try {
+        await uploadDevFile(file, fill, meta);
+        meta.textContent = devBytes(file.size) + " \u00b7 uploaded";
+        card.remove();
+      } catch (err) {
+        meta.textContent = err.message || "Upload failed.";
+        meta.style.color = "#ff8a9a";
+      }
+    }
+    devUploading = false;
+    await loadDevFiles();
+  });
+
+  async function uploadDevFile(file, fill, meta) {
+    if (!file.size) throw new Error("That file is empty.");
+    var begin = await api("/api/admin/files/begin", { method: "POST", body: { name: file.name, size: file.size, type: file.type || "application/octet-stream" } });
+    var chunkSize = Number(begin.chunkSize) || 512 * 1024;
+    var chunks = Number(begin.chunks) || Math.ceil(file.size / chunkSize);
+    for (var i = 0; i < chunks; i++) {
+      var part = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
+      var res = await fetch(API_BASE + "/api/admin/files/chunk?id=" + encodeURIComponent(begin.id) + "&i=" + i, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream", authorization: "Bearer " + session.token },
+        body: part,
+      });
+      if (!res.ok) {
+        var d = await res.json().catch(function () { return {}; });
+        throw new Error(d.error || "Upload failed at part " + (i + 1) + ".");
+      }
+      fill.style.width = Math.round(((i + 1) / chunks) * 100) + "%";
+      meta.textContent = devBytes(file.size) + " \u00b7 " + Math.round(((i + 1) / chunks) * 100) + "%";
+    }
+    await api("/api/admin/files/finish", { method: "POST", body: { id: begin.id } });
+  }
+
+  function devPageFor(kind) {
+    return kind === "bug" ? "report.html" : kind === "suggestion" ? "suggestion.html" : "help.html";
+  }
+
   /* ---------- live notifications (inbox WebSocket) ---------- */
   var inboxWs = null, inboxRetryTimer = null, inboxRetry = 0, inboxPing = null, inboxClosed = true;
 
@@ -2730,7 +3261,36 @@
         ttl: 12000
       });
       loadConversations().catch(function () {});
+    } else if (ev.type === "feedback-new") {
+      if (!isDev()) return;
+      notifySound();
+      var kindLabel = DEV_TYPE_LABEL[ev.kind] || "New message";
+      var who = ev.username ? ev.username : "A visitor";
+      showToast({
+        title: kindLabel + " received",
+        text: who + " sent " + (kindLabel === "Help question" ? "a help question" : "a " + kindLabel.toLowerCase()) + ".",
+        ttl: 14000,
+        actions: [{ label: "Open inbox", primary: true, onClick: function () { openDevPanel("fb"); } }]
+      });
+      loadDevFeedback();
+    } else if (ev.type === "feedback-reply") {
+      if (isDev()) return;
+      notifySound();
+      showToast({
+        title: "Developer replied",
+        text: "There is a reply to your " + (DEV_TYPE_LABEL[ev.kind] || "message").toLowerCase() + ". Open the " + devPageFor(ev.kind) + " page you sent it from to read it.",
+        ttl: 14000
+      });
+      refreshFeedbackList(ev.kind);
     }
+  }
+
+  // Senders keep receipts in localStorage ("ab-feedback-receipts"); feedback.js
+  // listens for this event and re-fetches replies for its list.
+  function refreshFeedbackList() {
+    try {
+      window.dispatchEvent(new CustomEvent("ab-feedback-refresh"));
+    } catch (e) { /* older browsers: the list refreshes when the page regains focus */ }
   }
 
   function disconnectInbox() {

@@ -31,6 +31,37 @@ const SESSION_TOUCH_MS = 5 * 60 * 1000;
 const VISIBILITY = ["everyone", "contacts", "nobody"];
 const PRIVACY_FIELDS = ["lastSeen", "online", "profilePhoto", "about"];
 
+// ---- developer (admin) account ----
+// The dev account is the site owner. It has NO 6-character chat code: its
+// internal marker is 3 characters, so every 6-char code check (DM lookup,
+// group add, group kick, requests) rejects it before anything else happens.
+// It can never be registered by normal signup (the name is reserved) and is
+// created once through /api/dev/setup with a server-side setup key.
+const DEV_USERNAME = "dev";
+const DEV_CODE = "DEV";
+const DEV_SETUP_KEY_MIN = 16;
+const SESSION_TTL_DEV_MS = 7 * 24 * 3600 * 1000;
+const DEV_MAX_ATTEMPTS = 5;
+const DEV_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const DEV_PASSWORD_MIN = 12;
+
+// ---- feedback (bugs, suggestions and help questions) ----
+const FEEDBACK_TYPES = new Set(["bug", "suggestion", "help"]);
+const FEEDBACK_STATUSES = new Set(["open", "answered", "closed"]);
+const FEEDBACK_MIN = 5;
+const FEEDBACK_MAX = 4000;
+const FEEDBACK_PER_HOUR = 10;
+// In-memory only (never written to storage): coarse anti-spam window.
+const feedbackHits = new Map();
+
+// ---- developer file storage (temporary storage on the dev account) ----
+const DEV_FILE_CHUNK = 512 * 1024;
+const DEV_FILE_MAX = 20 * 1024 * 1024;
+const DEV_STORE_MAX = 200 * 1024 * 1024;
+const DEV_FILE_TTL_MS = 30 * 24 * 3600 * 1000;
+const FILE_ID_RE = /^f[0-9a-f]{16}$/;
+const FEEDBACK_ID_RE = /^fb[0-9a-f]{16}$/;
+
 function defaultSettings() {
   return {
     privacy: { lastSeen: "everyone", online: "everyone", profilePhoto: "everyone", about: "everyone" },
@@ -158,7 +189,13 @@ function ageFromDob(dob) {
 }
 
 function publicUser(u) {
-  return { code: u.code, username: u.username };
+  const out = { code: u.code, username: u.username };
+  if (u.role === "dev") out.developer = true;
+  return out;
+}
+
+function isDevUser(u) {
+  return !!(u && (u.code === DEV_CODE || u.role === "dev"));
 }
 
 function allowedOrigin(request, env) {
@@ -175,7 +212,7 @@ function corsHeaders(request, env) {
   if (!origin) return {};
   return {
     "access-control-allow-origin": origin,
-    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-headers": "authorization, content-type, x-file-name",
     "access-control-allow-methods": "GET, POST, OPTIONS",
     vary: "Origin",
   };
@@ -248,6 +285,9 @@ async function handleRegister(request, env) {
   if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
     return json({ error: "Username: 3-20 letters, numbers, - or _." }, 400);
   }
+  if (username.toLowerCase() === DEV_USERNAME) {
+    return json({ error: "That username is reserved." }, 403);
+  }
   if (password.length < 8 || password.length > 200) {
     return json({ error: "Password must be 8-200 characters." }, 400);
   }
@@ -311,7 +351,7 @@ async function handleLogin(request, env) {
   await callRegistry(env, "createSession", {
     tokenHash: await sha256(token),
     user: publicUser(user),
-    expiresAt: Date.now() + SESSION_TTL_MS,
+    expiresAt: Date.now() + (isDevUser(user) ? SESSION_TTL_DEV_MS : SESSION_TTL_MS),
     ua: request.headers.get("User-Agent") || "",
   });
   return json({ user: publicUser(user), token });
@@ -375,6 +415,7 @@ async function handleHeartbeat(request, env) {
 async function handleCreateGroup(request, env) {
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
+  if (isDevUser(me)) return json({ error: "The developer account is not part of groups." }, 403);
   const g = await callRegistry(env, "createGroup", { owner: me.code });
   if (g.error) return json({ error: g.error }, 500);
   return json({ group: g.group });
@@ -405,7 +446,7 @@ async function handleKick(request, env) {
   const body = await readJson(request);
   const group = normalizeCode(body && body.group);
   const member = normalizeCode(body && body.member);
-  if (group.length !== 6 || member.length !== 6) return json({ error: "Invalid code." }, 400);
+  if (group.length !== 6 || member.length !== 6 || member === DEV_CODE) return json({ error: "Invalid code." }, 400);
   const g = await callRegistry(env, "getGroup", { code: group });
   if (!g.group) return json({ error: "No such group." }, 404);
   if (g.group.owner !== me.code) return json({ error: "Only the group admin can do that." }, 403);
@@ -423,7 +464,7 @@ async function handleAddMember(request, env) {
   const body = await readJson(request);
   const group = normalizeCode(body && body.group);
   const member = normalizeCode(body && body.member);
-  if (group.length !== 6 || member.length !== 6) return json({ error: "Invalid code." }, 400);
+  if (group.length !== 6 || member.length !== 6 || member === DEV_CODE) return json({ error: "Invalid code." }, 400);
   if (member === me.code) return json({ error: "You're already in this group." }, 400);
   const g = await callRegistry(env, "getGroup", { code: group });
   if (!g.group) return json({ error: "No such group." }, 404);
@@ -526,6 +567,9 @@ async function handleUsernameCheck(request, env) {
   const name = String(url.searchParams.get("name") || "").trim();
   if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) {
     return json({ available: false, reason: "format" });
+  }
+  if (name.toLowerCase() === DEV_USERNAME) {
+    return json({ available: false, reason: "reserved" });
   }
   const found = await callRegistry(env, "getUser", { usernameLower: name.toLowerCase() });
   return json({ available: !found.user });
@@ -632,6 +676,336 @@ async function handleAdminReset(request, env) {
   return json({ ok: !!done.ok, rooms: rooms });
 }
 
+function cleanText(value, max) {
+  return String(value == null ? "" : value)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function b64FromBytes(u8) {
+  let s = "";
+  const step = 0x8000;
+  for (let i = 0; i < u8.length; i += step) s += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+  return btoa(s);
+}
+
+function bytesFromB64(b64) {
+  const s = atob(String(b64 || ""));
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+function rateOk(store, key, limit, windowMs) {
+  const now = Date.now();
+  const hits = (store.get(key) || []).filter((t) => now - t < windowMs);
+  if (hits.length >= limit) {
+    store.set(key, hits);
+    return false;
+  }
+  hits.push(now);
+  store.set(key, hits);
+  if (store.size > 5000) store.clear();
+  return true;
+}
+
+function safeFileName(name) {
+  const n = String(name || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/\s+/g, " ").trim().slice(0, 120);
+  return n || "file";
+}
+
+// ---- developer account: status + one-time setup ----
+async function handleDevStatus(request, env) {
+  const existing = await callRegistry(env, "getUser", { usernameLower: DEV_USERNAME });
+  const keyReady = typeof env.DEV_SETUP_KEY === "string" && env.DEV_SETUP_KEY.length >= DEV_SETUP_KEY_MIN;
+  return json({ exists: !!existing.user, setupAvailable: !existing.user && keyReady });
+}
+
+// First-run only. The owner types the setup key (a Worker secret nobody else
+// knows) and picks a password in the browser. Only PBKDF2 salt + hash are
+// stored; the password is never logged, echoed or saved anywhere else.
+async function handleDevSetup(request, env) {
+  const expected = typeof env.DEV_SETUP_KEY === "string" ? env.DEV_SETUP_KEY : "";
+  if (expected.length < DEV_SETUP_KEY_MIN) {
+    return json({ error: "Developer setup is not configured on the server yet." }, 503);
+  }
+  if (!rateOk(feedbackHits, "setup:" + (request.headers.get("CF-Connecting-IP") || "local"), 5, 15 * 60 * 1000)) {
+    return json({ error: "Too many attempts. Try again later." }, 429);
+  }
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const setupKey = String(body.setupKey || "");
+  const password = String(body.password || "");
+  if (!safeEqualText(setupKey, expected)) return json({ error: "Wrong setup key." }, 403);
+  if (password.length < DEV_PASSWORD_MIN || password.length > 200) {
+    return json({ error: "Password must be " + DEV_PASSWORD_MIN + "-200 characters." }, 400);
+  }
+  const existing = await callRegistry(env, "getUser", { usernameLower: DEV_USERNAME });
+  if (existing.user) return json({ error: "Developer account already exists." }, 409);
+  const salt = randomHex(16);
+  const hash = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  const created = await callRegistry(env, "createDev", {
+    username: DEV_USERNAME,
+    usernameLower: DEV_USERNAME,
+    code: DEV_CODE,
+    salt,
+    hash,
+    iterations: PBKDF2_ITERATIONS,
+  });
+  if (created.error) return json({ error: created.error }, 409);
+  return json({ ok: true, user: created.user });
+}
+
+async function requireDev(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return { res: json({ error: "Not logged in." }, 401) };
+  if (!isDevUser(me)) return { res: json({ error: "Forbidden." }, 403) };
+  return { me };
+}
+
+// ---- feedback: anyone can send a bug report, suggestion or help question ----
+// It is stored on the server (never posted to GitHub) and only the dev account
+// can read the whole inbox. The sender gets a private receipt to read replies.
+async function handleFeedbackSubmit(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const type = String(body.type || "");
+  if (!FEEDBACK_TYPES.has(type)) return json({ error: "Unknown message type." }, 400);
+  const message = cleanText(body.message, FEEDBACK_MAX);
+  if (message.length < FEEDBACK_MIN) {
+    return json({ error: "Please write at least " + FEEDBACK_MIN + " characters." }, 400);
+  }
+  const ipKey = request.headers.get("CF-Connecting-IP") || "local";
+  if (!rateOk(feedbackHits, "fb:" + ipKey, FEEDBACK_PER_HOUR, 3600 * 1000)) {
+    return json({ error: "Too many messages from this connection. Try again later." }, 429);
+  }
+  const ts = await verifyCaptcha(request, env, body.captchaToken);
+  if (!ts.ok) return json({ error: ts.error }, 403);
+
+  const me = await userFromRequest(request, env);
+  const receipt = randomHex(24);
+  const record = {
+    id: "fb" + randomHex(8),
+    type,
+    message,
+    area: cleanText(body.area, 80),
+    browser: cleanText(body.browser, 120),
+    contact: cleanText(body.contact, 120),
+    page: cleanText(body.page, 160),
+    sender: me ? { code: me.code, username: me.username, developer: !!isDevUser(me) } : null,
+    at: Date.now(),
+    status: "open",
+    reply: null,
+    receiptHash: await sha256(receipt),
+  };
+  const r = await callRegistry(env, "feedbackCreate", { record });
+  if (r.error) return json({ error: "Could not save your message. Try again." }, 500);
+  // ping the dev account in real time (best effort; the inbox also polls)
+  try {
+    await callRegistry(env, "notifyInbox", {
+      code: DEV_CODE,
+      payload: { type: "feedback-new", id: record.id, kind: type, username: record.sender ? record.sender.username : "" },
+    });
+  } catch {
+    // notification is optional
+  }
+  return json({ ok: true, id: record.id, receipt });
+}
+
+// The sender checks their own message with the private receipt from submit.
+async function handleFeedbackStatus(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const receipt = String(body.receipt || "");
+  if (!/^[0-9a-f]{48}$/.test(receipt)) return json({ error: "Invalid receipt." }, 400);
+  const r = await callRegistry(env, "feedbackByReceipt", { receiptHash: await sha256(receipt) });
+  if (!r.feedback) return json({ error: "No message found for that receipt." }, 404);
+  return json({ feedback: r.feedback });
+}
+
+// The sender opened the page and saw the reply.
+async function handleFeedbackSeen(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const receipt = String(body.receipt || "");
+  if (!/^[0-9a-f]{48}$/.test(receipt)) return json({ error: "Invalid receipt." }, 400);
+  await callRegistry(env, "feedbackSeen", { receiptHash: await sha256(receipt) });
+  return json({ ok: true });
+}
+
+// Signed-in users can list every message they sent, with replies.
+async function handleFeedbackMine(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const r = await callRegistry(env, "feedbackMine", { code: me.code });
+  return json({ feedback: r.feedback || [] });
+}
+
+// ---- admin (dev only): feedback inbox ----
+async function handleAdminFeedbackList(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const r = await callRegistry(env, "feedbackList", {});
+  return json({ feedback: r.feedback || [] });
+}
+
+async function handleAdminFeedbackReply(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const id = String(body.id || "");
+  if (!FEEDBACK_ID_RE.test(id)) return json({ error: "Invalid message id." }, 400);
+  const text = cleanText(body.text, 2000);
+  if (text.length < 1) return json({ error: "Write a reply first." }, 400);
+  const status = FEEDBACK_STATUSES.has(body.status) && body.status !== "open" ? body.status : "answered";
+  const r = await callRegistry(env, "feedbackReply", { id, reply: { text, at: Date.now() }, status });
+  if (r.error) return json({ error: r.error }, 404);
+  const fb = r.feedback;
+  if (fb && fb.sender && fb.sender.code && fb.sender.code !== DEV_CODE) {
+    try {
+      await callRegistry(env, "notifyInbox", {
+        code: fb.sender.code,
+        payload: { type: "feedback-reply", id: fb.id, kind: fb.type, preview: text.slice(0, 120), at: Date.now() },
+      });
+    } catch {
+      // the reply is saved even if the live ping fails
+    }
+  }
+  return json({ ok: true, feedback: fb });
+}
+
+async function handleAdminFeedbackUpdate(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const id = String(body.id || "");
+  if (!FEEDBACK_ID_RE.test(id)) return json({ error: "Invalid message id." }, 400);
+  if (body.delete === true) {
+    const r = await callRegistry(env, "feedbackDelete", { id });
+    if (r.error) return json({ error: r.error }, 404);
+    return json({ ok: true, deleted: id });
+  }
+  const status = String(body.status || "");
+  if (!FEEDBACK_STATUSES.has(status)) return json({ error: "Invalid status." }, 400);
+  const r = await callRegistry(env, "feedbackStatus", { id, status });
+  if (r.error) return json({ error: r.error }, 404);
+  return json({ ok: true, feedback: r.feedback });
+}
+
+// ---- admin (dev only): private temporary file storage ----
+// Files are sent in raw chunks from the browser, stored base64-chunked in the
+// Registry Durable Object and only ever served back to the dev account.
+async function handleAdminFileList(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const r = await callRegistry(env, "fileList", {});
+  return json({ files: r.files || [], used: r.used || 0, max: DEV_STORE_MAX, maxFile: DEV_FILE_MAX, chunkSize: DEV_FILE_CHUNK });
+}
+
+async function handleAdminFileBegin(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const size = Number(body.size);
+  if (!Number.isFinite(size) || size <= 0 || Math.floor(size) !== size) return json({ error: "That file is empty." }, 400);
+  if (size > DEV_FILE_MAX) return json({ error: "File is too large. The limit is " + Math.round(DEV_FILE_MAX / (1024 * 1024)) + " MB per file." }, 413);
+  const meta = {
+    id: "f" + randomHex(8),
+    name: safeFileName(body.name),
+    size,
+    type: cleanText(body.type, 80).replace(/[^A-Za-z0-9.+/-]/g, "") || "application/octet-stream",
+    chunks: Math.ceil(size / DEV_FILE_CHUNK),
+    complete: false,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + DEV_FILE_TTL_MS,
+  };
+  const r = await callRegistry(env, "fileBegin", { meta });
+  if (r.error) return json({ error: r.error }, r.full ? 413 : 400);
+  return json({ ok: true, id: meta.id, chunkSize: DEV_FILE_CHUNK, chunks: meta.chunks });
+}
+
+async function handleAdminFileChunk(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const url = new URL(request.url);
+  const id = String(url.searchParams.get("id") || "");
+  const index = Number(url.searchParams.get("i"));
+  if (!FILE_ID_RE.test(id) || !Number.isInteger(index) || index < 0) return json({ error: "Invalid upload." }, 400);
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > DEV_FILE_CHUNK) return json({ error: "Chunk too large." }, 413);
+  const metaRes = await callRegistry(env, "fileMeta", { id });
+  const meta = metaRes.file;
+  if (!meta) return json({ error: "Upload not started." }, 404);
+  if (meta.complete) return json({ error: "Upload already finished." }, 400);
+  if (index >= meta.chunks) return json({ error: "Invalid chunk index." }, 400);
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > DEV_FILE_CHUNK) return json({ error: "Chunk too large." }, 413);
+  const expected = index === meta.chunks - 1 ? meta.size - DEV_FILE_CHUNK * index : DEV_FILE_CHUNK;
+  if (buf.byteLength !== expected) return json({ error: "Chunk size mismatch." }, 400);
+  const r = await callRegistry(env, "fileChunk", { id, index, data: b64FromBytes(new Uint8Array(buf)) });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true, index });
+}
+
+async function handleAdminFileFinish(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const body = await readJson(request);
+  const id = String((body && body.id) || "");
+  if (!FILE_ID_RE.test(id)) return json({ error: "Invalid file id." }, 400);
+  const r = await callRegistry(env, "fileFinish", { id });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true, file: r.file });
+}
+
+async function handleAdminFileDelete(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const body = await readJson(request);
+  const id = String((body && body.id) || "");
+  if (!FILE_ID_RE.test(id)) return json({ error: "Invalid file id." }, 400);
+  const r = await callRegistry(env, "fileDelete", { id });
+  if (r.error) return json({ error: r.error }, 404);
+  return json({ ok: true });
+}
+
+async function handleAdminFileDownload(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const url = new URL(request.url);
+  const id = String(url.searchParams.get("id") || "");
+  if (!FILE_ID_RE.test(id)) return json({ error: "Invalid file id." }, 400);
+  const metaRes = await callRegistry(env, "fileMeta", { id });
+  const meta = metaRes.file;
+  if (!meta) return json({ error: "File not found." }, 404);
+  if (!meta.complete) return json({ error: "File upload is not finished." }, 409);
+  const parts = [];
+  const page = 8;
+  for (let from = 0; from < meta.chunks; from += page) {
+    const r = await callRegistry(env, "fileGet", { id, from, count: page });
+    if (!r.chunks || r.chunks.length === 0) return json({ error: "File data is missing." }, 500);
+    for (let i = 0; i < r.chunks.length; i++) {
+      if (r.chunks[i] == null) return json({ error: "File data is incomplete." }, 500);
+      parts.push(bytesFromB64(r.chunks[i]));
+    }
+  }
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  const headers = new Headers(corsHeaders(request, env));
+  headers.set("content-type", meta.type || "application/octet-stream");
+  headers.set("content-length", String(out.length));
+  headers.set("content-disposition", 'attachment; filename="' + meta.name.replace(/"/g, "'") + '"');
+  headers.set("cache-control", "no-store");
+  headers.set("x-content-type-options", "nosniff");
+  return new Response(out, { status: 200, headers });
+}
+
 async function handleWs(request, env) {
   const url = new URL(request.url);
   if (request.headers.get("Upgrade") !== "websocket") {
@@ -653,6 +1027,10 @@ async function handleWs(request, env) {
   let roomId;
   let joinedAt = 0;
   if (group) {
+    // The developer account has no 6-character code and is never part of groups.
+    if (isDevUser(me) || me.code === DEV_CODE || group === DEV_CODE) {
+      return new Response("The developer account is not part of groups", { status: 403 });
+    }
     const g = await callRegistry(env, "getGroup", { code: group });
     if (!g.group) return new Response("No such group", { status: 404 });
     const removed = await callRegistry(env, "isRemoved", { group, code: me.code });
@@ -660,11 +1038,14 @@ async function handleWs(request, env) {
     roomId = "group:" + group;
     const member = await callRegistry(env, "addMember", { group, code: me.code });
     joinedAt = member.at || 0;
-  } else if (peer === me.code) {
+  } else if (peer === me.code && !isDevUser(me)) {
     // Note-to-self chat: a private room between you and your own key. No
     // contact request or approval is involved.
     roomId = "dm:" + me.code + ":" + me.code;
   } else if (peer) {
+    // DMs only exist between 6-character codes; the dev account can't be a peer or start one.
+    if (isDevUser(me)) return new Response("The developer account is not part of direct chats", { status: 403 });
+    if (peer.length !== 6 || peer === DEV_CODE) return new Response("Invalid code", { status: 400 });
     const p = await callRegistry(env, "getByCode", { code: peer });
     if (!p.user) return new Response("No such user", { status: 404 });
     const blocked = await callRegistry(env, "isBlocked", { a: me.code, b: peer });
@@ -837,6 +1218,66 @@ export default {
         const res = await handleAdminReset(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/dev/status" && request.method === "GET") {
+        const res = await handleDevStatus(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/dev/setup" && request.method === "POST") {
+        const res = await handleDevSetup(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/feedback" && request.method === "POST") {
+        const res = await handleFeedbackSubmit(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/feedback/status" && request.method === "POST") {
+        const res = await handleFeedbackStatus(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/feedback/seen" && request.method === "POST") {
+        const res = await handleFeedbackSeen(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/feedback/mine" && request.method === "GET") {
+        const res = await handleFeedbackMine(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/feedback" && request.method === "GET") {
+        const res = await handleAdminFeedbackList(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/feedback/reply" && request.method === "POST") {
+        const res = await handleAdminFeedbackReply(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/feedback/update" && request.method === "POST") {
+        const res = await handleAdminFeedbackUpdate(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/files" && request.method === "GET") {
+        const res = await handleAdminFileList(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/files/begin" && request.method === "POST") {
+        const res = await handleAdminFileBegin(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/files/chunk" && request.method === "POST") {
+        const res = await handleAdminFileChunk(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/files/finish" && request.method === "POST") {
+        const res = await handleAdminFileFinish(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/files/delete" && request.method === "POST") {
+        const res = await handleAdminFileDelete(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/files/download" && request.method === "GET") {
+        const res = await handleAdminFileDownload(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/inbox") return await handleInbox(request, env);
       if (url.pathname === "/ws") return await handleWs(request, env);
       if (url.pathname === "/health") return new Response("ok");
@@ -957,6 +1398,22 @@ export class Registry {
         case "updateSettings": return json(await this.updateSettings(data));
         case "listSessions": return json(await this.listSessions(data));
         case "revokeSession": return json(await this.revokeSession(data));
+        case "createDev": return json(await this.createDev(data));
+        case "feedbackCreate": return json(await this.feedbackCreate(data));
+        case "feedbackList": return json(await this.feedbackList());
+        case "feedbackByReceipt": return json(await this.feedbackByReceipt(data));
+        case "feedbackSeen": return json(await this.feedbackSeen(data));
+        case "feedbackMine": return json(await this.feedbackMine(data));
+        case "feedbackReply": return json(await this.feedbackReply(data));
+        case "feedbackStatus": return json(await this.feedbackStatus(data));
+        case "feedbackDelete": return json(await this.feedbackDelete(data));
+        case "fileBegin": return json(await this.fileBegin(data));
+        case "fileMeta": return json(await this.fileMeta(data));
+        case "fileChunk": return json(await this.fileChunk(data));
+        case "fileFinish": return json(await this.fileFinish(data));
+        case "fileList": return json(await this.fileList());
+        case "fileGet": return json(await this.fileGet(data));
+        case "fileDelete": return json(await this.fileDelete(data));
         default: return json({ error: "unknown op" }, 400);
       }
     } catch {
@@ -1125,7 +1582,21 @@ export class Registry {
     await prune("ticket:", (t, k, n) => t && t.expiresAt > n);
     await prune("presence:", (p, k, n) => typeof p === "number" && n - p < 86400000);
     await prune("attempts:", (a, k, n) => a && a.resetAt > n - 86400000);
+    // Temp files: unfinished uploads expire after a day, finished ones after their TTL.
+    const files = await this.ctx.storage.list({ prefix: "file:" });
+    for (const [, meta] of files) {
+      if (!meta || !meta.id) continue;
+      const stale = meta.complete ? meta.expiresAt < now : meta.createdAt < now - 86400000;
+      if (stale) await this.deleteFile(meta.id);
+    }
     await this.ctx.storage.setAlarm(now + 3600 * 1000);
+  }
+
+  async deleteFile(id) {
+    const keys = [("file:" + id)];
+    const chunks = await this.ctx.storage.list({ prefix: "fchunk:" + id + ":" });
+    for (const [key] of chunks) keys.push(key);
+    await this.ctx.storage.delete(keys);
   }
 
   async deleteSession(tokenHash) {
@@ -1176,6 +1647,7 @@ export class Registry {
     const members = [];
     for (const [key] of rows) {
       const code = key.slice(("member:" + group + ":").length);
+      if (code === DEV_CODE) continue;
       const u = await this.getUserByCode(code);
       if (u) members.push({ code: u.code, username: u.username, avatar: u.avatar || "" });
     }
@@ -1184,6 +1656,7 @@ export class Registry {
   }
 
   async removeMember({ group, code }) {
+    if (code === DEV_CODE) return { error: "The developer account is not part of groups." };
     await this.ctx.storage.delete("member:" + group + ":" + code);
     await this.ctx.storage.put("removed:" + group + ":" + code, { at: Date.now() });
     return { ok: true };
@@ -1234,18 +1707,18 @@ export class Registry {
     if (!u) return { user: null };
     const bio = String(u.bio || "").replace(/[<>]/g, "");
     const seen = (await this.ctx.storage.get("presence:" + code)) || 0;
-    return {
-      user: {
-        code: u.code,
-        username: u.username,
-        bio,
-        avatar: u.avatar || "",
-        joinedAt: u.createdAt || null,
-        lastSeenAt: seen || null,
-        settings: normalizeSettings(u.settings),
-        blocked: Array.isArray(u.blocked) ? u.blocked : [],
-      },
+    const out = {
+      code: u.code,
+      username: u.username,
+      bio,
+      avatar: u.avatar || "",
+      joinedAt: u.createdAt || null,
+      lastSeenAt: seen || null,
+      settings: normalizeSettings(u.settings),
+      blocked: Array.isArray(u.blocked) ? u.blocked : [],
     };
+    if (u.role === "dev") out.developer = true;
+    return { user: out };
   }
 
   async getSettings({ code }) {
@@ -1298,7 +1771,7 @@ export class Registry {
       allow("profilePhoto"),
       allow("about"),
     ]);
-    return {
+    const out = {
       code: u.code,
       username: u.username,
       bio: about ? String(u.bio || "").replace(/[<>]/g, "") : null,
@@ -1308,6 +1781,8 @@ export class Registry {
       lastSeenAt: lastSeen && seen ? seen : null,
       publicKey: u.publicKey || null,
     };
+    if (u.role === "dev") out.developer = true;
+    return out;
   }
 
   contactKey(a, b) {
@@ -1439,6 +1914,7 @@ export class Registry {
   }
 
   async addMember({ group, code }) {
+    if (code === DEV_CODE) return { error: "The developer account is not part of groups." };
     const key = "member:" + group + ":" + code;
     const removed = await this.ctx.storage.get("removed:" + group + ":" + code);
     if (removed) {
@@ -1532,6 +2008,226 @@ export class Registry {
     u.iterations = iterations;
     await this.ctx.storage.put("user:" + u.usernameLower, u);
     await this.deleteSessions(code, keepTokenHash);
+    return { ok: true };
+  }
+
+  // ---- developer account ----
+  async createDev({ username, usernameLower, code, salt, hash, iterations }) {
+    return await this.ctx.storage.transaction(async (txn) => {
+      if (await txn.get("user:" + usernameLower)) return { error: "Developer account already exists." };
+      if (await txn.get("code:" + code)) return { error: "Code clash. Try again." };
+      const user = {
+        code, username, usernameLower, salt, hash, iterations,
+        avatar: "in-d", role: "dev", createdAt: Date.now(),
+      };
+      await txn.put("user:" + usernameLower, user);
+      await txn.put("code:" + code, usernameLower);
+      return { user: publicUser(user) };
+    });
+  }
+
+  // ---- feedback ----
+  adminFeedback(f) {
+    return {
+      id: f.id, type: f.type, message: f.message, area: f.area || "", browser: f.browser || "",
+      contact: f.contact || "", page: f.page || "", sender: f.sender || null,
+      at: f.at || 0, status: f.status || "open", reply: f.reply || null,
+    };
+  }
+
+  senderFeedback(f) {
+    return { id: f.id, type: f.type, status: f.status || "open", at: f.at || 0, reply: f.reply || null };
+  }
+
+  async feedbackCreate({ record }) {
+    if (!record || !FEEDBACK_ID_RE.test(String(record.id || ""))) return { error: "bad id" };
+    const key = "feedback:" + record.id;
+    if (await this.ctx.storage.get(key)) return { error: "exists" };
+    await this.ctx.storage.put(key, record);
+    return { ok: true };
+  }
+
+  async feedbackList() {
+    const rows = await this.ctx.storage.list({ prefix: "feedback:" });
+    const feedback = [];
+    for (const [, f] of rows) if (f && f.id) feedback.push(this.adminFeedback(f));
+    feedback.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return { feedback };
+  }
+
+  async feedbackByReceipt({ receiptHash }) {
+    const want = String(receiptHash || "");
+    if (!want) return { feedback: null };
+    const rows = await this.ctx.storage.list({ prefix: "feedback:" });
+    for (const [, f] of rows) {
+      if (f && f.receiptHash && safeEqualText(f.receiptHash, want)) {
+        const out = this.senderFeedback(f);
+        out.message = f.message;
+        return { feedback: out };
+      }
+    }
+    return { feedback: null };
+  }
+
+  async feedbackSeen({ receiptHash }) {
+    const want = String(receiptHash || "");
+    if (!want) return { ok: true };
+    const rows = await this.ctx.storage.list({ prefix: "feedback:" });
+    for (const [key, f] of rows) {
+      if (f && f.receiptHash && safeEqualText(f.receiptHash, want)) {
+        if (f.reply && !f.reply.seenAt) {
+          f.reply.seenAt = Date.now();
+          await this.ctx.storage.put(key, f);
+        }
+        return { ok: true };
+      }
+    }
+    return { ok: true };
+  }
+
+  async feedbackMine({ code }) {
+    const rows = await this.ctx.storage.list({ prefix: "feedback:" });
+    const feedback = [];
+    for (const [, f] of rows) {
+      if (f && f.id && f.sender && f.sender.code === code) {
+        const out = this.senderFeedback(f);
+        out.message = f.message;
+        feedback.push(out);
+      }
+    }
+    feedback.sort((a, b) => (b.at || 0) - (a.at || 0));
+    return { feedback };
+  }
+
+  async feedbackReply({ id, reply, status }) {
+    const key = "feedback:" + id;
+    const f = await this.ctx.storage.get(key);
+    if (!f) return { error: "No such message." };
+    f.reply = reply;
+    f.status = FEEDBACK_STATUSES.has(status) ? status : "answered";
+    f.answeredAt = Date.now();
+    await this.ctx.storage.put(key, f);
+    return { feedback: this.adminFeedback(f) };
+  }
+
+  async feedbackStatus({ id, status }) {
+    const key = "feedback:" + id;
+    const f = await this.ctx.storage.get(key);
+    if (!f) return { error: "No such message." };
+    f.status = status;
+    await this.ctx.storage.put(key, f);
+    return { feedback: this.adminFeedback(f) };
+  }
+
+  async feedbackDelete({ id }) {
+    const key = "feedback:" + id;
+    if (!(await this.ctx.storage.get(key))) return { error: "No such message." };
+    await this.ctx.storage.delete(key);
+    return { ok: true };
+  }
+
+  // ---- temp file storage (dev only) ----
+  chunkKey(id, index) {
+    return "fchunk:" + id + ":" + String(index).padStart(4, "0");
+  }
+
+  fileOut(meta) {
+    return {
+      id: meta.id, name: meta.name, size: meta.size, type: meta.type, chunks: meta.chunks,
+      complete: !!meta.complete, createdAt: meta.createdAt || 0, expiresAt: meta.expiresAt || 0,
+    };
+  }
+
+  async fileList() {
+    const rows = await this.ctx.storage.list({ prefix: "file:" });
+    const files = [];
+    let used = 0;
+    for (const [, meta] of rows) {
+      if (!meta || !meta.id) continue;
+      used += Number(meta.size) || 0;
+      files.push(this.fileOut(meta));
+    }
+    files.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return { files, used };
+  }
+
+  async fileMeta({ id }) {
+    const meta = await this.ctx.storage.get("file:" + id);
+    return { file: meta ? this.fileOut(meta) : null };
+  }
+
+  async fileBegin({ meta }) {
+    if (!meta || !FILE_ID_RE.test(String(meta.id || ""))) return { error: "Invalid file." };
+    const size = Number(meta.size);
+    return await this.ctx.storage.transaction(async (txn) => {
+      const rows = await txn.list({ prefix: "file:" });
+      let used = 0;
+      for (const [, m] of rows) {
+        if (!m || !m.id) continue;
+        if (m.id === meta.id) return { error: "Upload id clash. Try again." };
+        used += Number(m.size) || 0;
+      }
+      if (size > DEV_FILE_MAX) return { error: "File is too large.", full: false };
+      if (used + size > DEV_STORE_MAX) return { error: "Storage is full. Delete some files first.", full: true };
+      const rec = {
+        id: meta.id,
+        name: String(meta.name || "file").slice(0, 120),
+        size,
+        type: String(meta.type || "application/octet-stream").slice(0, 80),
+        chunks: Number(meta.chunks) || 0,
+        complete: false,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + DEV_FILE_TTL_MS,
+      };
+      await txn.put("file:" + rec.id, rec);
+      return { ok: true, file: this.fileOut(rec) };
+    });
+  }
+
+  async fileChunk({ id, index, data }) {
+    if (!FILE_ID_RE.test(String(id || ""))) return { error: "Invalid file." };
+    const meta = await this.ctx.storage.get("file:" + id);
+    if (!meta) return { error: "Upload not started." };
+    if (meta.complete) return { error: "Upload already finished." };
+    const i = Number(index);
+    if (!Number.isInteger(i) || i < 0 || i >= meta.chunks) return { error: "Invalid chunk index." };
+    if (typeof data !== "string" || data.length > 800000) return { error: "Chunk too large." };
+    await this.ctx.storage.put(this.chunkKey(id, i), data);
+    return { ok: true };
+  }
+
+  async fileFinish({ id }) {
+    if (!FILE_ID_RE.test(String(id || ""))) return { error: "Invalid file." };
+    const key = "file:" + id;
+    const meta = await this.ctx.storage.get(key);
+    if (!meta) return { error: "Upload not started." };
+    if (!meta.complete) {
+      const rows = await this.ctx.storage.list({ prefix: "fchunk:" + id + ":" });
+      if (rows.size !== meta.chunks) return { error: "Some parts are missing. Upload the file again." };
+      meta.complete = true;
+      meta.completedAt = Date.now();
+      await this.ctx.storage.put(key, meta);
+    }
+    return { ok: true, file: this.fileOut(meta) };
+  }
+
+  async fileGet({ id, from, count }) {
+    if (!FILE_ID_RE.test(String(id || ""))) return { error: "Invalid file." };
+    const meta = await this.ctx.storage.get("file:" + id);
+    if (!meta) return { error: "File not found." };
+    const start = Math.max(0, Number(from) || 0);
+    const n = Math.min(16, Math.max(1, Number(count) || 1));
+    const chunks = [];
+    for (let i = start; i < Math.min(meta.chunks, start + n); i++) {
+      chunks.push((await this.ctx.storage.get(this.chunkKey(id, i))) || null);
+    }
+    return { chunks };
+  }
+
+  async fileDelete({ id }) {
+    if (!FILE_ID_RE.test(String(id || ""))) return { error: "Invalid file." };
+    if (!(await this.ctx.storage.get("file:" + id))) return { error: "File not found." };
+    await this.deleteFile(id);
     return { ok: true };
   }
 }

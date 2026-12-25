@@ -68,6 +68,28 @@
   a.pill:active { transform: scale(.96); }
   .card { transition: border-color .25s; }
   .card:focus-within { border-color: #7cc0ff66; }
+  button[disabled] { opacity: .65; cursor: progress; }
+  .fb-status { margin-top: 14px; font-size: 14px; line-height: 1.5; color: #9fb0d0; }
+  .fb-status.err { color: #ff9a9a; }
+  .fb-status.ok { color: #8fe3b0; }
+  .fb-done { margin-top: 4px; }
+  .fb-done p { margin-top: 8px; color: #9fb0d0; font-size: 15px; line-height: 1.6; }
+  .fb-again { margin-top: 16px; }
+  .fb-sub { margin-top: 8px; font-size: 22px; font-weight: 700; letter-spacing: -.3px; }
+  .fb-lead { margin-top: 6px; color: #6f83a8; font-size: 13px; line-height: 1.6; }
+  .fb-item { margin-top: 14px; padding: 16px 18px; border: 1px solid #1d2942; border-radius: 14px; background: #0d1322; }
+  .fb-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: #6f83a8; }
+  .fb-kind { color: #cfe0ff; font-weight: 600; }
+  .fb-chip { padding: 2px 9px; border-radius: 999px; border: 1px solid #2b3a5c; color: #9fb0d0; text-transform: none; letter-spacing: 0; }
+  .fb-chip.answered { border-color: #2f7d5b; color: #8fe3b0; }
+  .fb-chip.closed, .fb-chip.gone { border-color: #4d5d7d; color: #6f83a8; }
+  .fb-when { margin-left: auto; }
+  .fb-msg { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #c9d6ef; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fb-reply { margin-top: 12px; padding: 12px 14px; border-left: 3px solid #7cc0ff; background: #7cc0ff12; border-radius: 0 10px 10px 0; }
+  .fb-reply-who { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: #7cc0ff; }
+  .fb-reply-text { margin-top: 6px; font-size: 15px; line-height: 1.6; color: #e6ecff; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fb-reply-seen { margin-top: 6px; font-size: 12px; color: #6f83a8; }
+  #captcha { position: fixed; left: 0; bottom: 0; z-index: -1; opacity: 0; pointer-events: none; }
   @media (prefers-reduced-motion: reduce) {
     main > * { animation: fadeIn .15s ease both; }
     a.pill { transition: none; }
@@ -84,7 +106,7 @@
 </header>
 <main>
   <h1>Report a bug</h1>
-  <p class="lead">Describe the problem - the form builds a GitHub issue for you. Nothing is sent to our servers; it only opens the issue page with your text prefilled.</p>
+  <p class="lead">Describe the problem and send it straight to the developer. Nothing is posted publicly - only the developer account can read your report, and the reply shows up on this page.</p>
   <nav aria-label="Links">
     <a class="pill" href="index.html">&larr; Home</a>
     <a class="pill" href="help.html">Help</a>
@@ -109,37 +131,32 @@
       <label for="browser">Browser / device (optional)</label>
       <input id="browser" type="text" placeholder="e.g. Chrome on Windows, Safari on iPhone" />
     </div>
-    <button type="submit">Open GitHub issue &rarr;</button>
+    <div class="field">
+      <label for="contact">How to reach you (optional)</label>
+      <input id="contact" type="text" maxlength="120" placeholder="Your Afterburner code or username - only if you want a direct reply" />
+    </div>
+    <button type="submit">Send report &rarr;</button>
     <p class="note">
-      This opens <a href="https://github.com/afterburnerz/afterburnerz.github.io/issues" target="_blank" rel="noopener">github.com/afterburnerz/afterburnerz.github.io/issues</a>
-      in a new tab with your report filled in. You need to be signed in to GitHub to submit it -
-      note that the issue will show your GitHub account name.
+      Reports go privately to the developer account and are never posted publicly. If you're signed in to chat, the reply also appears in your chats. Don't include passwords or private keys.
     </p>
+    <p class="fb-status" id="bug-status" role="status" aria-live="polite" hidden></p>
   </form>
+
+  <section class="card fb-done" id="bug-done" hidden aria-live="polite"></section>
+
+  <section id="bug-list" hidden aria-label="Your recent bug reports"></section>
 </main>
 <footer>Afterburner</footer>
 
+<script src="feedback.js"></script>
 <script>
 (function () {
   "use strict";
-  document.getElementById("bug-form").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var where = document.getElementById("where").value;
-    var what = document.getElementById("what").value.trim();
-    var browser = document.getElementById("browser").value.trim();
-    if (!what) {
-      document.getElementById("what").focus();
-      return;
-    }
-    var title = "[Bug] " + where + ": " + what.slice(0, 60).replace(/\s+/g, " ");
-    var body = "**Where:** " + where +
-      "\n\n**What happened:**\n" + what +
-      (browser ? "\n\n**Browser / device:** " + browser : "") +
-      "\n\n**Page:** " + location.href;
-    var url = "https://github.com/afterburnerz/afterburnerz.github.io/issues/new" +
-      "?title=" + encodeURIComponent(title) +
-      "&body=" + encodeURIComponent(body);
-    window.open(url, "_blank", "noopener");
+  if (!window.ABFeedback) return;
+  window.ABFeedback.init({
+    form: "bug-form", type: "bug", area: "where", message: "what",
+    browser: "browser", contact: "contact", status: "bug-status",
+    done: "bug-done", list: "bug-list"
   });
 })();
 </script>

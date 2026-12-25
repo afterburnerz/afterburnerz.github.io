@@ -4,7 +4,11 @@
 // - Passwords are only ever handled as PBKDF2-SHA256 hashes with a per-user salt.
 // - Session tokens are stored as SHA-256 hashes; the raw token exists only in
 //   the user's browser.
-// - No IP addresses, emails or other personal data are stored anywhere.
+// - No IP addresses, emails or other personal data are stored for normal
+//   users.
+// - The owner's own account ("admin") keeps a private login log (time, IP,
+//   coarse Cloudflare location, device) so the owner can see who signed in.
+//   That log is readable only by the owner, is capped, and auto-prunes.
 // - Usernames are pseudonyms chosen by the user.
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
@@ -84,8 +88,18 @@ const FEEDBACK_PER_HOUR = 10;
 // In-memory only (never written to storage): coarse anti-spam window.
 const feedbackHits = new Map();
 
+// ---- developer (admin) login log ----
+// Records who tried to sign in to the owner account, with the IP address and
+// coarse Cloudflare location of the request. Only the owner can read it.
+const DEV_LOG_MAX = 200;
+const DEV_LOG_KEEP_MS = 180 * 24 * 3600 * 1000;
+const DEV_LOG_FIELDS = ["kind", "reason", "ip", "country", "region", "city", "colo", "timezone", "device", "session"];
+
 // ---- developer file storage (temporary storage on the dev account) ----
-const DEV_FILE_CHUNK = 512 * 1024;
+// 1 MB chunks: the Registry Durable Object is SQLite-backed, so a base64 value
+// of ~1.4 MB fits under the 2 MB value limit, which halves the request count.
+const DEV_FILE_CHUNK = 1024 * 1024;
+const DEV_FILE_CHUNK_B64_MAX = 1500000;
 const DEV_FILE_MAX = 20 * 1024 * 1024;
 const DEV_STORE_MAX = 200 * 1024 * 1024;
 const DEV_FILE_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -353,6 +367,34 @@ async function handleRegister(request, env) {
   return json({ user: created.user, token });
 }
 
+// Coarse request info for the owner's private login log. IP comes from
+// Cloudflare's CF-Connecting-IP header; country/city/region come from the
+// Cloudflare edge (request.cf) and are empty when unavailable (local dev).
+function requestMeta(request) {
+  const cf = (request && request.cf) || {};
+  const h = request.headers;
+  const rawIp = String(h.get("CF-Connecting-IP") || (h.get("X-Forwarded-For") || "").split(",")[0] || "").trim();
+  const s = (v, n) => cleanText(v == null ? "" : String(v), n);
+  return {
+    ip: s(rawIp, 64),
+    country: s(cf.country, 4),
+    region: s(cf.region, 60),
+    city: s(cf.city, 60),
+    colo: s(cf.colo, 8),
+    timezone: s(cf.timezone, 60),
+    device: s(deviceLabel(h.get("User-Agent") || ""), 80),
+  };
+}
+
+// Appends one entry to the owner-only login log (Registry DO) and never lets
+// a logging problem break sign-in.
+async function recordDevEvent(env, request, entry) {
+  try {
+    const meta = requestMeta(request);
+    await callRegistry(env, "devLogAdd", { entry: Object.assign({ at: Date.now() }, meta, entry) });
+  } catch { /* logging must never block login */ }
+}
+
 async function handleLogin(request, env) {
   const body = await readJson(request);
   if (!body) return json({ error: "Invalid request." }, 400);
@@ -360,12 +402,19 @@ async function handleLogin(request, env) {
   const password = String(body.password || "");
   const generic = json({ error: "Wrong username or password." }, 401);
   if (!username || !password || username.length > 20 || password.length > 200) return generic;
+  const adminAttempt = username.toLowerCase() === DEV_USERNAME;
 
   const guard = await callRegistry(env, "getAttempts", { usernameLower: username.toLowerCase() });
-  if (guard.blocked) return json({ error: "Too many attempts. Try again later." }, 429);
+  if (guard.blocked) {
+    if (adminAttempt) await recordDevEvent(env, request, { ok: false, kind: "login", reason: "Blocked - too many attempts" });
+    return json({ error: "Too many attempts. Try again later." }, 429);
+  }
 
   const ts = await verifyCaptcha(request, env, body.captchaToken);
-  if (!ts.ok) return json({ error: ts.error }, 403);
+  if (!ts.ok) {
+    if (adminAttempt) await recordDevEvent(env, request, { ok: false, kind: "login", reason: "Captcha failed" });
+    return json({ error: ts.error }, 403);
+  }
 
   const found = await callRegistry(env, "getUser", { usernameLower: username.toLowerCase() });
   const user = found.user;
@@ -373,22 +422,35 @@ async function handleLogin(request, env) {
     // equalize timing so unknown usernames take as long as wrong passwords
     await pbkdf2(password, "00".repeat(16), PBKDF2_ITERATIONS);
     await callRegistry(env, "bumpAttempts", { usernameLower: username.toLowerCase() });
+    if (adminAttempt) await recordDevEvent(env, request, { ok: false, kind: "login", reason: "Account not found" });
     return generic;
   }
   const hash = await pbkdf2(password, user.salt, user.iterations || PBKDF2_ITERATIONS);
   if (!safeEqual(hash, user.hash)) {
     await callRegistry(env, "bumpAttempts", { usernameLower: username.toLowerCase() });
+    if (isDevUser(user)) await recordDevEvent(env, request, { ok: false, kind: "login", reason: "Wrong password" });
     return generic;
   }
 
   await callRegistry(env, "clearAttempts", { usernameLower: username.toLowerCase() });
   const token = randomHex(32);
+  const tokenHash = await sha256(token);
+  const dev = isDevUser(user);
+  const meta = dev ? requestMeta(request) : null;
   await callRegistry(env, "createSession", {
-    tokenHash: await sha256(token),
+    tokenHash,
     user: publicUser(user),
-    expiresAt: Date.now() + (isDevUser(user) ? SESSION_TTL_DEV_MS : SESSION_TTL_MS),
+    expiresAt: Date.now() + (dev ? SESSION_TTL_DEV_MS : SESSION_TTL_MS),
     ua: request.headers.get("User-Agent") || "",
+    ip: meta ? meta.ip : "",
+    country: meta ? meta.country : "",
+    region: meta ? meta.region : "",
+    city: meta ? meta.city : "",
   });
+  if (dev) {
+    const session = (await sha256("sid:" + tokenHash)).slice(0, 16);
+    await recordDevEvent(env, request, { ok: true, kind: "login", reason: "", session });
+  }
   return json({ user: publicUser(user), token });
 }
 
@@ -629,10 +691,14 @@ async function handleChangePassword(request, env) {
   const user = found.user;
   if (!user) return json({ error: "Not logged in." }, 401);
   const guard = await callRegistry(env, "getAttempts", { usernameLower: me.username.toLowerCase() });
-  if (guard.blocked) return json({ error: "Too many attempts. Try again later." }, 429);
+  if (guard.blocked) {
+    if (isDevUser(me)) await recordDevEvent(env, request, { ok: false, kind: "password", reason: "Blocked - too many attempts" });
+    return json({ error: "Too many attempts. Try again later." }, 429);
+  }
   const check = await pbkdf2(current, user.salt, user.iterations || PBKDF2_ITERATIONS);
   if (!safeEqual(check, user.hash)) {
     await callRegistry(env, "bumpAttempts", { usernameLower: me.username.toLowerCase() });
+    if (isDevUser(me)) await recordDevEvent(env, request, { ok: false, kind: "password", reason: "Wrong current password" });
     return json({ error: "Current password is wrong." }, 401);
   }
   await callRegistry(env, "clearAttempts", { usernameLower: me.username.toLowerCase() });
@@ -645,6 +711,7 @@ async function handleChangePassword(request, env) {
     iterations: PBKDF2_ITERATIONS,
     keepTokenHash: await sha256(bearerToken(request)),
   });
+  if (isDevUser(me)) await recordDevEvent(env, request, { ok: true, kind: "password", reason: "Password changed" });
   return json({ ok: true });
 }
 
@@ -979,17 +1046,12 @@ async function handleAdminFileChunk(request, env) {
   if (!FILE_ID_RE.test(id) || !Number.isInteger(index) || index < 0) return json({ error: "Invalid upload." }, 400);
   const len = Number(request.headers.get("content-length") || 0);
   if (len > DEV_FILE_CHUNK) return json({ error: "Chunk too large." }, 413);
-  const metaRes = await callRegistry(env, "fileMeta", { id });
-  const meta = metaRes.file;
-  if (!meta) return json({ error: "Upload not started." }, 404);
-  if (meta.complete) return json({ error: "Upload already finished." }, 400);
-  if (index >= meta.chunks) return json({ error: "Invalid chunk index." }, 400);
   const buf = await request.arrayBuffer();
   if (buf.byteLength > DEV_FILE_CHUNK) return json({ error: "Chunk too large." }, 413);
-  const expected = index === meta.chunks - 1 ? meta.size - DEV_FILE_CHUNK * index : DEV_FILE_CHUNK;
-  if (buf.byteLength !== expected) return json({ error: "Chunk size mismatch." }, 400);
+  // Existence, index range and exact expected size are checked in the same
+  // Registry round trip that stores the chunk (one less hop per chunk).
   const r = await callRegistry(env, "fileChunk", { id, index, data: b64FromBytes(new Uint8Array(buf)) });
-  if (r.error) return json({ error: r.error }, 400);
+  if (r.error) return json({ error: r.error }, r.status || 400);
   return json({ ok: true, index });
 }
 
@@ -1025,17 +1087,24 @@ async function handleAdminFileDownload(request, env) {
   const meta = metaRes.file;
   if (!meta) return json({ error: "File not found." }, 404);
   if (!meta.complete) return json({ error: "File upload is not finished." }, 409);
-  const parts = [];
-  const page = 8;
+  // Fetch every page of chunks in parallel: one Registry round trip per 16
+  // chunks, all at once, instead of a sequential page loop.
+  const page = 16;
+  const calls = [];
   for (let from = 0; from < meta.chunks; from += page) {
-    const r = await callRegistry(env, "fileGet", { id, from, count: page });
-    if (!r.chunks || r.chunks.length === 0) return json({ error: "File data is missing." }, 500);
+    calls.push(callRegistry(env, "fileGet", { id, from, count: page }));
+  }
+  const results = await Promise.all(calls);
+  const parts = [];
+  for (const r of results) {
+    if (!r || !r.chunks || r.chunks.length === 0) return json({ error: "File data is missing." }, 500);
     for (let i = 0; i < r.chunks.length; i++) {
       if (r.chunks[i] == null) return json({ error: "File data is incomplete." }, 500);
       parts.push(bytesFromB64(r.chunks[i]));
     }
   }
-  const total = parts.reduce((n, p) => n + p.length, 0);
+  let total = 0;
+  for (const p of parts) total += p.length;
   const out = new Uint8Array(total);
   let off = 0;
   for (const p of parts) { out.set(p, off); off += p.length; }
@@ -1046,6 +1115,23 @@ async function handleAdminFileDownload(request, env) {
   headers.set("cache-control", "no-store");
   headers.set("x-content-type-options", "nosniff");
   return new Response(out, { status: 200, headers });
+}
+
+// ---- admin (dev only): owner login log + account tools ----
+async function handleAdminLogs(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const tokenHash = await sha256(bearerToken(request));
+  const current = (await sha256("sid:" + tokenHash)).slice(0, 16);
+  const r = await callRegistry(env, "devLogList", {});
+  return json({ logs: r.logs || [], current, max: DEV_LOG_MAX });
+}
+
+async function handleAdminLogsClear(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const r = await callRegistry(env, "devLogClear", {});
+  return json({ ok: true, cleared: r.cleared || 0 });
 }
 
 async function handleWs(request, env) {
@@ -1320,6 +1406,14 @@ export default {
         const res = await handleAdminFileDownload(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/admin/logs" && request.method === "GET") {
+        const res = await handleAdminLogs(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/logs/clear" && request.method === "POST") {
+        const res = await handleAdminLogsClear(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/inbox") return await handleInbox(request, env);
       if (url.pathname === "/ws") return await handleWs(request, env);
       if (url.pathname === "/health") return new Response("ok");
@@ -1456,6 +1550,9 @@ export class Registry {
         case "fileList": return json(await this.fileList());
         case "fileGet": return json(await this.fileGet(data));
         case "fileDelete": return json(await this.fileDelete(data));
+        case "devLogAdd": return json(await this.devLogAdd(data));
+        case "devLogList": return json(await this.devLogList());
+        case "devLogClear": return json(await this.devLogClear());
         default: return json({ error: "unknown op" }, 400);
       }
     } catch {
@@ -1519,15 +1616,24 @@ export class Registry {
     return { user: (await this.ctx.storage.get("user:" + lower)) || null };
   }
 
-  async createSession({ tokenHash, user, expiresAt, ua }) {
+  async createSession({ tokenHash, user, expiresAt, ua, ip, country, region, city }) {
     const now = Date.now();
-    await this.ctx.storage.put("session:" + tokenHash, {
+    const rec = {
       user,
       expiresAt,
       createdAt: now,
       lastUsedAt: now,
       device: deviceLabel(ua),
-    });
+    };
+    // Only the owner's sessions keep IP / coarse location (for the owner's
+    // own "Active sessions" list in the developer tools).
+    if (ip || country || region || city) {
+      rec.ip = String(ip || "").slice(0, 64);
+      rec.country = String(country || "").slice(0, 4);
+      rec.region = String(region || "").slice(0, 60);
+      rec.city = String(city || "").slice(0, 60);
+    }
+    await this.ctx.storage.put("session:" + tokenHash, rec);
     return { ok: true };
   }
 
@@ -1568,6 +1674,10 @@ export class Registry {
         createdAt: s.createdAt || null,
         lastUsedAt: s.lastUsedAt || (s.expiresAt ? s.expiresAt - SESSION_TTL_MS : null),
         device: s.device || "Unknown device",
+        ip: s.ip || "",
+        country: s.country || "",
+        region: s.region || "",
+        city: s.city || "",
       });
     }
     sessions.sort((a, b) => Number(b.current) - Number(a.current) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
@@ -1630,6 +1740,7 @@ export class Registry {
     await prune("ticket:", (t, k, n) => t && t.expiresAt > n);
     await prune("presence:", (p, k, n) => typeof p === "number" && n - p < 86400000);
     await prune("attempts:", (a, k, n) => a && a.resetAt > n - 86400000);
+    await prune("devlog:", (e, k, n) => e && e.at && n - e.at < DEV_LOG_KEEP_MS);
     // Temp files: unfinished uploads expire after a day, finished ones after their TTL.
     const files = await this.ctx.storage.list({ prefix: "file:" });
     for (const [, meta] of files) {
@@ -2243,11 +2354,13 @@ export class Registry {
   async fileChunk({ id, index, data }) {
     if (!FILE_ID_RE.test(String(id || ""))) return { error: "Invalid file." };
     const meta = await this.ctx.storage.get("file:" + id);
-    if (!meta) return { error: "Upload not started." };
+    if (!meta) return { error: "Upload not started.", status: 404 };
     if (meta.complete) return { error: "Upload already finished." };
     const i = Number(index);
     if (!Number.isInteger(i) || i < 0 || i >= meta.chunks) return { error: "Invalid chunk index." };
-    if (typeof data !== "string" || data.length > 800000) return { error: "Chunk too large." };
+    if (typeof data !== "string" || data.length > DEV_FILE_CHUNK_B64_MAX) return { error: "Chunk too large.", status: 413 };
+    const expected = i === meta.chunks - 1 ? meta.size - DEV_FILE_CHUNK * i : DEV_FILE_CHUNK;
+    if (bytesFromB64(data).length !== expected) return { error: "Chunk size mismatch." };
     await this.ctx.storage.put(this.chunkKey(id, i), data);
     return { ok: true };
   }
@@ -2273,11 +2386,10 @@ export class Registry {
     if (!meta) return { error: "File not found." };
     const start = Math.max(0, Number(from) || 0);
     const n = Math.min(16, Math.max(1, Number(count) || 1));
-    const chunks = [];
-    for (let i = start; i < Math.min(meta.chunks, start + n); i++) {
-      chunks.push((await this.ctx.storage.get(this.chunkKey(id, i))) || null);
-    }
-    return { chunks };
+    const keys = [];
+    for (let i = start; i < Math.min(meta.chunks, start + n); i++) keys.push(this.chunkKey(id, i));
+    const vals = await Promise.all(keys.map((k) => this.ctx.storage.get(k)));
+    return { chunks: vals.map((v) => (v == null ? null : v)) };
   }
 
   async fileDelete({ id }) {
@@ -2285,6 +2397,41 @@ export class Registry {
     if (!(await this.ctx.storage.get("file:" + id))) return { error: "File not found." };
     await this.deleteFile(id);
     return { ok: true };
+  }
+
+  // ---- owner login log (dev only) ----
+  async devLogAdd({ entry }) {
+    if (!entry || typeof entry !== "object") return { error: "Invalid log entry." };
+    const at = Number(entry.at) || Date.now();
+    const rec = { at, ok: !!entry.ok };
+    for (const f of DEV_LOG_FIELDS) {
+      rec[f] = cleanText(entry[f] == null ? "" : String(entry[f]), f === "ip" ? 64 : 120);
+    }
+    // Time-ordered key so the log stays sorted without a separate index.
+    await this.ctx.storage.put("devlog:" + String(at).padStart(15, "0") + ":" + randomHex(3), rec);
+    const rows = await this.ctx.storage.list({ prefix: "devlog:" });
+    if (rows.size > DEV_LOG_MAX) {
+      const extra = rows.size - DEV_LOG_MAX;
+      const del = [];
+      let n = 0;
+      for (const key of rows.keys()) { if (n++ >= extra) break; del.push(key); }
+      if (del.length) await this.ctx.storage.delete(del);
+    }
+    return { ok: true };
+  }
+
+  async devLogList() {
+    const rows = await this.ctx.storage.list({ prefix: "devlog:" });
+    const logs = [];
+    for (const [, v] of rows) if (v && v.at) logs.push(v);
+    logs.reverse(); // newest first
+    return { logs };
+  }
+
+  async devLogClear() {
+    const rows = await this.ctx.storage.list({ prefix: "devlog:" });
+    if (rows.size) await this.ctx.storage.delete([...rows.keys()]);
+    return { ok: true, cleared: rows.size };
   }
 }
 

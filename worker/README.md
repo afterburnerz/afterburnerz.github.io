@@ -17,7 +17,10 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   stored or logged in plaintext, never returned by any endpoint.
 - Sessions: 32-byte random token, stored server-side only as a SHA-256 hash,
   30-day expiry. The raw token lives only in the user's browser.
-- No IP addresses, emails or other personal data are stored.
+- No IP addresses, emails or other personal data are stored for normal
+  accounts. Exception: the owner's own account (`admin`) keeps a private login
+  log and records IP / coarse location on its own sessions, readable only by
+  that owner (see below).
 - Usernames are pseudonyms; messages are plain text rendered with
   `textContent` (no HTML injection).
 - Brute force: 10 attempts per username per minute; message rate 5/10 s.
@@ -62,6 +65,22 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   file endpoint requires the dev session. No other account can read or list
   these files. This is not a backup service - do not store the only copy of
   anything important.
+- Uploads use 1 MB chunks, up to 3 in flight from the browser, with one retry
+  per chunk; downloads fetch the stored chunks in parallel (16 per Registry
+  call) and stream to the browser with live progress.
+- Owner login log: every sign-in attempt for the username `admin` (success,
+  wrong password, locked out, captcha failure) and every owner password
+  change (success or failure) is recorded in the `Registry` Durable Object
+  with time, IP address (`CF-Connecting-IP`), coarse Cloudflare location
+  (country/city/region/edge code/timezone), device label and, on success, a
+  short session reference. The log is capped at 200 entries, pruned after 180
+  days and readable, exportable (CSV) and clearable only through the dev-only
+  `/api/admin/logs` and `/api/admin/logs/clear` endpoints. Active owner
+  sessions (`GET /api/sessions`) also include IP and coarse location so the
+  owner can spot and revoke unknown sessions; normal accounts' sessions do not
+  store these. The log is shown in the developer panel (Login logs / Admin
+  tools tabs), which is reachable from the chat rail, the sidebar "Dev panel"
+  button and Settings.
 ## Run locally
 
 ```
@@ -99,4 +118,5 @@ Turnstile while testing. Serve the frontend with any static server, e.g.
   only with the people you want in the group. Direct chats are only between
   the two code owners.
 - Cloudflare (as the platform) still sees connection metadata like any host;
-  the app itself stores nothing personal.
+  the app itself stores nothing personal except the owner's own admin login
+  log and active-session info described above.

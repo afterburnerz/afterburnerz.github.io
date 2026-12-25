@@ -1128,7 +1128,7 @@
   .dev-head h2 { margin: 0; font-size: 20px; }
   .dev-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--dim); }
   .dev-head .ghost { margin-left: auto; flex: none; }
-  .dev-tabs { display: flex; gap: 6px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  .dev-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
   .dev-tab {
     border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 14px; font-weight: 600;
     padding: 8px 14px 10px; border-bottom: 2px solid transparent; cursor: pointer;
@@ -1178,6 +1178,27 @@
   .dev-file-meta { font-size: 12px; color: var(--dim); margin-top: 3px; }
   .dev-progress { height: 6px; border-radius: 999px; background: var(--panel); overflow: hidden; margin-top: 8px; }
   .dev-progress span { display: block; height: 100%; width: 0; background: var(--accent1); transition: width .15s; }
+  .dev-top-btn { padding: 6px 10px; font-size: 12.5px; }
+  @media (min-width: 1024px) { .dev-top-btn { display: none; } }
+  .dev-pill.ok { color: #8fe3b0; border-color: #2f7d5b; }
+  .dev-pill.fail { color: #ffb3b3; border-color: #ff6b8188; }
+  .dev-pill.warn { color: #ffd6a8; border-color: #ff9a4d88; }
+  .dev-pill.cur { color: #0b0f1a; background: linear-gradient(90deg, var(--accent1), var(--accent2)); border-color: transparent; }
+  .dev-log-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 14px; margin-top: 8px; font-size: 12.5px; color: var(--dim); }
+  .dev-log-grid b { color: var(--text); font-weight: 600; }
+  .dev-log-grid .mono { font-family: Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
+  .dev-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .dev-toolbar .ghost, .dev-toolbar .primary { padding: 6px 12px; font-size: 12.5px; }
+  .dev-toolbar .sp { flex: 1; }
+  .dev-toolbar .dev-note { flex-basis: 100%; }
+  .dev-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .dev-stat { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 10px 12px; }
+  .dev-stat b { display: block; font-size: 20px; line-height: 1.15; }
+  .dev-stat span { font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+  .dev-section { margin-top: 18px; }
+  .dev-section > h3 { margin-bottom: 8px; }
+  .dev-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; font-size: 13px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--text); text-decoration: none; }
+  .dev-link:hover { border-color: var(--accent1); }
   @media (max-width: 640px) {
     .dev-layer { padding: 0; }
     .dev-panel { width: 100%; height: 100%; border-radius: 0; }
@@ -1284,6 +1305,9 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.9 8.9 0 0 1-3.8-.9L3 21l1.9-5.6a8.3 8.3 0 0 1-.9-3.9 8.4 8.4 0 0 1 8.5-8.4 8.4 8.4 0 0 1 8.5 8.4z"/></svg>
           <span class="rail-badge" id="rail-unread" hidden></span>
         </button>
+        <button class="rail-btn" id="rail-dev" type="button" aria-label="Developer panel" title="Developer panel" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+        </button>
         <span class="rail-sp"></span>
         <button class="rail-btn" id="rail-theme" type="button" aria-label="Toggle light or dark">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z"/></svg>
@@ -1300,6 +1324,7 @@
             <code id="me-code" title="Click to copy your code"></code>
           </div>
           <span class="grow"></span>
+          <button class="ghost dev-top-btn" id="dev-open-top" type="button" hidden>Dev panel</button>
           <button class="ghost" id="profile-btn" type="button" aria-expanded="false">Profile</button>
           <button class="ghost" id="logout" type="button">Log out</button>
         </div>
@@ -1465,7 +1490,7 @@
 
           <div id="dev-box" hidden>
             <h3 style="margin-top:18px">Developer</h3>
-            <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Dev-only tools: the private inbox for help questions, bug reports and suggestions, plus temporary file storage.</p>
+            <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Dev-only tools: the private inbox for help questions, bug reports and suggestions, temporary file storage, your login log and admin tools.</p>
             <button class="primary" id="open-dev-panel" type="button">Open developer panel</button>
           </div>
         </div>
@@ -1593,13 +1618,15 @@
     <header class="dev-head">
       <div>
         <h2 id="dev-title">Developer panel</h2>
-        <p class="dev-sub">Private to the <strong>admin</strong> account - messages sent from the help, bug report and suggestion pages, and files only you can open.</p>
+        <p class="dev-sub">Private to the <strong>admin</strong> account - messages sent from the help, bug report and suggestion pages, files only you can open, your login log and admin tools.</p>
       </div>
       <button class="ghost" id="dev-close" type="button" aria-label="Close developer panel">Close</button>
     </header>
     <div class="dev-tabs" role="tablist" aria-label="Developer tools">
       <button type="button" class="dev-tab active" id="dev-tab-fb" role="tab" aria-selected="true" aria-controls="dev-pane-fb">Inbox <span class="dev-count" id="dev-fb-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-files" role="tab" aria-selected="false" aria-controls="dev-pane-files">File storage</button>
+      <button type="button" class="dev-tab" id="dev-tab-logs" role="tab" aria-selected="false" aria-controls="dev-pane-logs">Login logs</button>
+      <button type="button" class="dev-tab" id="dev-tab-tools" role="tab" aria-selected="false" aria-controls="dev-pane-tools">Admin tools</button>
     </div>
     <div class="dev-body">
       <section id="dev-pane-fb" role="tabpanel" aria-labelledby="dev-tab-fb">
@@ -1627,6 +1654,56 @@
         <p class="msg err" id="dev-file-msg" role="alert"></p>
         <div id="dev-upload-list" class="dev-list" style="margin-bottom:10px"></div>
         <div id="dev-file-list" class="dev-list" aria-live="polite"></div>
+      </section>
+      <section id="dev-pane-logs" role="tabpanel" aria-labelledby="dev-tab-logs" hidden>
+        <div class="dev-filter" id="dev-log-filter" role="group" aria-label="Show login activity">
+          <button type="button" data-lf="all" class="active">All</button>
+          <button type="button" data-lf="ok">Successful</button>
+          <button type="button" data-lf="fail">Failed</button>
+          <button type="button" data-lf="login">Sign-ins</button>
+          <button type="button" data-lf="password">Password changes</button>
+        </div>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-log-refresh" type="button">Refresh</button>
+          <button class="ghost" id="dev-log-export" type="button">Export CSV</button>
+          <span class="sp"></span>
+          <button class="ghost danger" id="dev-log-clear" type="button">Clear log</button>
+          <span class="dev-note" id="dev-log-note">Loading login log...</span>
+        </div>
+        <p class="msg err" id="dev-log-msg" role="alert"></p>
+        <div id="dev-log-list" class="dev-list" aria-live="polite"></div>
+      </section>
+      <section id="dev-pane-tools" role="tabpanel" aria-labelledby="dev-tab-tools" hidden>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-tools-refresh" type="button">Refresh overview</button>
+          <span class="sp"></span>
+          <span class="dev-note" id="dev-tools-note"></span>
+        </div>
+        <p class="msg err" id="dev-tools-msg" role="alert"></p>
+        <div class="dev-stats" id="dev-tool-stats" aria-live="polite"></div>
+
+        <div class="dev-section">
+          <h3>Active sessions</h3>
+          <p class="dev-note" style="margin:0 0 8px">Devices signed in to the admin account, with IP address and approximate location. Revoking ends that session immediately.</p>
+          <div class="dev-toolbar">
+            <button class="ghost danger" id="dev-tools-revoke-others" type="button">Log out all other devices</button>
+            <span class="dev-note" id="dev-tools-session-note"></span>
+          </div>
+          <div id="dev-tool-sessions" class="dev-list" aria-live="polite"></div>
+        </div>
+
+        <div class="dev-section">
+          <h3>Quick actions</h3>
+          <div class="dev-toolbar" style="margin-bottom:0">
+            <button class="primary" id="dev-tool-open-inbox" type="button">Open inbox</button>
+            <button class="ghost" id="dev-tool-open-files" type="button">Open file storage</button>
+            <button class="ghost" id="dev-tool-open-logs" type="button">Open login logs</button>
+            <button class="ghost" id="dev-tool-change-pw" type="button">Change password</button>
+            <a class="dev-link" href="help.html" target="_blank" rel="noopener">Help page</a>
+            <a class="dev-link" href="report.html" target="_blank" rel="noopener">Report a bug</a>
+            <a class="dev-link" href="suggestion.html" target="_blank" rel="noopener">Send a suggestion</a>
+          </div>
+        </div>
       </section>
     </div>
   </section>
@@ -2489,6 +2566,8 @@
     $("me-code").textContent = me.developer ? "dev account - no 6-character code" : fmtCode(me.code);
     $("me-dev-badge").hidden = !me.developer;
     $("dev-box").hidden = !me.developer;
+    $("rail-dev").hidden = !me.developer;
+    $("dev-open-top").hidden = !me.developer;
     $("display-name-field").hidden = !me.developer;
     $("display-name").value = me.displayName || "";
     // The dev account is never part of groups, so it gets no group controls.
@@ -2859,6 +2938,8 @@
   });
 
   var devTab = "fb", devFilter = "open", devFeedback = [], devFiles = [], devUploading = false;
+  var devLogs = [], devLogCurrent = "", devLogFilter = "all";
+  var DEV_TABS = ["fb", "files", "logs", "tools"];
 
   function openDevPanel(tab) {
     if (!isDev()) return;
@@ -2868,6 +2949,8 @@
   }
   function closeDevPanel() { $("dev-layer").hidden = true; }
   $("open-dev-panel").addEventListener("click", function () { openDevPanel("fb"); });
+  $("rail-dev").addEventListener("click", function () { openDevPanel(); });
+  $("dev-open-top").addEventListener("click", function () { openDevPanel(); });
   $("dev-close").addEventListener("click", closeDevPanel);
   $("dev-layer").addEventListener("click", function (e) { if (e.target === $("dev-layer")) closeDevPanel(); });
   document.addEventListener("keydown", function (e) {
@@ -2875,16 +2958,21 @@
   });
   $("dev-tab-fb").addEventListener("click", function () { setDevTab("fb"); });
   $("dev-tab-files").addEventListener("click", function () { setDevTab("files"); });
+  $("dev-tab-logs").addEventListener("click", function () { setDevTab("logs"); });
+  $("dev-tab-tools").addEventListener("click", function () { setDevTab("tools"); });
   function setDevTab(tab) {
+    if (DEV_TABS.indexOf(tab) < 0) tab = "fb";
     devTab = tab;
-    $("dev-tab-fb").classList.toggle("active", tab === "fb");
-    $("dev-tab-files").classList.toggle("active", tab === "files");
-    $("dev-tab-fb").setAttribute("aria-selected", String(tab === "fb"));
-    $("dev-tab-files").setAttribute("aria-selected", String(tab === "files"));
-    $("dev-pane-fb").hidden = tab !== "fb";
-    $("dev-pane-files").hidden = tab !== "files";
+    DEV_TABS.forEach(function (t) {
+      var btn = $("dev-tab-" + t);
+      btn.classList.toggle("active", t === tab);
+      btn.setAttribute("aria-selected", String(t === tab));
+      $("dev-pane-" + t).hidden = t !== tab;
+    });
     if (tab === "fb") loadDevFeedback();
-    else loadDevFiles();
+    else if (tab === "files") loadDevFiles();
+    else if (tab === "logs") loadDevLogs();
+    else loadDevTools();
   }
 
   $("dev-filter").addEventListener("click", function (e) {
@@ -3070,7 +3158,7 @@
 
   async function downloadDevFile(f, btn, msg) {
     btn.disabled = true;
-    msg.textContent = "Preparing download\u2026";
+    msg.textContent = "Starting download\u2026";
     try {
       var res = await fetch(API_BASE + "/api/admin/files/download?id=" + encodeURIComponent(f.id), {
         headers: { authorization: "Bearer " + session.token },
@@ -3079,7 +3167,28 @@
         var d = await res.json().catch(function () { return {}; });
         throw new Error(d.error || "Download failed.");
       }
-      var blob = await res.blob();
+      var total = Number(res.headers.get("content-length")) || Number(f.size) || 0;
+      var blob;
+      if (res.body && res.body.getReader) {
+        // Read the stream directly so the user sees live progress and speed.
+        var reader = res.body.getReader();
+        var parts = [], got = 0, t0 = performance.now();
+        while (true) {
+          var step = await reader.read();
+          if (step.done) break;
+          if (step.value && step.value.length) {
+            parts.push(step.value);
+            got += step.value.length;
+            var secs = Math.max(0.05, (performance.now() - t0) / 1000);
+            var pct = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
+            msg.textContent = "Downloading " + devBytes(got) + (total ? " / " + devBytes(total) + " (" + pct + "%)" : "") + " \u00b7 " + devBytes(got / secs) + "/s";
+          }
+        }
+        blob = new Blob(parts, { type: res.headers.get("content-type") || "application/octet-stream" });
+      } else {
+        msg.textContent = "Downloading\u2026";
+        blob = await res.blob();
+      }
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
       a.href = url;
@@ -3120,7 +3229,7 @@
       host.appendChild(card);
       try {
         await uploadDevFile(file, fill, meta);
-        meta.textContent = devBytes(file.size) + " \u00b7 uploaded";
+        await loadDevFiles();
         card.remove();
       } catch (err) {
         meta.textContent = err.message || "Upload failed.";
@@ -3131,26 +3240,296 @@
     await loadDevFiles();
   });
 
+  async function devSendChunk(id, i, part) {
+    var res = await fetch(API_BASE + "/api/admin/files/chunk?id=" + encodeURIComponent(id) + "&i=" + i, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream", authorization: "Bearer " + session.token },
+      body: part,
+    });
+    if (!res.ok) {
+      var d = await res.json().catch(function () { return {}; });
+      var err = new Error(d.error || "Upload failed at part " + (i + 1) + ".");
+      err.status = res.status;
+      throw err;
+    }
+  }
+
   async function uploadDevFile(file, fill, meta) {
     if (!file.size) throw new Error("That file is empty.");
+    var t0 = performance.now();
     var begin = await api("/api/admin/files/begin", { method: "POST", body: { name: file.name, size: file.size, type: file.type || "application/octet-stream" } });
-    var chunkSize = Number(begin.chunkSize) || 512 * 1024;
+    var chunkSize = Number(begin.chunkSize) || 1024 * 1024;
     var chunks = Number(begin.chunks) || Math.ceil(file.size / chunkSize);
-    for (var i = 0; i < chunks; i++) {
-      var part = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
-      var res = await fetch(API_BASE + "/api/admin/files/chunk?id=" + encodeURIComponent(begin.id) + "&i=" + i, {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream", authorization: "Bearer " + session.token },
-        body: part,
-      });
-      if (!res.ok) {
-        var d = await res.json().catch(function () { return {}; });
-        throw new Error(d.error || "Upload failed at part " + (i + 1) + ".");
+    var next = 0, done = 0, failure = null;
+    // Three chunks are in flight at once; each uploads with one retry on a
+    // network or server hiccup, so big files finish much faster.
+    async function worker() {
+      while (!failure) {
+        var i = next++;
+        if (i >= chunks) return;
+        var part = file.slice(i * chunkSize, Math.min(file.size, (i + 1) * chunkSize));
+        try {
+          await devSendChunk(begin.id, i, part);
+        } catch (err) {
+          if (!err.status || err.status >= 500) {
+            try { await devSendChunk(begin.id, i, part); }
+            catch (err2) { failure = err2; return; }
+          } else { failure = err; return; }
+        }
+        done++;
+        var pct = Math.round((done / chunks) * 100);
+        fill.style.width = pct + "%";
+        var secs = Math.max(0.05, (performance.now() - t0) / 1000);
+        meta.textContent = devBytes(file.size) + " \u00b7 " + pct + "% \u00b7 " + devBytes(file.size / secs) + "/s";
       }
-      fill.style.width = Math.round(((i + 1) / chunks) * 100) + "%";
-      meta.textContent = devBytes(file.size) + " \u00b7 " + Math.round(((i + 1) / chunks) * 100) + "%";
     }
+    var workers = [];
+    for (var w = 0; w < Math.min(3, chunks); w++) workers.push(worker());
+    await Promise.all(workers);
+    if (failure) throw failure;
     await api("/api/admin/files/finish", { method: "POST", body: { id: begin.id } });
+    var total = Math.max(0.05, (performance.now() - t0) / 1000);
+    fill.style.width = "100%";
+    meta.textContent = devBytes(file.size) + " \u00b7 uploaded in " + total.toFixed(1) + "s (" + devBytes(file.size / total) + "/s)";
+  }
+
+  /* ----- login log (admin only) ----- */
+  function devLocation(e) {
+    var bits = [];
+    if (e.city) bits.push(e.city);
+    if (e.region && e.region !== e.city) bits.push(e.region);
+    if (e.country) bits.push(e.country);
+    return bits.length ? bits.join(", ") : "Unknown location";
+  }
+
+  async function loadDevLogs() {
+    if (!isDev()) return;
+    var note = $("dev-log-note");
+    note.textContent = "Loading login log\u2026";
+    $("dev-log-msg").textContent = "";
+    try {
+      var data = await api("/api/admin/logs");
+      devLogs = data.logs || [];
+      devLogCurrent = data.current || "";
+      renderDevLogs();
+    } catch (err) {
+      note.textContent = "";
+      $("dev-log-list").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load the login log."));
+    }
+  }
+
+  function devLogMatches(e) {
+    if (devLogFilter === "all") return true;
+    if (devLogFilter === "ok") return !!e.ok;
+    if (devLogFilter === "fail") return !e.ok;
+    if (devLogFilter === "login") return e.kind === "login" || !e.kind;
+    if (devLogFilter === "password") return e.kind === "password";
+    return true;
+  }
+
+  function devLogCell(grid, label, value, mono) {
+    var w = devEl("div");
+    w.appendChild(document.createTextNode(label + ": "));
+    w.appendChild(devEl("b", mono ? "mono" : "", value));
+    grid.appendChild(w);
+  }
+
+  function renderDevLogs() {
+    var host = $("dev-log-list");
+    host.replaceChildren();
+    var okCount = devLogs.filter(function (e) { return e.ok; }).length;
+    $("dev-log-note").textContent = devLogs.length + " event" + (devLogs.length === 1 ? "" : "s") + " \u00b7 " + okCount + " successful \u00b7 " + (devLogs.length - okCount) + " failed";
+    var list = devLogs.filter(devLogMatches);
+    if (!list.length) { host.appendChild(devEl("div", "dev-empty", "No login activity yet.")); return; }
+    list.forEach(function (e) {
+      var card = devEl("article", "dev-card");
+      var top = devEl("div", "dev-card-top");
+      var isPwd = e.kind === "password";
+      var pillCls = e.ok ? "ok" : (/block/i.test(e.reason || "") ? "warn" : "fail");
+      var pillText = e.ok ? (isPwd ? "Password changed" : "Signed in") : (e.reason || "Failed");
+      top.appendChild(devEl("span", "dev-pill " + pillCls, pillText));
+      top.appendChild(devEl("span", "dev-pill", isPwd ? "Password" : "Sign-in"));
+      if (e.session && devLogCurrent && e.session === devLogCurrent) top.appendChild(devEl("span", "dev-pill cur", "This session"));
+      top.appendChild(devEl("span", "dev-when", fmtWhen(e.at)));
+      card.appendChild(top);
+      var grid = devEl("div", "dev-log-grid");
+      devLogCell(grid, "IP address", e.ip || "Not available", true);
+      devLogCell(grid, "Location", devLocation(e));
+      devLogCell(grid, "Device", e.device || "Unknown device");
+      var edge = [e.colo ? "colo " + e.colo : "", e.timezone || ""].filter(Boolean).join(" \u00b7 ");
+      if (edge) devLogCell(grid, "Edge", edge);
+      if (e.session) devLogCell(grid, "Session", e.session, true);
+      card.appendChild(grid);
+      host.appendChild(card);
+    });
+  }
+
+  $("dev-log-filter").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-lf]");
+    if (!b) return;
+    devLogFilter = b.getAttribute("data-lf");
+    Array.prototype.forEach.call($("dev-log-filter").querySelectorAll("button"), function (x) {
+      x.classList.toggle("active", x === b);
+    });
+    renderDevLogs();
+  });
+  $("dev-log-refresh").addEventListener("click", function () { loadDevLogs(); });
+  $("dev-log-export").addEventListener("click", function () {
+    if (!devLogs.length) { $("dev-log-msg").textContent = "There is nothing to export yet."; return; }
+    $("dev-log-msg").textContent = "";
+    var rows = [["time", "type", "result", "reason", "ip", "city", "region", "country", "edge", "timezone", "device", "session"]];
+    devLogs.forEach(function (e) {
+      rows.push([
+        new Date(e.at || 0).toISOString(), e.kind || "login", e.ok ? "success" : "failed", e.reason || "",
+        e.ip || "", e.city || "", e.region || "", e.country || "", e.colo || "", e.timezone || "", e.device || "", e.session || "",
+      ]);
+    });
+    var csv = rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
+    }).join("\r\n");
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "admin-login-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  });
+  $("dev-log-clear").addEventListener("click", async function () {
+    if (!devLogs.length) { $("dev-log-msg").textContent = "The login log is already empty."; return; }
+    if (!window.confirm("Clear the whole login log? This cannot be undone.")) return;
+    var btn = $("dev-log-clear");
+    btn.disabled = true;
+    $("dev-log-msg").textContent = "";
+    try {
+      await api("/api/admin/logs/clear", { method: "POST", body: {} });
+      await loadDevLogs();
+    } catch (err) {
+      $("dev-log-msg").textContent = err.message || "Couldn't clear the log.";
+    } finally { btn.disabled = false; }
+  });
+
+  /* ----- admin tools (admin only) ----- */
+  $("dev-tools-refresh").addEventListener("click", function () { loadDevTools(); });
+  $("dev-tool-open-inbox").addEventListener("click", function () { setDevTab("fb"); });
+  $("dev-tool-open-files").addEventListener("click", function () { setDevTab("files"); });
+  $("dev-tool-open-logs").addEventListener("click", function () { setDevTab("logs"); });
+  $("dev-tool-change-pw").addEventListener("click", function () {
+    closeDevPanel();
+    if ($("settings").hidden) toggleSettings();
+    var pw = $("cp0");
+    if (pw) {
+      pw.scrollIntoView({ block: "center" });
+      setTimeout(function () { try { pw.focus({ preventScroll: true }); } catch (e) {} }, 60);
+    }
+  });
+  $("dev-tools-revoke-others").addEventListener("click", async function () {
+    if (!window.confirm("Log out all other devices signed in to the admin account?")) return;
+    var btn = $("dev-tools-revoke-others");
+    btn.disabled = true;
+    $("dev-tools-msg").textContent = "";
+    try {
+      var r = await api("/api/sessions/revoke", { method: "POST", body: { others: true } });
+      var n = Number(r.revoked) || 0;
+      loadDevTools().then(function () {
+        $("dev-tools-msg").className = "msg ok";
+        $("dev-tools-msg").textContent = "Signed out " + n + " other session" + (n === 1 ? "" : "s") + ".";
+      });
+    } catch (err) {
+      $("dev-tools-msg").className = "msg err";
+      $("dev-tools-msg").textContent = err.message || "Couldn't sign out the other devices.";
+    } finally { btn.disabled = false; }
+  });
+
+  async function loadDevTools() {
+    if (!isDev()) return;
+    $("dev-tools-note").textContent = "Loading\u2026";
+    try {
+      var results = await Promise.all([
+        api("/api/admin/feedback").catch(function () { return null; }),
+        api("/api/admin/files").catch(function () { return null; }),
+        api("/api/sessions").catch(function () { return null; }),
+        api("/api/admin/logs").catch(function () { return null; }),
+      ]);
+      var fb = results[0], files = results[1], sess = results[2], logs = results[3];
+      if (logs) { devLogs = logs.logs || []; devLogCurrent = logs.current || ""; }
+      if (files) devFiles = files.files || [];
+      var feedback = fb && fb.feedback ? fb.feedback : devFeedback;
+      if (fb) devFeedback = feedback;
+      var sessions = sess && sess.sessions ? sess.sessions : [];
+      var openFb = feedback.filter(function (f) { return f.status === "open"; }).length;
+      var answeredFb = feedback.filter(function (f) { return f.status === "answered"; }).length;
+      var closedFb = feedback.filter(function (f) { return f.status === "closed"; }).length;
+      var used = files ? Number(files.used) || 0 : 0, max = files ? Number(files.max) || 0 : 0;
+      var failLogs = logs ? (logs.logs || []).filter(function (e) { return !e.ok; }).length : "-";
+      var stats = $("dev-tool-stats");
+      stats.replaceChildren();
+      function stat(label, value) {
+        var d = devEl("div", "dev-stat");
+        d.appendChild(devEl("b", "", String(value)));
+        d.appendChild(devEl("span", "", label));
+        stats.appendChild(d);
+      }
+      stat("Open inbox", fb ? openFb : "-");
+      stat("Answered", fb ? answeredFb : "-");
+      stat("Closed", fb ? closedFb : "-");
+      stat("Stored files", files ? devFiles.length : "-");
+      stat("Storage used", files ? devBytes(used) + " / " + devBytes(max) : "-");
+      stat("Active sessions", sess ? sessions.length : "-");
+      stat("Failed sign-ins", failLogs);
+      renderDevSessions(sessions, !!sess);
+      $("dev-tools-note").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (fb && files && sess && logs) { $("dev-tools-msg").className = "msg err"; $("dev-tools-msg").textContent = ""; }
+    } catch (err) {
+      $("dev-tools-msg").className = "msg err";
+      $("dev-tools-msg").textContent = err.message || "Couldn't load the overview.";
+      $("dev-tools-note").textContent = "";
+    }
+  }
+
+  function renderDevSessions(sessions, loaded) {
+    var host = $("dev-tool-sessions");
+    host.replaceChildren();
+    if (!loaded) { host.appendChild(devEl("div", "dev-empty", "Couldn't load active sessions.")); $("dev-tools-session-note").textContent = ""; return; }
+    if (!sessions.length) { host.appendChild(devEl("div", "dev-empty", "No active sessions.")); $("dev-tools-session-note").textContent = "0 active"; return; }
+    sessions.forEach(function (s) {
+      var card = devEl("article", "dev-card");
+      var top = devEl("div", "dev-card-top");
+      if (s.current) top.appendChild(devEl("span", "dev-pill cur", "This device"));
+      top.appendChild(devEl("span", "dev-pill", s.device || "Unknown device"));
+      top.appendChild(devEl("span", "dev-when", s.lastUsedAt ? "Last active " + fmtWhen(s.lastUsedAt) : ""));
+      card.appendChild(top);
+      var grid = devEl("div", "dev-log-grid");
+      devLogCell(grid, "IP address", s.ip || "Not recorded", true);
+      devLogCell(grid, "Location", devLocation(s));
+      if (s.createdAt) devLogCell(grid, "Signed in", fmtWhen(s.createdAt));
+      card.appendChild(grid);
+      if (!s.current) {
+        var row = devEl("div", "dev-actions");
+        var msg = devEl("div", "dev-card-msg");
+        msg.setAttribute("role", "status");
+        var rev = devEl("button", "ghost danger", "Log out this device");
+        rev.type = "button";
+        rev.addEventListener("click", async function () {
+          rev.disabled = true;
+          msg.textContent = "Signing out\u2026";
+          try {
+            await api("/api/sessions/revoke", { method: "POST", body: { id: s.id } });
+            await loadDevTools();
+          } catch (err) {
+            msg.textContent = err.message || "Couldn't revoke the session.";
+            rev.disabled = false;
+          }
+        });
+        row.appendChild(rev);
+        row.appendChild(msg);
+        card.appendChild(row);
+      }
+      host.appendChild(card);
+    });
+    $("dev-tools-session-note").textContent = sessions.length + " active";
   }
 
   function devPageFor(kind) {

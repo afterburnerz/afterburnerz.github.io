@@ -2308,6 +2308,11 @@
       return;
     }
     setStatus("", "connecting...");
+    if (ws) {
+      // drop any previous socket (pending or reconnecting) before opening a fresh one
+      try { ws.onclose = null; ws.onmessage = null; ws.onerror = null; ws.onopen = null; ws.close(); } catch (e) {}
+      ws = null;
+    }
     var spec = roomSpec;
     var gen = roomGen;
     api("/api/wsticket", { method: "POST" }).then(function (data) {
@@ -2477,14 +2482,17 @@
   function startPolling() {
     stopPolling();
     pollTimer = setInterval(async function () {
-      if (!roomSpec || !roomSpec.peer) return;
+      if (!roomSpec || !roomSpec.peer || !pendingMode) { stopPolling(); return; }
+      var peer = roomSpec.peer;
       try {
-        var c = await api("/api/contact?code=" + encodeURIComponent(roomSpec.peer));
+        var c = await api("/api/contact?code=" + encodeURIComponent(peer));
+        if (!pendingMode || !roomSpec || roomSpec.peer !== peer) return;
         if (c.status === "approved") {
           stopPolling();
           pendingMode = false;
           addSystem("Approved - you can chat now.");
           $("send").disabled = false;
+          connect();
         }
       } catch (e) { /* keep polling */ }
     }, 1500);

@@ -101,8 +101,8 @@ const DEV_LOG_FIELDS = ["kind", "reason", "ip", "country", "region", "city", "co
 // of ~1.4 MB fits under the 2 MB value limit, which halves the request count.
 const DEV_FILE_CHUNK = 1024 * 1024;
 const DEV_FILE_CHUNK_B64_MAX = 1500000;
-const DEV_FILE_MAX = 20 * 1024 * 1024;
-const DEV_STORE_MAX = 200 * 1024 * 1024;
+const DEV_FILE_MAX = 4 * 1024 * 1024 * 1024;
+const DEV_STORE_MAX = 4 * 1024 * 1024 * 1024;
 const DEV_FILE_TTL_MS = 30 * 24 * 3600 * 1000;
 const FILE_ID_RE = /^f[0-9a-f]{16}$/;
 const FEEDBACK_ID_RE = /^fb[0-9a-f]{16}$/;
@@ -1022,7 +1022,7 @@ async function handleAdminFileBegin(request, env) {
   if (!body) return json({ error: "Invalid request." }, 400);
   const size = Number(body.size);
   if (!Number.isFinite(size) || size <= 0 || Math.floor(size) !== size) return json({ error: "That file is empty." }, 400);
-  if (size > DEV_FILE_MAX) return json({ error: "File is too large. The limit is " + Math.round(DEV_FILE_MAX / (1024 * 1024)) + " MB per file." }, 413);
+  if (size > DEV_FILE_MAX) return json({ error: "File is too large. The limit is " + Math.round(DEV_FILE_MAX / (1024 * 1024 * 1024)) + " GB per file." }, 413);
   const meta = {
     id: "f" + randomHex(8),
     name: safeFileName(body.name),
@@ -1088,34 +1088,36 @@ async function handleAdminFileDownload(request, env) {
   const meta = metaRes.file;
   if (!meta) return json({ error: "File not found." }, 404);
   if (!meta.complete) return json({ error: "File upload is not finished." }, 409);
-  // Fetch every page of chunks in parallel: one Registry round trip per 16
-  // chunks, all at once, instead of a sequential page loop.
-  const page = 16;
-  const calls = [];
-  for (let from = 0; from < meta.chunks; from += page) {
-    calls.push(callRegistry(env, "fileGet", { id, from, count: page }));
-  }
-  const results = await Promise.all(calls);
-  const parts = [];
-  for (const r of results) {
-    if (!r || !r.chunks || r.chunks.length === 0) return json({ error: "File data is missing." }, 500);
-    for (let i = 0; i < r.chunks.length; i++) {
-      if (r.chunks[i] == null) return json({ error: "File data is incomplete." }, 500);
-      parts.push(bytesFromB64(r.chunks[i]));
-    }
-  }
-  let total = 0;
-  for (const p of parts) total += p.length;
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const p of parts) { out.set(p, off); off += p.length; }
+  // Stream the file one small page of chunks at a time instead of buffering
+  // it whole: a multi-GB file would blow the Worker memory limit. Backpressure
+  // from the response keeps only about one page (8 MB) in memory at once.
+  const page = 8;
+  let next = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (next >= meta.chunks) { controller.close(); return; }
+      try {
+        const from = next;
+        const count = Math.min(page, meta.chunks - from);
+        const r = await callRegistry(env, "fileGet", { id, from, count });
+        if (!r || !Array.isArray(r.chunks) || r.chunks.length !== count) throw new Error("missing page");
+        for (let i = 0; i < count; i++) {
+          if (r.chunks[i] == null) throw new Error("missing chunk");
+          controller.enqueue(bytesFromB64(r.chunks[i]));
+        }
+        next += count;
+      } catch {
+        controller.error(new Error("File data is incomplete."));
+      }
+    },
+  });
   const headers = new Headers(corsHeaders(request, env));
   headers.set("content-type", meta.type || "application/octet-stream");
-  headers.set("content-length", String(out.length));
+  headers.set("content-length", String(meta.size));
   headers.set("content-disposition", 'attachment; filename="' + meta.name.replace(/"/g, "'") + '"');
   headers.set("cache-control", "no-store");
   headers.set("x-content-type-options", "nosniff");
-  return new Response(out, { status: 200, headers });
+  return new Response(stream, { status: 200, headers });
 }
 
 // ---- admin (dev only): owner login log + account tools ----
@@ -1723,32 +1725,57 @@ export class Registry {
   // old attempt counters so storage never grows without bound.
   async alarm() {
     const now = Date.now();
+    // SQLite-backed Durable Objects accept at most 128 keys per delete call.
+    const deleteKeys = async (keys) => {
+      for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
+    };
     const prune = async (prefix, keep) => {
       const rows = await this.ctx.storage.list({ prefix });
       const del = [];
       for (const [key, val] of rows) if (!keep(val, key, now)) del.push(key);
-      if (del.length) await this.ctx.storage.delete(del);
+      if (del.length) await deleteKeys(del);
     };
-    await prune("session:", (s, k, n) => s && s.expiresAt > n);
-    await prune("ticket:", (t, k, n) => t && t.expiresAt > n);
-    await prune("presence:", (p, k, n) => typeof p === "number" && n - p < 86400000);
-    await prune("attempts:", (a, k, n) => a && a.resetAt > n - 86400000);
-    await prune("devlog:", (e, k, n) => e && e.at && n - e.at < DEV_LOG_KEEP_MS);
-    // Temp files: unfinished uploads expire after a day, finished ones after their TTL.
-    const files = await this.ctx.storage.list({ prefix: "file:" });
-    for (const [, meta] of files) {
-      if (!meta || !meta.id) continue;
-      const stale = meta.complete ? meta.expiresAt < now : meta.createdAt < now - 86400000;
-      if (stale) await this.deleteFile(meta.id);
+    try {
+      await prune("session:", (s, k, n) => s && s.expiresAt > n);
+      await prune("ticket:", (t, k, n) => t && t.expiresAt > n);
+      await prune("presence:", (p, k, n) => typeof p === "number" && n - p < 86400000);
+      await prune("attempts:", (a, k, n) => a && a.resetAt > n - 86400000);
+      await prune("devlog:", (e, k, n) => e && e.at && n - e.at < DEV_LOG_KEEP_MS);
+      // Temp files: unfinished uploads expire after a day, finished ones after their TTL.
+      const files = await this.ctx.storage.list({ prefix: "file:" });
+      for (const [, meta] of files) {
+        if (!meta || !meta.id) continue;
+        const stale = meta.complete ? meta.expiresAt < now : meta.createdAt < now - 86400000;
+        if (!stale) continue;
+        try { await this.deleteFile(meta.id); }
+        catch { /* one stuck file must not stop the rest of the sweep */ }
+      }
+    } finally {
+      // Always re-arm, even if something above failed.
+      await this.ctx.storage.setAlarm(now + 3600 * 1000);
     }
-    await this.ctx.storage.setAlarm(now + 3600 * 1000);
   }
 
+  // Removes a file's metadata and every chunk. Chunks are listed in small pages
+  // (values are read by the KV API) and deleted at most 128 keys per call, so a
+  // multi-GB file stays well inside the Durable Object memory budget.
   async deleteFile(id) {
-    const keys = [("file:" + id)];
-    const chunks = await this.ctx.storage.list({ prefix: "fchunk:" + id + ":" });
-    for (const [key] of chunks) keys.push(key);
-    await this.ctx.storage.delete(keys);
+    const prefix = "fchunk:" + id + ":";
+    let start = prefix;
+    let batch = ["file:" + id];
+    while (true) {
+      const rows = await this.ctx.storage.list({ prefix, start, limit: 32 });
+      if (rows.size === 0) break;
+      let last = "";
+      for (const key of rows.keys()) { batch.push(key); last = key; }
+      if (batch.length >= 128) {
+        await this.ctx.storage.delete(batch);
+        batch = [];
+      }
+      if (rows.size < 32) break;
+      start = last + "\0";
+    }
+    if (batch.length) await this.ctx.storage.delete(batch);
   }
 
   async deleteSession(tokenHash) {
@@ -2335,6 +2362,7 @@ export class Registry {
         size,
         type: String(meta.type || "application/octet-stream").slice(0, 80),
         chunks: Number(meta.chunks) || 0,
+        received: 0,
         complete: false,
         createdAt: Date.now(),
         expiresAt: Date.now() + DEV_FILE_TTL_MS,
@@ -2346,16 +2374,26 @@ export class Registry {
 
   async fileChunk({ id, index, data }) {
     if (!FILE_ID_RE.test(String(id || ""))) return { error: "Invalid file." };
-    const meta = await this.ctx.storage.get("file:" + id);
-    if (!meta) return { error: "Upload not started.", status: 404 };
-    if (meta.complete) return { error: "Upload already finished." };
-    const i = Number(index);
-    if (!Number.isInteger(i) || i < 0 || i >= meta.chunks) return { error: "Invalid chunk index." };
-    if (typeof data !== "string" || data.length > DEV_FILE_CHUNK_B64_MAX) return { error: "Chunk too large.", status: 413 };
-    const expected = i === meta.chunks - 1 ? meta.size - DEV_FILE_CHUNK * i : DEV_FILE_CHUNK;
-    if (bytesFromB64(data).length !== expected) return { error: "Chunk size mismatch." };
-    await this.ctx.storage.put(this.chunkKey(id, i), data);
-    return { ok: true };
+    return await this.ctx.storage.transaction(async (txn) => {
+      const meta = await txn.get("file:" + id);
+      if (!meta) return { error: "Upload not started.", status: 404 };
+      if (meta.complete) return { error: "Upload already finished." };
+      const i = Number(index);
+      if (!Number.isInteger(i) || i < 0 || i >= meta.chunks) return { error: "Invalid chunk index." };
+      if (typeof data !== "string" || data.length > DEV_FILE_CHUNK_B64_MAX) return { error: "Chunk too large.", status: 413 };
+      const expected = i === meta.chunks - 1 ? meta.size - DEV_FILE_CHUNK * i : DEV_FILE_CHUNK;
+      if (bytesFromB64(data).length !== expected) return { error: "Chunk size mismatch." };
+      const key = this.chunkKey(id, i);
+      const already = await txn.get(key);
+      await txn.put(key, data);
+      // Count received chunks in the metadata so finishing a multi-GB file never
+      // has to list (and load) every stored chunk just to know they are all there.
+      if (already == null) {
+        meta.received = (Number(meta.received) || 0) + 1;
+        await txn.put("file:" + id, meta);
+      }
+      return { ok: true };
+    });
   }
 
   async fileFinish({ id }) {
@@ -2364,8 +2402,20 @@ export class Registry {
     const meta = await this.ctx.storage.get(key);
     if (!meta) return { error: "Upload not started." };
     if (!meta.complete) {
-      const rows = await this.ctx.storage.list({ prefix: "fchunk:" + id + ":" });
-      if (rows.size !== meta.chunks) return { error: "Some parts are missing. Upload the file again." };
+      let got = meta.received;
+      if (got == null) {
+        // Uploads started before the counter existed: count keys in small pages.
+        got = 0;
+        const prefix = "fchunk:" + id + ":";
+        let start = prefix;
+        while (true) {
+          const rows = await this.ctx.storage.list({ prefix, start, limit: 64 });
+          got += rows.size;
+          if (rows.size < 64) break;
+          start = [...rows.keys()].pop() + "\0";
+        }
+      }
+      if (Number(got) !== meta.chunks) return { error: "Some parts are missing. Upload the file again." };
       meta.complete = true;
       meta.completedAt = Date.now();
       await this.ctx.storage.put(key, meta);

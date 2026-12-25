@@ -60,14 +60,43 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   receipt is kept server-side. Senders read replies with their receipt or by
   signing in; opening a reply records when it was seen.
 - `admin` also has private temporary file storage in the `Registry` Durable
-  Object: up to 20 MB per file, 200 MB total, 30-day automatic expiry
-  (unfinished uploads are pruned after 1 day). Uploads are chunked; every
-  file endpoint requires the dev session. No other account can read or list
-  these files. This is not a backup service - do not store the only copy of
-  anything important.
+  Object: up to 4 GB per file and 4 GB total, 30-day automatic expiry
+  (unfinished uploads are pruned after 1 day). Chunks are stored base64
+  encoded inside the Durable Object, so 4 GB of raw files takes roughly 5.3 GB
+  of object storage. Cloudflare's own ceiling is 10 GB per SQLite-backed
+  Durable Object on the Workers Paid plan (5 GB for the whole account on
+  Free), and accounts/messages share this object; on the Free plan keep total
+  uploads to about 3.5 GB. Uploads are chunked; every file endpoint requires
+  the dev session. No other account can read or list these files. This is not
+  a backup service - do not store the only copy of anything important.
+  Deleting a file, a failed upload, and expiry all remove every chunk.
 - Uploads use 1 MB chunks, up to 3 in flight from the browser, with one retry
-  per chunk; downloads fetch the stored chunks in parallel (16 per Registry
-  call) and stream to the browser with live progress.
+  per chunk. If an upload fails, the browser asks the server to delete the
+  partial file so its reserved quota is released right away. Downloads are
+  streamed page by page (8 chunks per Registry call, with backpressure) so a
+  multi-GB file never has to fit in Worker memory. The browser shows live
+  progress and checks the byte count before reporting success. Files over
+  512 MB are streamed straight to disk where the File System Access API exists
+  (Chromium) and ask for confirmation before being buffered in memory
+  elsewhere (Firefox/Safari can hold a large Blob, but it costs RAM).
+- The File storage tab offers "Upload directly" and "Compress & upload". The
+  converter runs entirely in the browser: it picks many files, estimates a
+  ZIP size from a small sample, lets the owner rename the archive (the `.zip`
+  ending is added automatically and any typed `.zip`/`.rar` ending is
+  replaced), builds a real `.zip` (CRC32, Deflate, or Store when compression
+  would make an entry larger; UTF-8 names, 4 GB / 65535 entry limits), and
+  only uploads the archive when the owner presses "Save to cloud storage".
+  Files are read and compressed one at a time and finished bytes are moved
+  into Blobs as it goes, so memory stays near one file. With "Shrink photos
+  too" ticked (default), JPEG/PNG/WebP photos are resized to at most 2048 px
+  and re-saved as WebP when that is smaller; the archive entry is renamed to
+  `.webp` to match. HEIC, GIF and videos are left untouched, and an animated
+  WebP is flattened to its first frame if it is re-saved. Input is capped at
+  3 GB, 128 MB per added file and 2000 files. RAR archives cannot be created
+  here because RAR compression is proprietary WinRAR software; a `.rar` made
+  elsewhere can still be uploaded directly and stored as-is. Photos are often
+  already compressed, so the converter reports honestly when a plain ZIP saves
+  little.
 - Owner login log: every sign-in attempt for the username `admin` (success,
   wrong password, locked out, captcha failure) and every owner password
   change (success or failure) is recorded in the `Registry` Durable Object

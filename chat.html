@@ -1174,6 +1174,24 @@
   .dev-quota-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent1), var(--accent2)); transition: width .3s; }
   .dev-quota p { margin: 7px 0 0; font-size: 12.5px; color: var(--dim); }
   .dev-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .msg.ok { color: #8fe3b0; }
+  .dev-conv { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 14px 16px; margin-bottom: 14px; }
+  .dev-conv h3 { margin: 0 0 4px; font-size: 15px; }
+  .dev-conv-lead { margin: 0 0 10px; }
+  .dev-conv-files { font-size: 12.5px; color: var(--dim); margin: 2px 0 2px; overflow-wrap: anywhere; }
+  .dev-conv-opts { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 10px 0; }
+  .dev-conv-opt { border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+  .dev-conv-opt > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 14px; }
+  .dev-conv-opt.is-off { opacity: .78; }
+  .dev-conv-reco { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; border: 1px solid color-mix(in srgb, var(--accent2) 50%, var(--line)); background: color-mix(in srgb, var(--accent2) 8%, transparent); overflow-wrap: anywhere; }
+  .dev-conv-check { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 2px; font-size: 13.5px; line-height: 1.5; cursor: pointer; }
+  .dev-conv-check input { margin-top: 3px; accent-color: var(--accent2); flex: none; }
+  .dev-conv-name { margin-top: 12px; }
+  .dev-conv-name label { display: block; margin-bottom: 6px; }
+  .dev-conv-name-row { display: flex; align-items: center; gap: 8px; max-width: 540px; }
+  .dev-conv-name-row input { flex: 1; width: auto; min-width: 0; }
+  .dev-ext { font-size: 14px; color: var(--dim); font-weight: 600; flex: none; }
+  .dev-conv .dev-progress { max-width: 540px; }
   .dev-file-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
   .dev-file-meta { font-size: 12px; color: var(--dim); margin-top: 3px; }
   .dev-progress { height: 6px; border-radius: 999px; background: var(--panel); overflow: hidden; margin-top: 8px; }
@@ -1648,10 +1666,54 @@
         </div>
         <div class="dev-upload-row">
           <input type="file" id="dev-file-input" multiple hidden />
-          <button class="primary" id="dev-pick-file" type="button">Choose files to upload</button>
-          <span class="dev-note">Up to 20 MB per file. Files are private and removed automatically after 30 days.</span>
+          <button class="primary" id="dev-pick-file" type="button">Upload directly</button>
+          <button class="ghost" id="dev-open-conv" type="button">Compress &amp; upload</button>
+          <span class="dev-note">Up to 4 GB total and 4 GB per file. Private, auto-deleted after 30 days.</span>
         </div>
-        <p class="msg err" id="dev-file-msg" role="alert"></p>
+        <p class="msg" id="dev-file-msg" role="alert"></p>
+        <div id="dev-conv" class="dev-conv" hidden>
+          <h3>Compress files into an archive</h3>
+          <p class="dev-note dev-conv-lead">Runs in your browser. Nothing is uploaded until you press "Save to cloud storage".</p>
+          <input type="file" id="conv-input" multiple hidden />
+          <div class="dev-upload-row">
+            <button class="ghost" id="conv-pick" type="button">Choose files</button>
+            <span class="dev-note" id="conv-count">No files chosen.</span>
+            <span style="flex:1"></span>
+            <button class="ghost danger" id="conv-reset" type="button">Discard</button>
+          </div>
+          <div class="dev-conv-files" id="conv-files"></div>
+          <div class="dev-conv-opts" role="group" aria-label="Archive format">
+            <div class="dev-conv-opt">
+              <div><b>ZIP</b> <span class="dev-pill ok">Recommended</span></div>
+              <div class="dev-note">Deflate compression, or stored as-is when a file won't shrink. Saves as .zip.</div>
+            </div>
+            <div class="dev-conv-opt is-off" id="conv-rar">
+              <div><b>RAR</b> <span class="dev-pill">Not available</span></div>
+              <div class="dev-note">Only WinRAR's proprietary software can create RAR archives, so this site can't make a .rar for you. Upload a .rar you already made with "Upload directly", or use ZIP here.</div>
+            </div>
+          </div>
+          <label class="dev-conv-check" for="conv-photos">
+            <input type="checkbox" id="conv-photos" checked />
+            <span><b>Shrink photos too</b> &mdash; JPEG, PNG and WebP photos are resized to at most 2048 px and re-saved as WebP when that is smaller (slightly lower quality). HEIC, GIF and videos are kept as they are.</span>
+          </label>
+          <p class="dev-conv-reco" id="conv-reco" role="status">Choose files to see which format saves space.</p>
+          <div class="dev-conv-name">
+            <label for="conv-name">Archive name</label>
+            <div class="dev-conv-name-row">
+              <input type="text" id="conv-name" maxlength="100" autocomplete="off" spellcheck="false" placeholder="archive" />
+              <span class="dev-ext" id="conv-ext">.zip</span>
+            </div>
+            <p class="dev-note" style="margin:6px 0 0">Rename it however you like, before or after compressing. The .zip ending is added automatically.</p>
+          </div>
+          <div class="dev-actions">
+            <button class="primary" id="conv-build" type="button" disabled>Compress to ZIP</button>
+            <button class="primary" id="conv-save" type="button" disabled hidden>Save to cloud storage</button>
+            <span class="sp"></span>
+            <span class="dev-note" id="conv-msg" role="status"></span>
+          </div>
+          <div class="dev-progress" id="conv-progress" hidden><span id="conv-fill"></span></div>
+          <p class="msg err" id="conv-err" role="alert"></p>
+        </div>
         <div id="dev-upload-list" class="dev-list" style="margin-bottom:10px"></div>
         <div id="dev-file-list" class="dev-list" aria-live="polite"></div>
       </section>
@@ -2877,7 +2939,8 @@
     n = Number(n) || 0;
     if (n < 1024) return n + " B";
     if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
-    return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+    if (n < 1073741824) return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB";
+    return (n / 1073741824).toFixed(n < 10737418240 ? 2 : 1) + " GB";
   }
   var DEV_TYPE_LABEL = { bug: "Bug report", suggestion: "Suggestion", help: "Help question" };
   var DEV_STATUS_LABEL = { open: "Open", answered: "Answered", closed: "Closed" };
@@ -3158,8 +3221,25 @@
 
   async function downloadDevFile(f, btn, msg) {
     btn.disabled = true;
-    msg.textContent = "Starting download\u2026";
+    var writable = null;
     try {
+      // Very large files bypass browser memory: ask where to save (still inside
+      // the click's user activation) and stream the download straight to disk.
+      var huge = (Number(f.size) || 0) > 512 * 1024 * 1024;
+      if (huge && typeof window.showSaveFilePicker === "function") {
+        try {
+          var handle = await window.showSaveFilePicker({ suggestedName: f.name || "file" });
+          writable = await handle.createWritable();
+        } catch (pickErr) {
+          if (pickErr && pickErr.name === "AbortError") { msg.textContent = "Download cancelled."; return; }
+          writable = null;
+        }
+      }
+      if (huge && !writable && !window.confirm("This browser may not be able to save " + devBytes(Number(f.size) || 0) + " straight to disk, so the download could use a lot of memory. Continue anyway?")) {
+        msg.textContent = "Download cancelled.";
+        return;
+      }
+      msg.textContent = "Starting download\u2026";
       var res = await fetch(API_BASE + "/api/admin/files/download?id=" + encodeURIComponent(f.id), {
         headers: { authorization: "Bearer " + session.token },
       });
@@ -3177,17 +3257,33 @@
           var step = await reader.read();
           if (step.done) break;
           if (step.value && step.value.length) {
-            parts.push(step.value);
+            if (writable) await writable.write(step.value);
+            else parts.push(step.value);
             got += step.value.length;
             var secs = Math.max(0.05, (performance.now() - t0) / 1000);
             var pct = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
             msg.textContent = "Downloading " + devBytes(got) + (total ? " / " + devBytes(total) + " (" + pct + "%)" : "") + " \u00b7 " + devBytes(got / secs) + "/s";
           }
         }
+        if (total && got !== total) throw new Error("The download ended early (" + devBytes(got) + " of " + devBytes(total) + "). Try again.");
+        if (writable) {
+          await writable.close();
+          writable = null;
+          msg.textContent = "Saved " + devBytes(got) + " to disk.";
+          return;
+        }
         blob = new Blob(parts, { type: res.headers.get("content-type") || "application/octet-stream" });
       } else {
         msg.textContent = "Downloading\u2026";
         blob = await res.blob();
+        if (total && blob.size !== total) throw new Error("The download ended early (" + devBytes(blob.size) + " of " + devBytes(total) + "). Try again.");
+      }
+      if (writable) {
+        await writable.write(blob);
+        await writable.close();
+        writable = null;
+        msg.textContent = "Saved " + devBytes(blob.size) + " to disk.";
+        return;
       }
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
@@ -3199,6 +3295,7 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
       msg.textContent = "Downloaded " + devBytes(blob.size) + ".";
     } catch (err) {
+      if (writable) { try { await writable.abort(); } catch (e2) {} }
       msg.textContent = err.message || "Download failed.";
     } finally {
       btn.disabled = false;
@@ -3214,6 +3311,7 @@
     var files = Array.prototype.slice.call($("dev-file-input").files || []);
     if (!files.length || devUploading || !isDev()) return;
     devUploading = true;
+    updateConvUI();
     $("dev-file-msg").textContent = "";
     var host = $("dev-upload-list");
     for (var n = 0; n < files.length; n++) {
@@ -3237,6 +3335,7 @@
       }
     }
     devUploading = false;
+    updateConvUI();
     await loadDevFiles();
   });
 
@@ -3283,15 +3382,405 @@
         meta.textContent = devBytes(file.size) + " \u00b7 " + pct + "% \u00b7 " + devBytes(file.size / secs) + "/s";
       }
     }
-    var workers = [];
-    for (var w = 0; w < Math.min(3, chunks); w++) workers.push(worker());
-    await Promise.all(workers);
-    if (failure) throw failure;
-    await api("/api/admin/files/finish", { method: "POST", body: { id: begin.id } });
+    try {
+      var workers = [];
+      for (var w = 0; w < Math.min(3, chunks); w++) workers.push(worker());
+      await Promise.all(workers);
+      if (failure) throw failure;
+      await api("/api/admin/files/finish", { method: "POST", body: { id: begin.id } });
+    } catch (err) {
+      // Release the reserved quota for a failed upload so a big failed attempt
+      // never locks the storage out until it expires.
+      try { await api("/api/admin/files/delete", { method: "POST", body: { id: begin.id } }); } catch (e2) {}
+      throw err;
+    }
     var total = Math.max(0.05, (performance.now() - t0) / 1000);
     fill.style.width = "100%";
     meta.textContent = devBytes(file.size) + " \u00b7 uploaded in " + total.toFixed(1) + "s (" + devBytes(file.size / total) + "/s)";
   }
+
+  /* ----- archive converter (runs fully in the browser, real ZIP) ----- */
+  var CONV_MAX_TOTAL = 3 * 1024 * 1024 * 1024;
+  var CONV_MAX_FILE = 128 * 1024 * 1024;
+  var CONV_MAX_FILES = 2000;
+  var CONV_PHOTO_RE = /^image\/(jpeg|png|webp)$/i;
+  var convState = { files: [], archive: null, busy: false, seq: 0, timer: null };
+  var CONV_CRC_TABLE = null;
+
+  function convCrc32(u8) {
+    if (!CONV_CRC_TABLE) {
+      var table = new Uint32Array(256);
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+      CONV_CRC_TABLE = table;
+    }
+    var crc = 0xFFFFFFFF, t = CONV_CRC_TABLE;
+    for (var i = 0; i < u8.length; i++) crc = t[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  async function convDeflate(u8) {
+    if (typeof CompressionStream === "undefined") return null;
+    try {
+      var stream = new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) { return null; }
+  }
+
+  // Re-encode one photo as WebP (max 2048 px) and return the smaller blob, or
+  // null when the browser can't decode it (HEIC) or the result isn't smaller.
+  async function convShrinkImage(file) {
+    var bmp;
+    try { bmp = await createImageBitmap(file); } catch (e) { return null; }
+    try {
+      var max = 2048;
+      var scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      var w = Math.max(1, Math.round(bmp.width * scale));
+      var h = Math.max(1, Math.round(bmp.height * scale));
+      var blob = null;
+      if (typeof OffscreenCanvas !== "undefined") {
+        var oc = new OffscreenCanvas(w, h);
+        oc.getContext("2d").drawImage(bmp, 0, 0, w, h);
+        blob = await oc.convertToBlob({ type: "image/webp", quality: 0.82 });
+      } else {
+        var cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(bmp, 0, 0, w, h);
+        blob = await new Promise(function (res) { cv.toBlob(function (b) { res(b); }, "image/webp", 0.82); });
+      }
+      if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return null;
+      return blob;
+    } catch (e) {
+      return null;
+    } finally {
+      try { bmp.close(); } catch (e2) {}
+    }
+  }
+
+  function convCleanName(raw, fallback) {
+    var s = String(raw == null ? "" : raw).replace(/[\u0000-\u001f\u007f]/g, "").replace(/[\\/:*?"<>|]/g, "-").trim();
+    if (fallback) s = s.replace(/\.(zip|rar)$/i, "");
+    s = s.replace(/[. ]+$/g, "").trim();
+    if (s.length > 80) s = s.slice(0, 80).trim();
+    s = s || fallback || "archive";
+    // Windows refuses device names like CON, NUL or COM1 even when they carry an extension.
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(s)) s = "_" + s;
+    return s;
+  }
+
+  function convBaseName() { return convCleanName($("conv-name").value, true); }
+  function convArchiveName() { return convBaseName() + ".zip"; }
+
+  function convUniqueName(name, used) {
+    var clean = convCleanName(name, false);
+    if (!/\.[^.\/]+$/.test(clean)) clean = clean || "file";
+    var lower = clean.toLowerCase(), out = clean, n = 2;
+    while (used[lower]) {
+      var dot = clean.lastIndexOf(".");
+      out = (dot > 0 ? clean.slice(0, dot) : clean) + " (" + n + ")" + (dot > 0 ? clean.slice(dot) : "");
+      lower = out.toLowerCase();
+      n++;
+    }
+    used[lower] = true;
+    return out;
+  }
+
+  function convDosTime(d) { return ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((d.getSeconds() >> 1) & 31); }
+  function convDosDate(d) { return (((Math.max(1980, d.getFullYear()) - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31); }
+
+  // Writes a standard ZIP (local headers + central directory, Deflate or Store).
+  // Files are read and compressed one at a time, and finished bytes are moved
+  // into Blobs every 32 MB, so memory stays near one file instead of the whole set.
+  async function convBuildZip(items, shrink, onFile, onProgress) {
+    var enc = new TextEncoder();
+    var parts = [], blobs = [], pending = 0, central = [], used = {};
+    var offset = 0, now = new Date();
+    var dt = convDosTime(now), dd = convDosDate(now);
+    var canDeflate = typeof CompressionStream !== "undefined";
+    function push(u8) {
+      parts.push(u8);
+      pending += u8.length;
+      if (pending >= 32 * 1024 * 1024) {
+        blobs.push(new Blob(parts, { type: "application/zip" }));
+        parts = []; pending = 0;
+      }
+    }
+    for (var i = 0; i < items.length; i++) {
+      var f = items[i];
+      if (onFile) onFile(i, f);
+      var name = f.name || ("file-" + (i + 1));
+      var data = new Uint8Array(await f.arrayBuffer());
+      if (shrink && CONV_PHOTO_RE.test(f.type || "")) {
+        var small = await convShrinkImage(f);
+        if (small) {
+          data = new Uint8Array(await small.arrayBuffer());
+          name = name.replace(/\.[^.\/]+$/, "") + ".webp";
+        }
+      }
+      name = convUniqueName(name, used);
+      var crc = convCrc32(data);
+      var nameBytes = enc.encode(name);
+      if (nameBytes.length > 0xFFFF) throw new Error("The file name \u201c" + name + "\u201d is too long for ZIP.");
+      var method = 0, out = data;
+      if (canDeflate && data.length > 64) {
+        var z = await convDeflate(data);
+        if (z && z.length < data.length) { method = 8; out = z; }
+      }
+      if (data.length > 0xFFFFFFFF || offset + 30 + nameBytes.length + out.length > 0xFFFFFFFF) throw new Error("The archive would be larger than the 4 GB limit of the basic ZIP format. Remove some files.");
+      var lh = new Uint8Array(30 + nameBytes.length);
+      var lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, method, true);
+      lv.setUint16(10, dt, true);
+      lv.setUint16(12, dd, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, out.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      var ch = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, method, true);
+      cv.setUint16(12, dt, true);
+      cv.setUint16(14, dd, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, out.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      central.push(ch);
+      push(lh); push(out);
+      offset += lh.length + out.length;
+      data = null; out = null; // let the raw and compressed copies go before the next file
+      if (onProgress) onProgress(i + 1, items.length, offset);
+      await new Promise(function (res) { setTimeout(res, 0); });
+    }
+    if (items.length > 0xFFFF) throw new Error("Too many files for one ZIP archive (limit 65535).");
+    var cdStart = offset, cdSize = 0;
+    for (var c = 0; c < central.length; c++) { parts.push(central[c]); cdSize += central[c].length; }
+    if (cdSize > 0xFFFFFFFF || cdStart + cdSize > 0xFFFFFFFF) throw new Error("The archive would be larger than the 4 GB limit of the basic ZIP format. Remove some files.");
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, items.length, true);
+    ev.setUint16(10, items.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, cdStart, true);
+    parts.push(end);
+    return new Blob(blobs.concat(parts), { type: "application/zip" });
+  }
+
+  function convTotal() { return convState.files.reduce(function (a, f) { return a + (Number(f.size) || 0); }, 0); }
+
+  function updateConvUI() {
+    var busy = convState.busy;
+    $("conv-pick").disabled = busy;
+    $("conv-reset").disabled = busy || !convState.files.length;
+    $("conv-build").disabled = busy || !convState.files.length;
+    $("conv-save").hidden = !convState.archive;
+    $("conv-save").disabled = busy || !convState.archive;
+    $("conv-photos").disabled = busy;
+    $("conv-name").disabled = busy;
+    $("dev-open-conv").disabled = busy;
+    $("dev-pick-file").disabled = busy || devUploading;
+  }
+
+  function convRenderFiles() {
+    var files = convState.files;
+    $("conv-count").textContent = files.length ? files.length + " file" + (files.length === 1 ? "" : "s") + " \u00b7 " + devBytes(convTotal()) : "No files chosen.";
+    $("conv-files").textContent = files.length ? files.map(function (f) { return f.name + " (" + devBytes(f.size) + ")"; }).join(" \u00b7 ") : "";
+    $("conv-ext").textContent = ".zip";
+    updateConvUI();
+  }
+
+  // Estimate how well the chosen files compress by deflating a small sample.
+  async function convEstimate() {
+    var seq = ++convState.seq;
+    var files = convState.files.slice();
+    var shrink = $("conv-photos").checked;
+    var reco = $("conv-reco");
+    if (!files.length) { reco.textContent = "Choose files to see which format saves space."; return; }
+    var total = 0, photoBytes = 0, photoCount = 0, otherBytes = 0;
+    files.forEach(function (f) {
+      total += f.size;
+      if (CONV_PHOTO_RE.test(f.type || "")) { photoBytes += f.size; photoCount++; } else otherBytes += f.size;
+    });
+    var canDeflate = typeof CompressionStream !== "undefined";
+    if (!canDeflate) {
+      reco.textContent = "This browser can't deflate files, so ZIP will store them without shrinking (still saves them in one .zip). RAR can't be created here: only WinRAR makes .rar files.";
+      return;
+    }
+    reco.textContent = "Estimating how well these files compress\u2026";
+    var samples = files.filter(function (f) { return !/^image\//i.test(f.type || "") && f.size > 0; }).slice(0, 6);
+    var ratioSum = 0, ratioN = 0;
+    for (var i = 0; i < samples.length; i++) {
+      var f = samples[i];
+      try {
+        var piece = f.size <= 262144 ? f : new Blob([f.slice(0, 131072), f.slice(Math.floor(f.size / 2), Math.floor(f.size / 2) + 131072)]);
+        var raw = new Uint8Array(await piece.arrayBuffer());
+        var z = await convDeflate(raw);
+        if (z) { ratioSum += Math.min(1, z.length / Math.max(1, raw.length)); ratioN++; }
+      } catch (e) {}
+    }
+    if (seq !== convState.seq) return;
+    var ratio = ratioN ? ratioSum / ratioN : 1;
+    var estZip = otherBytes * ratio + photoBytes;
+    var pct = total ? Math.max(0, Math.round((1 - estZip / total) * 100)) : 0;
+    var otherPct = otherBytes ? Math.max(0, Math.round((1 - ratio) * 100)) : 0;
+    var bits = [];
+    if (shrink && photoCount) {
+      bits.push("ZIP with \u201cShrink photos\u201d on: " + photoCount + " photo" + (photoCount === 1 ? "" : "s") + " will be re-saved smaller as WebP (up to 2048 px); the exact size is shown after compressing.");
+      if (otherBytes) bits.push("The other files should compress by about " + otherPct + "% (estimated from a sample).");
+    } else if (photoCount && !otherBytes) {
+      bits.push("These are photos, which are usually already compressed, so a plain ZIP would save only about " + pct + "% (estimated). Tick \u201cShrink photos too\u201d to make JPEG/PNG photos much smaller.");
+    } else {
+      bits.push("Estimated ZIP size: about " + devBytes(estZip) + " of " + devBytes(total) + " (" + pct + "% smaller). " + (pct < 3 ? "These files barely compress, so the ZIP will be close to the original size \u2014 ticking \u201cShrink photos too\u201d can save much more on photos." : "ZIP is the best choice here."));
+    }
+    bits.push("RAR is not offered because only WinRAR's proprietary software can create .rar files; this converter makes a real .zip.");
+    reco.textContent = bits.join(" ");
+  }
+
+  function convAddFiles(list) {
+    var incoming = Array.prototype.slice.call(list || []);
+    if (!incoming.length) return;
+    var errs = [], total = convTotal();
+    incoming.forEach(function (f) {
+      if (convState.files.length >= CONV_MAX_FILES) { errs.push(f.name + ": more than " + CONV_MAX_FILES + " files in one archive"); return; }
+      if (!f.size) { errs.push(f.name + ": empty file"); return; }
+      if (f.size > CONV_MAX_FILE) { errs.push(f.name + ": larger than " + devBytes(CONV_MAX_FILE) + " (upload it directly instead)"); return; }
+      if (total + f.size > CONV_MAX_TOTAL) { errs.push(f.name + ": the archive input is limited to " + devBytes(CONV_MAX_TOTAL)); return; }
+      convState.files.push(f);
+      total += f.size;
+    });
+    $("conv-err").textContent = errs.length ? "Skipped " + errs.join("; ") + "." : "";
+    convState.archive = null;
+    $("conv-progress").hidden = true;
+    $("conv-msg").textContent = "";
+    if (convState.files.length && !$("conv-name").value.trim()) {
+      var d = new Date();
+      var stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      $("conv-name").value = (/^image\//i.test(convState.files[0].type || "") ? "photos-" : "archive-") + stamp;
+    }
+    convRenderFiles();
+    clearTimeout(convState.timer);
+    convState.timer = setTimeout(convEstimate, 40);
+  }
+
+  function convReset(keepOpen) {
+    convState.files = [];
+    convState.archive = null;
+    convState.seq++;
+    clearTimeout(convState.timer);
+    $("conv-input").value = "";
+    $("conv-err").textContent = "";
+    $("conv-msg").textContent = "";
+    $("conv-progress").hidden = true;
+    $("conv-fill").style.width = "0%";
+    $("conv-reco").textContent = "Choose files to see which format saves space.";
+    convRenderFiles();
+    if (!keepOpen) $("dev-conv").hidden = true;
+  }
+
+  async function convBuild() {
+    if (convState.busy || devUploading || !convState.files.length || !isDev()) return;
+    convState.busy = true;
+    $("conv-err").textContent = "";
+    $("conv-progress").hidden = false;
+    $("conv-fill").style.width = "0%";
+    $("conv-save").hidden = true;
+    $("conv-msg").textContent = "Preparing\u2026";
+    updateConvUI();
+    try {
+      var shrink = $("conv-photos").checked;
+      var files = convState.files.slice();
+      var totalIn = convTotal(), t0 = performance.now();
+      var blob = await convBuildZip(files, shrink, function (i, f) {
+        $("conv-msg").textContent = "Compressing " + (i + 1) + " of " + files.length + " \u00b7 " + f.name;
+      }, function (done, all, outBytes) {
+        $("conv-fill").style.width = Math.min(99, Math.round((done / all) * 100)) + "%";
+        $("conv-msg").textContent = "Compressing " + done + " of " + all + " (" + devBytes(outBytes) + " so far)\u2026";
+      });
+      var secs = Math.max(0.1, (performance.now() - t0) / 1000);
+      var saved = totalIn - blob.size;
+      convState.archive = blob;
+      $("conv-fill").style.width = "100%";
+      $("conv-msg").textContent = "Compressed " + devBytes(totalIn) + " \u2192 " + devBytes(blob.size) + (saved > 0 ? " (saved " + devBytes(saved) + ", " + Math.round((saved / Math.max(1, totalIn)) * 100) + "%)" : " (no size saving)") + " in " + secs.toFixed(1) + "s. Rename it if you like, then press \u201cSave to cloud storage\u201d.";
+    } catch (err) {
+      convState.archive = null;
+      $("conv-msg").textContent = "";
+      $("conv-err").textContent = /memory|allocat/i.test(String(err && err.message)) ? "This browser ran out of memory building the archive. Try fewer or smaller files, or upload the big ones directly." : (err.message || "Couldn't build the archive.");
+    }
+    convState.busy = false;
+    convRenderFiles();
+  }
+
+  async function convSave() {
+    if (convState.busy || devUploading || !convState.archive || !isDev()) return;
+    $("conv-name").value = convBaseName();
+    var name = convArchiveName();
+    convState.busy = true;
+    devUploading = true;
+    $("conv-err").textContent = "";
+    $("conv-progress").hidden = false;
+    $("conv-fill").style.width = "0%";
+    $("conv-msg").textContent = "Uploading " + name + " (" + devBytes(convState.archive.size) + ")\u2026";
+    updateConvUI();
+    var file = new File([convState.archive], name, { type: "application/zip" });
+    try {
+      await uploadDevFile(file, $("conv-fill"), $("conv-msg"));
+      $("conv-msg").textContent = "Saved " + name + " (" + devBytes(file.size) + ") to cloud storage. It auto-deletes in 30 days.";
+      convState.archive = null;
+      convState.files = [];
+      $("conv-input").value = "";
+      $("conv-name").value = "";
+      $("conv-reco").textContent = "Choose files to see which format saves space.";
+      await loadDevFiles();
+    } catch (err) {
+      $("conv-msg").textContent = "";
+      $("conv-err").textContent = err.message || "Upload failed. Your archive is still here \u2014 try saving it again.";
+    }
+    devUploading = false;
+    convState.busy = false;
+    convRenderFiles();
+  }
+
+  $("dev-open-conv").addEventListener("click", function () {
+    var panel = $("dev-conv");
+    panel.hidden = false;
+    convRenderFiles();
+    if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    $("conv-pick").focus();
+  });
+  $("conv-pick").addEventListener("click", function () {
+    if (convState.busy) return;
+    $("conv-input").value = "";
+    $("conv-input").click();
+  });
+  $("conv-input").addEventListener("change", function () {
+    convAddFiles($("conv-input").files);
+    $("conv-input").value = "";
+  });
+  $("conv-reset").addEventListener("click", function () { if (!convState.busy) convReset(true); });
+  $("conv-photos").addEventListener("change", function () {
+    if (convState.archive) { convState.archive = null; $("conv-msg").textContent = ""; $("conv-save").hidden = true; }
+    updateConvUI();
+    convEstimate();
+  });
+  $("conv-name").addEventListener("input", function () { $("conv-ext").textContent = ".zip"; });
+  $("conv-name").addEventListener("blur", function () { $("conv-name").value = convBaseName(); });
+  $("conv-build").addEventListener("click", convBuild);
+  $("conv-save").addEventListener("click", convSave);
 
   /* ----- login log (admin only) ----- */
   function devLocation(e) {

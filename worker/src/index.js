@@ -15,6 +15,11 @@ const PBKDF2_ITERATIONS = 100000;
 const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 const MSG_RATE_COUNT = 20;
 const MSG_RATE_WINDOW = 10000;
+// Call signaling is relayed only (never stored) and needs a little more room
+// than chat messages because ICE candidates arrive in bursts.
+const CALL_RATE_COUNT = 400;
+const CALL_RATE_WINDOW = 10000;
+const CALL_ACTIONS = new Set(["ring", "accept", "decline", "busy", "offer", "answer", "ice", "media", "leave", "end"]);
 const MAX_ATTEMPTS = 10;
 const ATTEMPT_WINDOW_MS = 60000;
 const ONLINE_WINDOW_MS = 75000;
@@ -543,6 +548,59 @@ async function handleWsTicket(request, env) {
   return json({ ticket });
 }
 
+// Live "inbox" channel: friend requests and their answers are pushed here in
+// real time (the Registry Durable Object holds the sockets; nothing is stored).
+async function handleInbox(request, env) {
+  if (request.headers.get("Upgrade") !== "websocket") {
+    return new Response("Expected a WebSocket upgrade", { status: 426 });
+  }
+  const origin = request.headers.get("Origin");
+  if (origin && !allowedOrigin(request, env)) return new Response("Bad origin", { status: 403 });
+  const url = new URL(request.url);
+  const ticket = url.searchParams.get("ticket") || "";
+  const session = ticket ? await callRegistry(env, "consumeTicket", { ticketHash: await sha256(ticket) }) : null;
+  const me = session && session.user;
+  if (!me) return new Response("Unauthorized", { status: 401 });
+  const headers = new Headers(request.headers);
+  for (const key of [...headers.keys()]) {
+    if (key.toLowerCase().startsWith("x-")) headers.delete(key);
+  }
+  headers.set("X-User-Code", me.code);
+  return registry(env).fetch(new Request("https://registry/inbox", { headers, method: "GET" }));
+}
+
+function safeEqualText(a, b) {
+  const ea = new TextEncoder().encode(String(a || ""));
+  const eb = new TextEncoder().encode(String(b || ""));
+  if (ea.length !== eb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ea.length; i++) diff |= ea[i] ^ eb[i];
+  return diff === 0;
+}
+
+// One-shot owner-only wipe: clears every account, session, contact, group and
+// tracked chat room. Requires a long random ADMIN_TOKEN secret.
+async function handleAdminReset(request, env) {
+  const expected = env.ADMIN_TOKEN || "";
+  if (expected.length < 24) return json({ error: "Not found." }, 404);
+  if (!safeEqualText(request.headers.get("X-Admin-Token") || "", expected)) {
+    return json({ error: "Forbidden." }, 403);
+  }
+  const listed = await callRegistry(env, "listRooms");
+  let rooms = 0;
+  for (const roomId of listed.rooms || []) {
+    try {
+      const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(roomId));
+      const r = await stub.fetch("https://room/wipe", { method: "POST", headers: { "X-Wipe": "1" } });
+      if (r.ok) rooms++;
+    } catch {
+      // keep wiping the rest
+    }
+  }
+  const done = await callRegistry(env, "wipeAll");
+  return json({ ok: !!done.ok, rooms: rooms });
+}
+
 async function handleWs(request, env) {
   const url = new URL(request.url);
   if (request.headers.get("Upgrade") !== "websocket") {
@@ -597,6 +655,8 @@ async function handleWs(request, env) {
   headers.set("X-Room-Id", roomId);
   const forwarded = new Request(request.url, { headers });
 
+  // Remember which rooms exist so the owner wipe can clear their contents too.
+  await callRegistry(env, "trackRoom", { roomId });
   const room = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(roomId));
   return room.fetch(forwarded);
 }
@@ -734,6 +794,11 @@ export default {
         const res = await handleChangePassword(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/admin/reset" && request.method === "POST") {
+        const res = await handleAdminReset(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/inbox") return await handleInbox(request, env);
       if (url.pathname === "/ws") return await handleWs(request, env);
       if (url.pathname === "/health") return new Response("ok");
       return new Response("Afterburner chat worker. Endpoints: /api/register, /api/login, /api/me, /api/group, /ws", {
@@ -760,13 +825,52 @@ export class Registry {
     this.env = env;
   }
 
+  notifyInbox(code, payload) {
+    if (!code) return;
+    let data;
+    try { data = JSON.stringify(payload); } catch { return; }
+    for (const ws of this.ctx.getWebSockets(String(code))) {
+      try { ws.send(data); } catch { /* socket already gone */ }
+    }
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (raw === "ping") {
+      try { ws.send("pong"); } catch { /* gone */ }
+    }
+  }
+
+  async webSocketClose(ws, code, reason) {
+    try { ws.close(code, reason); } catch { /* already closed */ }
+  }
+
+  async webSocketError(ws) {
+    try { ws.close(1011, "error"); } catch { /* already closed */ }
+  }
+
   async fetch(request) {
+    const reqUrl = new URL(request.url);
+    if (reqUrl.pathname === "/inbox") {
+      const code = request.headers.get("X-User-Code") || "";
+      if (request.headers.get("Upgrade") !== "websocket" || !code) {
+        return new Response("Expected a WebSocket upgrade", { status: 426 });
+      }
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.serializeAttachment({ code });
+      this.ctx.acceptWebSocket(server, [code]);
+      try { server.send(JSON.stringify({ type: "hello" })); } catch { /* gone */ }
+      return new Response(null, { status: 101, webSocket: client });
+    }
     if ((await this.ctx.storage.getAlarm()) === null) {
       await this.ctx.storage.setAlarm(Date.now() + 3600 * 1000);
     }
     const { op, ...data } = await request.json();
     try {
       switch (op) {
+        case "trackRoom": return json(await this.trackRoom(data));
+        case "listRooms": return json(await this.listRooms());
+        case "wipeAll": return json(await this.wipeAll());
         case "createUser": return json(await this.createUser(data));
         case "getUser": return json(await this.getUser(data.usernameLower));
         case "getByCode": return json(await this.getByCode(data.code));
@@ -814,6 +918,25 @@ export class Registry {
     } catch {
       return json({ error: "registry error" }, 500);
     }
+  }
+
+  async trackRoom({ roomId }) {
+    if (!roomId) return { ok: false };
+    await this.ctx.storage.put("room:" + roomId, Date.now());
+    return { ok: true };
+  }
+
+  async listRooms() {
+    const rows = await this.ctx.storage.list({ prefix: "room:" });
+    return { rooms: [...rows.keys()].map((k) => k.slice("room:".length)) };
+  }
+
+  async wipeAll() {
+    for (const ws of this.ctx.getWebSockets()) {
+      try { ws.close(4000, "reset"); } catch { /* gone */ }
+    }
+    await this.ctx.storage.deleteAll();
+    return { ok: true };
   }
 
   async allocateCode() {
@@ -1169,6 +1292,14 @@ export class Registry {
     if (c && c.status === "pending") return { status: "pending", requestedBy: c.requestedBy };
     const [a, b] = [from, to].sort();
     await this.ctx.storage.put(key, { a, b, status: "pending", requestedBy: from, at: Date.now() });
+    const sender = await this.getUserByCode(from);
+    this.notifyInbox(to, {
+      type: "request",
+      code: from,
+      username: (sender && sender.username) || "",
+      avatar: (sender && sender.avatar) || "",
+      at: Date.now(),
+    });
     return { status: "pending", requestedBy: from };
   }
 
@@ -1180,6 +1311,14 @@ export class Registry {
     c.status = "approved";
     c.approvedAt = Date.now();
     await this.ctx.storage.put(key, c);
+    const approver = await this.getUserByCode(me);
+    this.notifyInbox(c.requestedBy, {
+      type: "approved",
+      code: me,
+      username: (approver && approver.username) || "",
+      avatar: (approver && approver.avatar) || "",
+      at: Date.now(),
+    });
     return { status: "approved" };
   }
 
@@ -1188,6 +1327,13 @@ export class Registry {
     const c = await this.ctx.storage.get(key);
     if (!c || c.status !== "pending" || c.requestedBy === me) return { error: "No pending request." };
     await this.ctx.storage.delete(key);
+    const denier = await this.getUserByCode(me);
+    this.notifyInbox(c.requestedBy, {
+      type: "denied",
+      code: me,
+      username: (denier && denier.username) || "",
+      at: Date.now(),
+    });
     return { status: "denied" };
   }
 
@@ -1346,6 +1492,7 @@ export class ChatRoom {
     this.ctx = ctx;
     this.env = env;
     this.rate = new Map(); // socket -> recent message timestamps
+    this.callRate = new Map(); // socket -> recent call-signal timestamps
     this.typingAt = new Map(); // socket -> last typing broadcast
     this.settingsCache = new Map(); // code -> { s, at } for privacy settings
   }
@@ -1416,6 +1563,17 @@ export class ChatRoom {
     // make sure the daily prune actually starts (the alarm re-arms itself after that)
     if ((await this.ctx.storage.getAlarm()) === null) {
       await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000);
+    }
+    if (request.headers.get("X-Wipe")) {
+      for (const sock of this.ctx.getWebSockets()) {
+        try { sock.close(4000, "reset"); } catch { /* gone */ }
+      }
+      await this.ctx.storage.deleteAll();
+      this.rate.clear();
+      this.callRate.clear();
+      this.typingAt.clear();
+      this.settingsCache.clear();
+      return new Response("ok");
     }
     const kickCode = request.headers.get("X-Kick-Code");
     if (kickCode) {
@@ -1609,6 +1767,66 @@ export class ChatRoom {
       }
     }
 
+    // Voice/video call signaling: relayed live between sockets in this room,
+    // never written to storage. The sender identity comes from the socket
+    // attachment, so a client cannot claim to be someone else.
+    if (msg.type === "call") {
+      const action = String(msg.action || "");
+      const callId = String(msg.callId || "");
+      if (!CALL_ACTIONS.has(action) || !/^[A-Za-z0-9_-]{8,64}$/.test(callId) || !attachment.code) return;
+      const now = Date.now();
+      const recent = (this.callRate.get(ws) || []).filter((t) => now - t < CALL_RATE_WINDOW);
+      if (recent.length >= CALL_RATE_COUNT) return;
+      recent.push(now);
+      this.callRate.set(ws, recent);
+      const out = {
+        type: "call",
+        action,
+        callId,
+        from: attachment.code,
+        fromName: attachment.name || "anon",
+        fromAvatar: attachment.avatar || "",
+      };
+      const to = String(msg.to || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+      if (to) out.to = to;
+      if (action === "ring") out.kind = msg.kind === "video" ? "video" : "voice";
+      if (action === "offer" || action === "answer") {
+        if (typeof msg.sdp !== "string" || msg.sdp.length < 10 || msg.sdp.length > 30000) return;
+        out.sdp = msg.sdp;
+      }
+      if (action === "ice") {
+        const c = msg.candidate;
+        if (!c || typeof c !== "object" || typeof c.candidate !== "string") return;
+        if (c.candidate.length > 1000) return;
+        out.candidate = {
+          candidate: c.candidate,
+          sdpMid: c.sdpMid == null ? null : String(c.sdpMid).slice(0, 32),
+          sdpMLineIndex: Number.isFinite(Number(c.sdpMLineIndex)) ? Number(c.sdpMLineIndex) : 0,
+        };
+        if (typeof c.usernameFragment === "string") out.candidate.usernameFragment = c.usernameFragment.slice(0, 256);
+      }
+      if (action === "media") {
+        out.mic = msg.mic !== false;
+        out.cam = msg.cam !== false;
+      }
+      const data = JSON.stringify(out);
+      if (to) {
+        for (const sock of this.ctx.getWebSockets()) {
+          if (sock === ws) continue;
+          const a = sock.deserializeAttachment() || {};
+          if (a.code !== to) continue;
+          try {
+            sock.send(data);
+          } catch {
+            // socket already gone
+          }
+        }
+      } else {
+        this.broadcastExcept(ws, out);
+      }
+      return;
+    }
+
     if (msg.type === "clear") {
       if (attachment.peer) {
         const status = await this.pairStatus(attachment.code, attachment.peer);
@@ -1748,6 +1966,7 @@ export class ChatRoom {
 
   async webSocketClose(ws) {
     this.rate.delete(ws);
+    this.callRate.delete(ws);
     this.typingAt.delete(ws);
     try {
       const a = ws.deserializeAttachment() || {};

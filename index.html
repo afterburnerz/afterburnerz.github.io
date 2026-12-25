@@ -138,12 +138,7 @@
   html.js .stage { height: 140svh; }
   .stage__pin {
     position: sticky; top: 0; height: 100svh;
-    overflow: hidden; background: var(--ink);
-  }
-  .stage__pin::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26vh; z-index: 2;
-    pointer-events: none;
-    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ink) 82%, transparent));
+    overflow: hidden;
   }
   .aurora { position: absolute; inset: -12%; pointer-events: none; opacity: .85; }
   .aurora i {
@@ -173,12 +168,6 @@
   .streak.flame { background: linear-gradient(90deg, transparent, #ff9a4daa, transparent); }
   @keyframes fly { from { transform: translateX(115vw); } to { transform: translateX(-25vw); } }
 
-  @keyframes glowPulse {
-    0%, 100% { opacity: .85; transform: scale(1); }
-    50% { opacity: 1; transform: scale(1.03); }
-  }
-  .aurora { position: absolute; inset: -12%; pointer-events: none; opacity: .85; animation: glowPulse 8s ease-in-out infinite; }
-
   .backdrop {
     position: absolute; inset: 0; display: grid; place-items: center;
     pointer-events: none; overflow: hidden;
@@ -191,13 +180,6 @@
   .backdrop img {
     width: min(900px, 122vw); height: auto; opacity: .5;
     transform-origin: 50% 55%;
-    filter: drop-shadow(0 0 30px #7cc0ff44) drop-shadow(0 0 50px #ff9a4d33);
-  }
-  .jet-glow {
-    position: absolute; inset: 0; pointer-events: none; opacity: 0;
-    background: radial-gradient(600px 300px at 50% 50%, #7cc0ff22, transparent 60%);
-    animation: glowPulse 6s ease-in-out infinite;
-    will-change: opacity;
   }
   .vignette {
     position: absolute; inset: 0; pointer-events: none; opacity: 0;
@@ -579,7 +561,6 @@
       <div class="backdrop" id="backdrop" aria-hidden="true">
         <img src="jet-hero.png" alt="" />
       </div>
-      <div class="jet-glow" id="jet-glow" aria-hidden="true"></div>
       <div class="vignette" id="vignette" aria-hidden="true"></div>
       <div class="intro" id="intro">
         <div class="portrait" aria-hidden="true">
@@ -920,7 +901,6 @@
   var backdropImg = document.querySelector("#backdrop img");
   var vignette = document.getElementById("vignette");
   var aurora = document.getElementById("aurora");
-  var jetGlow = document.getElementById("jet-glow");
   var heroMid = (letters.length - 1) / 2;
 
   driveLinear(stage, function (p) {
@@ -937,8 +917,6 @@
     fade = fade * fade * (3 - 2 * fade);
     backdropImg.style.transform = "translate3d(0," + (z * -2).toFixed(2) + "vh,0) scale(" + (1 + z * 0.34) + ")";
     backdropImg.style.opacity = String(0.5 * fade);
-    jetGlow.style.opacity = String((0.3 + z * 0.5) * fade);
-    jetGlow.style.transform = "scale(" + (1 + z * 0.3) + ")";
     vignette.style.opacity = String(z * 0.9);
     streaksBox.style.transform = "scaleX(" + (1 + z * 1.4) + ")";
     streaksBox.style.opacity = String((0.3 + z * 0.55) * fade);

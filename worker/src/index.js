@@ -17,6 +17,59 @@ const MSG_RATE_COUNT = 20;
 const MSG_RATE_WINDOW = 10000;
 const MAX_ATTEMPTS = 10;
 const ATTEMPT_WINDOW_MS = 60000;
+const ONLINE_WINDOW_MS = 75000;
+const SESSION_TOUCH_MS = 5 * 60 * 1000;
+const VISIBILITY = ["everyone", "contacts", "nobody"];
+const PRIVACY_FIELDS = ["lastSeen", "online", "profilePhoto", "about"];
+
+function defaultSettings() {
+  return {
+    privacy: { lastSeen: "everyone", online: "everyone", profilePhoto: "everyone", about: "everyone" },
+    readReceipts: true,
+  };
+}
+
+function normalizeSettings(raw) {
+  const out = defaultSettings();
+  if (!raw || typeof raw !== "object") return out;
+  if (raw.privacy && typeof raw.privacy === "object") {
+    for (const f of PRIVACY_FIELDS) if (VISIBILITY.includes(raw.privacy[f])) out.privacy[f] = raw.privacy[f];
+  }
+  if (typeof raw.readReceipts === "boolean") out.readReceipts = raw.readReceipts;
+  return out;
+}
+
+// Strict allowlist: unknown keys or bad values reject the whole patch.
+function sanitizeSettingsPatch(patch) {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) return { error: "Invalid settings." };
+  const keys = Object.keys(patch);
+  if (keys.some((k) => k !== "privacy" && k !== "readReceipts")) return { error: "Unknown setting." };
+  const out = {};
+  if (patch.readReceipts !== undefined) {
+    if (typeof patch.readReceipts !== "boolean") return { error: "Invalid setting value." };
+    out.readReceipts = patch.readReceipts;
+  }
+  if (patch.privacy !== undefined) {
+    if (!patch.privacy || typeof patch.privacy !== "object" || Array.isArray(patch.privacy)) return { error: "Invalid privacy settings." };
+    const pk = Object.keys(patch.privacy);
+    if (pk.some((k) => !PRIVACY_FIELDS.includes(k))) return { error: "Unknown privacy setting." };
+    out.privacy = {};
+    for (const k of pk) {
+      if (!VISIBILITY.includes(patch.privacy[k])) return { error: "Invalid visibility value." };
+      out.privacy[k] = patch.privacy[k];
+    }
+  }
+  return { value: out };
+}
+
+// Coarse device label only - the raw User-Agent header is never stored.
+function deviceLabel(ua) {
+  ua = String(ua || "");
+  if (!ua) return "Unknown device";
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Unknown OS";
+  return browser + " on " + os;
+}
 
 const enc = new TextEncoder();
 
@@ -211,6 +264,7 @@ async function handleRegister(request, env) {
     tokenHash: await sha256(token),
     user: created.user,
     expiresAt: Date.now() + SESSION_TTL_MS,
+    ua: request.headers.get("User-Agent") || "",
   });
   return json({ user: created.user, token });
 }
@@ -249,6 +303,7 @@ async function handleLogin(request, env) {
     tokenHash: await sha256(token),
     user: publicUser(user),
     expiresAt: Date.now() + SESSION_TTL_MS,
+    ua: request.headers.get("User-Agent") || "",
   });
   return json({ user: publicUser(user), token });
 }
@@ -256,10 +311,56 @@ async function handleLogin(request, env) {
 async function handleMe(request, env) {
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
-  const p = await callRegistry(env, "getProfile", { code: me.code });
-  const user = p.user || { code: me.code, username: me.username };
-  const blocked = await callRegistry(env, "getBlocked", { code: me.code });
-  return json({ user: { code: user.code, username: user.username, bio: user.bio || "", avatar: user.avatar || "", blocked: blocked.blocked || [] } });
+  const p = await callRegistry(env, "getMe", { code: me.code });
+  if (!p.user) return json({ error: "Not logged in." }, 401);
+  return json({ user: p.user });
+}
+
+async function handleGetSettings(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const r = await callRegistry(env, "getSettings", { code: me.code });
+  return json({ settings: r.settings });
+}
+
+async function handleUpdateSettings(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const r = await callRegistry(env, "updateSettings", { code: me.code, patch: body });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true, settings: r.settings });
+}
+
+async function handleSessions(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const token = bearerToken(request);
+  const r = await callRegistry(env, "listSessions", { tokenHash: await sha256(token) });
+  return json({ sessions: r.sessions || [] });
+}
+
+async function handleSessionRevoke(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const token = bearerToken(request);
+  const r = await callRegistry(env, "revokeSession", {
+    tokenHash: await sha256(token),
+    id: body.id,
+    others: body.others === true,
+  });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true, revoked: r.revoked || 0 });
+}
+
+async function handleHeartbeat(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  await callRegistry(env, "setPresence", { code: me.code });
+  return json({ ok: true, at: Date.now() });
 }
 
 async function handleCreateGroup(request, env) {
@@ -312,17 +413,9 @@ async function handleUserLookup(request, env) {
   const url = new URL(request.url);
   const code = normalizeCode(url.searchParams.get("code"));
   if (code.length !== 6) return json({ error: "Invalid code." }, 400);
-  const found = await callRegistry(env, "getByCode", { code });
-  if (!found.user) return json({ error: "No user with that code." }, 404);
-  return json({
-    user: {
-      code: found.user.code,
-      username: found.user.username,
-      bio: found.user.bio || "",
-      avatar: found.user.avatar || "",
-      publicKey: found.user.publicKey || null,
-    },
-  });
+  const prof = await callRegistry(env, "getPublicProfile", { viewer: me.code, code });
+  if (!prof.user) return json({ error: "No user with that code." }, 404);
+  return json({ user: prof.user });
 }
 
 async function handleSetKey(request, env) {
@@ -609,6 +702,26 @@ export default {
           .filter((g) => g.preview && g.url);
         return json({ gifs }, 200, cors);
       }
+      if (url.pathname === "/api/settings" && request.method === "GET") {
+        const res = await handleGetSettings(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/settings" && request.method === "POST") {
+        const res = await handleUpdateSettings(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/sessions" && request.method === "GET") {
+        const res = await handleSessions(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/sessions/revoke" && request.method === "POST") {
+        const res = await handleSessionRevoke(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/heartbeat" && request.method === "POST") {
+        const res = await handleHeartbeat(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/api/logout" && request.method === "POST") {
         const res = await handleLogout(request, env);
         return addCors(res, cors);
@@ -689,6 +802,13 @@ export class Registry {
         case "listMembers": return json(await this.listMembers(data));
         case "removeMember": return json(await this.removeMember(data));
         case "isRemoved": return json(await this.isRemoved(data));
+        case "isApprovedContact": return json({ approved: await this.isApprovedContact(data.a, data.b) });
+        case "getMe": return json(await this.getMe(data));
+        case "getPublicProfile": return json(await this.getPublicProfile(data));
+        case "getSettings": return json(await this.getSettings(data));
+        case "updateSettings": return json(await this.updateSettings(data));
+        case "listSessions": return json(await this.listSessions(data));
+        case "revokeSession": return json(await this.revokeSession(data));
         default: return json({ error: "unknown op" }, 400);
       }
     } catch {
@@ -733,19 +853,80 @@ export class Registry {
     return { user: (await this.ctx.storage.get("user:" + lower)) || null };
   }
 
-  async createSession({ tokenHash, user, expiresAt }) {
-    await this.ctx.storage.put("session:" + tokenHash, { user, expiresAt });
+  async createSession({ tokenHash, user, expiresAt, ua }) {
+    const now = Date.now();
+    await this.ctx.storage.put("session:" + tokenHash, {
+      user,
+      expiresAt,
+      createdAt: now,
+      lastUsedAt: now,
+      device: deviceLabel(ua),
+    });
     return { ok: true };
   }
 
   async getSession(tokenHash) {
-    const s = await this.ctx.storage.get("session:" + tokenHash);
+    const key = "session:" + tokenHash;
+    const s = await this.ctx.storage.get(key);
     if (!s) return { user: null };
     if (s.expiresAt < Date.now()) {
-      await this.ctx.storage.delete("session:" + tokenHash);
+      await this.ctx.storage.delete(key);
       return { user: null };
     }
+    const now = Date.now();
+    if (!s.lastUsedAt || now - s.lastUsedAt > SESSION_TOUCH_MS) {
+      s.lastUsedAt = now;
+      await this.ctx.storage.put(key, s);
+    }
     return { user: s.user };
+  }
+
+  async sessionId(tokenHash) {
+    return (await sha256("sid:" + tokenHash)).slice(0, 16);
+  }
+
+  async listSessions({ tokenHash }) {
+    const current = await this.ctx.storage.get("session:" + tokenHash);
+    if (!current || !current.user) return { sessions: [] };
+    const code = current.user.code;
+    const currentId = await this.sessionId(tokenHash);
+    const rows = await this.ctx.storage.list({ prefix: "session:" });
+    const now = Date.now();
+    const sessions = [];
+    for (const [key, s] of rows) {
+      if (!s || !s.user || s.user.code !== code || s.expiresAt < now) continue;
+      const id = await this.sessionId(key.slice("session:".length));
+      sessions.push({
+        id,
+        current: id === currentId,
+        createdAt: s.createdAt || null,
+        lastUsedAt: s.lastUsedAt || (s.expiresAt ? s.expiresAt - SESSION_TTL_MS : null),
+        device: s.device || "Unknown device",
+      });
+    }
+    sessions.sort((a, b) => Number(b.current) - Number(a.current) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+    return { sessions };
+  }
+
+  // Ends other sessions for the same account. The current session can only be
+  // ended with /api/logout, so a stolen token can't lock the owner out this way.
+  async revokeSession({ tokenHash, id, others }) {
+    const current = await this.ctx.storage.get("session:" + tokenHash);
+    if (!current || !current.user) return { error: "Not logged in." };
+    const code = current.user.code;
+    const currentId = await this.sessionId(tokenHash);
+    if (!others && (typeof id !== "string" || !/^[0-9a-f]{16}$/.test(id))) return { error: "Invalid session." };
+    const rows = await this.ctx.storage.list({ prefix: "session:" });
+    let revoked = 0;
+    for (const [key, s] of rows) {
+      if (!s || !s.user || s.user.code !== code) continue;
+      const sid = await this.sessionId(key.slice("session:".length));
+      if (sid === currentId) continue;
+      if (!others && sid !== id) continue;
+      await this.ctx.storage.delete(key);
+      revoked++;
+    }
+    return { ok: true, revoked };
   }
 
   async bumpAttempts(usernameLower) {
@@ -879,6 +1060,87 @@ export class Registry {
     u.avatar = avatar;
     await this.ctx.storage.put("user:" + u.usernameLower, u);
     return { profile: { code: u.code, username: u.username, bio: u.bio, avatar: u.avatar } };
+  }
+
+  async getMe({ code }) {
+    const u = await this.getUserByCode(code);
+    if (!u) return { user: null };
+    const bio = String(u.bio || "").replace(/[<>]/g, "");
+    const seen = (await this.ctx.storage.get("presence:" + code)) || 0;
+    return {
+      user: {
+        code: u.code,
+        username: u.username,
+        bio,
+        avatar: u.avatar || "",
+        joinedAt: u.createdAt || null,
+        lastSeenAt: seen || null,
+        settings: normalizeSettings(u.settings),
+        blocked: Array.isArray(u.blocked) ? u.blocked : [],
+      },
+    };
+  }
+
+  async getSettings({ code }) {
+    const u = await this.getUserByCode(code);
+    return { settings: normalizeSettings(u && u.settings) };
+  }
+
+  async updateSettings({ code, patch }) {
+    const check = sanitizeSettingsPatch(patch);
+    if (check.error) return { error: check.error };
+    const u = await this.getUserByCode(code);
+    if (!u) return { error: "no user" };
+    const cur = normalizeSettings(u.settings);
+    const next = {
+      privacy: { ...cur.privacy, ...((check.value && check.value.privacy) || {}) },
+      readReceipts: check.value && check.value.readReceipts !== undefined ? check.value.readReceipts : cur.readReceipts,
+    };
+    u.settings = next;
+    await this.ctx.storage.put("user:" + u.usernameLower, u);
+    return { settings: next };
+  }
+
+  async getPublicProfile({ viewer, code }) {
+    const u = await this.getUserByCode(code);
+    if (!u) return { user: null };
+    return { user: await this.profileFor(viewer, u) };
+  }
+
+  async isApprovedContact(a, b) {
+    if (!a || !b) return false;
+    const c = await this.ctx.storage.get(this.contactKey(a, b));
+    return !!(c && c.status === "approved");
+  }
+
+  // Viewer-aware profile: privacy preferences of the target are applied here,
+  // never in the client, so hidden facts are not sent over the wire at all.
+  async profileFor(viewer, u) {
+    const st = normalizeSettings(u.settings);
+    const self = viewer === u.code;
+    const allow = async (field) => {
+      const v = st.privacy[field] || "everyone";
+      if (self || v === "everyone") return true;
+      if (v === "nobody") return false;
+      return this.isApprovedContact(viewer, u.code);
+    };
+    const seen = (await this.ctx.storage.get("presence:" + u.code)) || 0;
+    const [online, lastSeen, photo, about] = await Promise.all([
+      allow("online"),
+      allow("lastSeen"),
+      allow("profilePhoto"),
+      allow("about"),
+    ]);
+    return {
+      code: u.code,
+      username: u.username,
+      bio: about ? String(u.bio || "").replace(/[<>]/g, "") : null,
+      avatar: photo ? u.avatar || "" : null,
+      joinedAt: u.createdAt || null,
+      online: online ? Date.now() - seen < ONLINE_WINDOW_MS : null,
+      lastSeenAt: lastSeen && seen ? seen : null,
+      publicKey: u.publicKey || null,
+    };
   }
 
   contactKey(a, b) {
@@ -1018,16 +1280,19 @@ export class Registry {
       const room = "dm:" + [code, other].sort().join(":");
       const last = (await this.ctx.storage.get("last:" + room)) || null;
       const readAt = (await this.ctx.storage.get("read:" + code + ":" + room)) || 0;
-      const seen = (await this.ctx.storage.get("presence:" + other)) || 0;
+      const prof = await this.profileFor(code, u);
       list.push({
         type: "dm",
         room,
         code: other,
         username: u.username,
-        avatar: u.avatar || "",
+        avatar: prof.avatar === null ? "" : prof.avatar,
+        joinedAt: prof.joinedAt,
         lastAt: last ? last.at : 0,
         unread: !!(last && last.at > readAt && last.from !== code),
-        online: now - seen < 180000,
+        online: prof.online === true,
+        onlineHidden: prof.online === null,
+        lastSeenAt: prof.lastSeenAt,
       });
     }
 
@@ -1040,7 +1305,8 @@ export class Registry {
       const member = rest.slice(idx + 1);
       if (member !== code || seenGroups.has(group)) continue;
       seenGroups.add(group);
-      if (!(await this.ctx.storage.get("group:" + group))) continue;
+      const grp = await this.ctx.storage.get("group:" + group);
+      if (!grp) continue;
       const room = "group:" + group;
       const last = (await this.ctx.storage.get("last:" + room)) || null;
       const readAt = (await this.ctx.storage.get("read:" + code + ":" + room)) || 0;
@@ -1050,9 +1316,12 @@ export class Registry {
         code: group,
         username: "Group " + group.slice(0, 3) + "-" + group.slice(3),
         avatar: "il-rainbow",
+        joinedAt: grp.createdAt || null,
         lastAt: last ? last.at : 0,
         unread: !!(last && last.at > readAt && last.from !== code),
         online: false,
+        onlineHidden: false,
+        lastSeenAt: null,
       });
     }
 
@@ -1078,6 +1347,52 @@ export class ChatRoom {
     this.env = env;
     this.rate = new Map(); // socket -> recent message timestamps
     this.typingAt = new Map(); // socket -> last typing broadcast
+    this.settingsCache = new Map(); // code -> { s, at } for privacy settings
+  }
+
+  // Privacy settings, cached for a few seconds per room instance.
+  async settingsOf(code) {
+    if (!code) return null;
+    const hit = this.settingsCache.get(code);
+    const now = Date.now();
+    if (hit && now - hit.at < 3000) return hit.s;
+    let s = null;
+    try {
+      s = (await this.registryOp("getSettings", { code })).settings || null;
+    } catch {
+      s = null;
+    }
+    this.settingsCache.set(code, { s, at: now });
+    return s;
+  }
+
+  // Read-receipt preference: false means this user's receipts are not sent or shown.
+  async receiptsAllowed(code) {
+    if (!code) return true;
+    const s = await this.settingsOf(code);
+    return !s || s.readReceipts !== false;
+  }
+
+  async filteredCursors(prefix) {
+    const all = await this.cursors(prefix);
+    const out = {};
+    for (const c of Object.keys(all)) {
+      if (await this.receiptsAllowed(c)) out[c] = all[c];
+    }
+    return out;
+  }
+
+  async broadcastReceipt(obj) {
+    const data = JSON.stringify(obj);
+    for (const other of this.ctx.getWebSockets()) {
+      const a = other.deserializeAttachment() || {};
+      if (!(await this.receiptsAllowed(a.code))) continue;
+      try {
+        other.send(data);
+      } catch {
+        // socket already gone
+      }
+    }
   }
 
   // Daily housekeeping: a room keeps at most 5000 messages; older ones go.
@@ -1134,13 +1449,18 @@ export class ChatRoom {
       const status = await this.pairStatus(user.code, user.peer);
       if (status !== "approved") {
         server.send(JSON.stringify({ type: "pending", status: status }));
-        this.broadcast({ type: "presence", users: this.countUsers(), codes: this.connectedCodes() });
+        await this.broadcastPresence();
         return new Response(null, { status: 101, webSocket: client });
       }
     }
     server.send(JSON.stringify({ type: "history", messages: await this.recent(user), reactions: await this.reactions(), now: Date.now() }));
-    server.send(JSON.stringify({ type: "status", delivered: await this.cursors("delivered:"), seen: await this.cursors("seen:") }));
-    this.broadcast({ type: "presence", users: this.countUsers(), codes: this.connectedCodes() });
+    const viewerReceipts = await this.receiptsAllowed(user.code);
+    server.send(JSON.stringify({
+      type: "status",
+      delivered: viewerReceipts ? await this.filteredCursors("delivered:") : {},
+      seen: viewerReceipts ? await this.filteredCursors("seen:") : {},
+    }));
+    await this.broadcastPresence();
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -1170,6 +1490,40 @@ export class ChatRoom {
       if (a.code) set.add(a.code);
     }
     return [...set];
+  }
+
+  // Online-status visibility is enforced per viewer, so hidden presence is
+  // never sent in a presence frame at all (fail closed on lookup errors).
+  async presenceCodesFor(viewer) {
+    const codes = this.connectedCodes();
+    const out = [];
+    for (const code of codes) {
+      if (code === viewer) { out.push(code); continue; }
+      const s = await this.settingsOf(code);
+      const vis = (s && s.privacy && s.privacy.online) || "everyone";
+      if (vis === "everyone") { out.push(code); continue; }
+      if (vis === "nobody") continue;
+      try {
+        const r = await this.registryOp("isApprovedContact", { a: viewer, b: code });
+        if (r && r.approved) out.push(code);
+      } catch {
+        // leave out when the contact lookup fails
+      }
+    }
+    return out;
+  }
+
+  async broadcastPresence() {
+    const users = this.countUsers();
+    for (const sock of this.ctx.getWebSockets()) {
+      const a = sock.deserializeAttachment() || {};
+      if (!a.code) continue;
+      try {
+        sock.send(JSON.stringify({ type: "presence", users, codes: await this.presenceCodesFor(a.code) }));
+      } catch {
+        // socket already gone
+      }
+    }
   }
 
   async pairStatus(a, b) {
@@ -1300,24 +1654,26 @@ export class ChatRoom {
     }
     if (msg.type === "ack") {
       // "delivered": the recipient's client really received messages up to `at`
+      if (!(await this.receiptsAllowed(attachment.code))) return;
       const at = Math.min(Number(msg.at) || 0, Date.now());
       if (!at) return;
       const key = "delivered:" + attachment.code;
       const cur = (await this.ctx.storage.get(key)) || 0;
       if (at > cur) {
         await this.ctx.storage.put(key, at);
-        this.broadcast({ type: "delivered", code: attachment.code, at });
+        await this.broadcastReceipt({ type: "delivered", code: attachment.code, at });
       }
       return;
     }
     if (msg.type === "seen") {
+      if (!(await this.receiptsAllowed(attachment.code))) return;
       const at = Math.min(Number(msg.at) || 0, Date.now());
       if (!at) return;
       const key = "seen:" + attachment.code;
       const cur = (await this.ctx.storage.get(key)) || 0;
       if (at > cur) {
         await this.ctx.storage.put(key, at);
-        this.broadcast({ type: "seen", code: attachment.code, at });
+        await this.broadcastReceipt({ type: "seen", code: attachment.code, at });
       }
       return;
     }
@@ -1390,10 +1746,18 @@ export class ChatRoom {
     }
   }
 
-  webSocketClose(ws) {
+  async webSocketClose(ws) {
     this.rate.delete(ws);
     this.typingAt.delete(ws);
-    this.broadcast({ type: "presence", users: this.countUsers(), codes: this.connectedCodes() });
+    try {
+      const a = ws.deserializeAttachment() || {};
+      // Opening and closing a room both count as activity, so "last online"
+      // reflects the moment the user left, not only when they arrived.
+      if (a.code) await this.registryOp("setPresence", { code: a.code });
+    } catch {
+      // presence is best-effort; the socket is already closed
+    }
+    await this.broadcastPresence();
   }
 
   broadcastExcept(ws, obj) {

@@ -713,6 +713,7 @@
             <div>
               <div class="prof-name" id="prof-name"></div>
               <div class="prof-code" id="prof-code"></div>
+              <div class="prof-code" id="prof-joined" style="font-family:inherit;color:var(--dim);font-size:12px;margin-top:2px"></div>
               <p class="prof-bio" id="prof-bio"></p>
             </div>
           </div>
@@ -787,8 +788,54 @@
           <p class="msg ok" id="pw-msg"></p>
           <button class="primary" id="save-password" type="button">Change password</button>
 
+          <h3 style="margin-top:18px">Privacy</h3>
+          <div class="field">
+            <label for="priv-lastSeen">Last seen</label>
+            <select id="priv-lastSeen">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="priv-online">Online status</label>
+            <select id="priv-online">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="priv-profilePhoto">Profile photo</label>
+            <select id="priv-profilePhoto">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="priv-about">About / bio</label>
+            <select id="priv-about">
+              <option value="everyone">Everyone</option>
+              <option value="contacts">My contacts</option>
+              <option value="nobody">Nobody</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="priv-receipts" style="width:auto" />
+            <label for="priv-receipts" style="margin:0">Send read receipts</label>
+          </div>
+          <p class="msg ok" id="privacy-msg"></p>
+          <button class="primary" id="save-privacy" type="button">Save privacy</button>
+
           <h3 style="margin-top:18px">Blocked users</h3>
           <ul id="blocked-list"></ul>
+
+          <h3 style="margin-top:18px">Active sessions</h3>
+          <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Signed-in devices for this account. Revoking ends that session immediately.</p>
+          <ul id="sessions-list"></ul>
+          <p class="msg ok" id="sessions-msg"></p>
+          <button class="ghost" id="revoke-others" type="button">Log out other devices</button>
         </div>
       </aside>
 
@@ -906,6 +953,25 @@
       wrap.appendChild(dot);
     }
     return wrap;
+  }
+
+  function fmtDay(at) {
+    return at ? new Date(at).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }) : "";
+  }
+  function fmtWhen(at) {
+    if (!at) return "";
+    var d = new Date(at), now = new Date(), diff = now - d;
+    if (diff < 60000) return "just now";
+    if (diff < 3600000) return Math.max(1, Math.round(diff / 60000)) + "m ago";
+    if (d.toDateString() === now.toDateString()) return "today at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return fmtDay(at) + " at " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  // online is true (online), false (offline) or null (hidden by their privacy setting).
+  function presenceText(p) {
+    if (!p) return "";
+    if (p.online === true) return "online";
+    if (p.lastSeenAt) return "last seen " + fmtWhen(p.lastSeenAt);
+    return "offline";
   }
 
   /* ---------- themes ---------- */
@@ -1305,6 +1371,7 @@
   var me = null;
   var selectedAvatar = null;
   var activeRoom = null;
+  var peerProf = null; // viewer-aware DM peer profile: online true/false/null, lastSeenAt
 
   async function enterApp() {
     if (BACKEND_DOWN) {
@@ -1337,6 +1404,7 @@
     void $("app-wrap").offsetWidth;
     $("app-wrap").classList.add("enter");
     renderMe();
+    startHeartbeat();
     loadConversations().catch(function () {});
     loadRequests().catch(function () {});
     maybeShowTour();
@@ -1357,16 +1425,29 @@
     $("prof-avatar").replaceChildren(avatar(myAvatar, 64));
     $("prof-name").textContent = me.username;
     $("prof-code").textContent = fmtCode(me.code);
+    $("prof-joined").textContent = me.joinedAt ? "Joined " + fmtDay(me.joinedAt) : "";
     $("prof-bio").textContent = me.bio || "No bio yet.";
     $("bio").value = me.bio || "";
     selectedAvatar = myAvatar;
     renderBlocked();
+    renderPrivacy();
+  }
+
+  var heartbeatTimer = null;
+  function startHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    api("/api/heartbeat", { method: "POST" }).catch(function () {});
+    heartbeatTimer = setInterval(function () {
+      if (document.hidden || !session || !session.token) return;
+      api("/api/heartbeat", { method: "POST" }).catch(function () {});
+    }, 45000);
   }
 
   function showAuth() {
     $("auth").hidden = false;
     $("app-wrap").hidden = true;
     if (listTimer) { clearInterval(listTimer); listTimer = null; }
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
     closeRoom();
     requestAnimationFrame(moveThumb);
   }
@@ -1439,7 +1520,9 @@
       name.textContent = c.username;
       var sub = document.createElement("div");
       sub.className = "sub";
-      sub.textContent = c.type === "dm" ? (c.online ? "online" : "offline") + " - " + fmtCode(c.code) : "group - " + fmtCode(c.code);
+      sub.textContent = c.type === "dm"
+        ? presenceText({ online: c.online ? true : (c.onlineHidden ? null : false), lastSeenAt: c.lastSeenAt }) + " - " + fmtCode(c.code)
+        : "group - " + fmtCode(c.code);
       meta.appendChild(name);
       meta.appendChild(sub);
       var right = document.createElement("div");
@@ -1548,6 +1631,8 @@
       renderAvatarGrid();
       renderThemeGrid();
       renderBlocked();
+      renderPrivacy();
+      loadSessions().catch(function () {});
       $("look-wall").value = LOOK.wallpaper;
       $("look-bubble").value = LOOK.bubble;
       $("look-font").value = LOOK.font;
@@ -1769,6 +1854,96 @@
       list.appendChild(li);
     });
   }
+
+  /* ---------- privacy & sessions ---------- */
+  function renderPrivacy() {
+    var st = (me && me.settings) || {};
+    var p = st.privacy || {};
+    ["lastSeen", "online", "profilePhoto", "about"].forEach(function (k) {
+      var el = $("priv-" + k);
+      if (el) el.value = p[k] || "everyone";
+    });
+    $("priv-receipts").checked = st.readReceipts !== false;
+  }
+  $("save-privacy").addEventListener("click", async function () {
+    var msg = $("privacy-msg");
+    msg.className = "msg ok";
+    msg.textContent = "";
+    var patch = {
+      privacy: {
+        lastSeen: $("priv-lastSeen").value,
+        online: $("priv-online").value,
+        profilePhoto: $("priv-profilePhoto").value,
+        about: $("priv-about").value,
+      },
+      readReceipts: $("priv-receipts").checked,
+    };
+    try {
+      var r = await api("/api/settings", { method: "POST", body: patch });
+      me.settings = r.settings;
+      renderPrivacy();
+      msg.textContent = "Privacy settings saved.";
+      loadConversations().catch(function () {});
+    } catch (err) {
+      msg.className = "msg err";
+      msg.textContent = err.message;
+    }
+  });
+
+  function renderSessions(sessions) {
+    var list = $("sessions-list");
+    list.textContent = "";
+    if (!sessions.length) {
+      var li = document.createElement("li");
+      li.textContent = "No active sessions.";
+      li.style.fontFamily = "inherit";
+      list.appendChild(li);
+      return;
+    }
+    sessions.forEach(function (s) {
+      var row = document.createElement("li");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;font-family:inherit;padding:6px 0;border-bottom:1px solid var(--line)";
+      var info = document.createElement("span");
+      info.style.cssText = "flex:1;min-width:0";
+      var dev = document.createElement("strong");
+      dev.textContent = s.device + (s.current ? " (this device)" : "");
+      dev.style.cssText = "display:block;font-size:13px";
+      var meta = document.createElement("span");
+      meta.style.cssText = "font-size:11px;color:var(--dim)";
+      meta.textContent = (s.createdAt ? "Signed in " + fmtWhen(s.createdAt) : "") + (s.lastUsedAt ? " - last active " + fmtWhen(s.lastUsedAt) : "");
+      info.appendChild(dev);
+      info.appendChild(meta);
+      row.appendChild(info);
+      if (!s.current) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "ghost";
+        b.textContent = "Revoke";
+        b.addEventListener("click", function () {
+          $("sessions-msg").textContent = "";
+          api("/api/sessions/revoke", { method: "POST", body: { id: s.id } })
+            .then(function () { $("sessions-msg").textContent = "Session revoked."; return loadSessions(); })
+            .catch(function (err) { $("sessions-msg").textContent = err.message; });
+        });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+  }
+  async function loadSessions() {
+    var r = await api("/api/sessions");
+    renderSessions(r.sessions || []);
+  }
+  $("revoke-others").addEventListener("click", function () {
+    var msg = $("sessions-msg");
+    msg.textContent = "";
+    api("/api/sessions/revoke", { method: "POST", body: { others: true } })
+      .then(function (r) {
+        msg.textContent = r.revoked ? "Signed out " + r.revoked + " other device" + (r.revoked === 1 ? "" : "s") + "." : "No other devices were signed in.";
+        return loadSessions();
+      })
+      .catch(function (err) { msg.textContent = err.message; });
+  });
 
   /* ---------- room ---------- */
   var log = $("log");
@@ -2302,6 +2477,11 @@
     st.textContent = $("peer-status").textContent || "";
     card.appendChild(st);
 
+    var joined = document.createElement("p");
+    joined.style.cssText = "font-size:12px;color:var(--dim);margin-top:2px";
+    joined.hidden = true;
+    card.appendChild(joined);
+
     var bio = document.createElement("p");
     bio.style.cssText = "color:var(--muted);font-size:14px;line-height:1.5;min-height:20px";
     bio.textContent = "Loading...";
@@ -2317,7 +2497,12 @@
       var u = data.user || {};
       av.replaceChildren(avatar(u.avatar, 46, u.username || name));
       nm.textContent = u.username || name || "User";
-      bio.textContent = u.bio || "No bio yet.";
+      st.textContent = presenceText({ online: u.online, lastSeenAt: u.lastSeenAt });
+      if (u.joinedAt) {
+        joined.hidden = false;
+        joined.textContent = "Joined " + fmtDay(u.joinedAt);
+      }
+      bio.textContent = u.bio === null ? "Hidden by privacy settings." : (u.bio || "No bio yet.");
     }).catch(function (err) {
       bio.textContent = err.message || "Could not load profile.";
     });
@@ -2363,12 +2548,17 @@
     document.body.classList.add("room-open");
 
     var key = null;
+    peerProf = null;
     try {
       if (spec.group) {
         key = await groupKey(spec.group);
       } else {
         if (!privKeyJwk) throw new Error("No encryption key on this device - log in again.");
         var lookup = await api("/api/user?code=" + encodeURIComponent(spec.peer));
+        if (roomSpec === spec) {
+          peerProf = lookup.user;
+          $("peer-status").textContent = presenceText(peerProf);
+        }
         if (!lookup.user.publicKey) throw new Error("That user hasn't set up encryption yet.");
         var priv = await importPriv(privKeyJwk);
         var pub = await importPeer(lookup.user.publicKey);
@@ -2546,7 +2736,10 @@
     } else if (data.type === "presence") {
       count.textContent = data.users + (data.users === 1 ? " person here" : " people here");
       if (roomSpec && roomSpec.peer && data.codes) {
-        $("peer-status").textContent = data.codes.indexOf(roomSpec.peer) >= 0 ? "online" : "offline";
+        var onlineNow = data.codes.indexOf(roomSpec.peer) >= 0;
+        $("peer-status").textContent = onlineNow
+          ? "online"
+          : presenceText({ online: false, lastSeenAt: peerProf ? peerProf.lastSeenAt : null });
       }
     } else if (data.type === "typing") {
       $("typing").textContent = data.name + " is typing";
@@ -2595,6 +2788,7 @@
   function closeRoom() {
     roomSpec = null;
     roomKey = null;
+    peerProf = null;
     pendingMode = false;
     activeRoom = null;
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }

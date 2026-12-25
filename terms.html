@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-terms-page>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Terms and Conditions - Afterburner</title>
 <meta name="description" content="Afterburner Terms and Conditions: acceptable use, account bans and ban-evasion blocking, hashed connection and device fingerprints, privacy, liability, indemnity and dispute terms." />
+<!-- When these Terms change: update terms-version below, the visible "Last updated" / version line, and FALLBACK_VERSION in terms-gate.js. terms-gate.js reads this meta tag to make the acceptance notice reappear. -->
+<meta name="terms-version" content="2026-12-26" />
 <meta name="theme-color" content="#0b0f1a" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cc0ff'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><path fill='url(%23g)' d='M32 5c4 9 2 15-1 20-2-2-4-4-4-7-6 7-9 14-9 21 0 9 7 16 14 16s14-7 14-16c0-11-6-18-14-34z'/></svg>" />
 <style>
@@ -76,6 +78,7 @@
     main > section { animation: fadeIn .15s ease both; }
   }
 </style>
+<script src="terms-gate.js"></script>
 </head>
 <body>
 <header class="brand">
@@ -87,7 +90,7 @@
 <main>
   <h1>Terms and Conditions</h1>
   <p class="lead">The rules for using Afterburner chat. By creating an account or using the service, you agree to these terms.</p>
-  <p class="updated">Last updated: 26 December 2026 &middot; ban-evasion, data and liability update</p>
+  <p class="updated">Last updated: 26 December 2026 &middot; ban-evasion, data and liability update &middot; Version 2026-12-26</p>
   <nav aria-label="Links">
     <a class="pill" href="index.html">&larr; Home</a>
     <a class="pill" href="chat.html">Open chat</a>
@@ -193,6 +196,7 @@
         <li>Direct messages are end-to-end encrypted; the server stores ciphertext it cannot read. Reports you send are the exception described in section 4.</li>
         <li>The developer's own account (<code>admin</code>) keeps a private login log (time, IP address, coarse Cloudflare location and device) that only the owner can read, cannot be cleared, is capped and auto-prunes old entries, as disclosed for that account.</li>
         <li>Hashed connection and device identifiers are collected and used as described in section 6.</li>
+        <li>Your browser stores a small local record of the Terms version you accepted and when, so the acceptance notice is not shown again for that version. This record stays on your device and is not sent to the server.</li>
         <li>Help, bug report and suggestion submissions are stored privately for the developer account until deleted. Don't include passwords, keys or private data you don't want stored.</li>
         <li>The bot check (reCAPTCHA, when enabled) loads from Google's servers; there is no analytics or advertising code.</li>
         <li>We may disclose data if required by law or legal process, or when reasonably necessary to protect safety, rights or the security of the service.</li>
@@ -210,7 +214,8 @@
   <section>
     <h2>9. Changes and termination</h2>
     <div class="card">
-      <p>We may change, suspend or discontinue the service or any part of it at any time, with or without notice. We may update these Terms from time to time, including to reflect new moderation or ban-evasion measures; the "Last updated" date above will change and significant changes will be noted on the Help page or in the app. Continuing to use Afterburner after a change means you accept the updated Terms. If you do not accept them, your only remedy is to stop using the service.</p>
+      <p>We may change, suspend or discontinue the service or any part of it at any time, with or without notice. We may update these Terms from time to time, including to reflect new moderation or ban-evasion measures; the &quot;Last updated&quot; line and the Terms version number above will change. When we update these Terms, the site asks you to accept the updated Terms before you continue using it. If you do not accept the updated Terms, you must stop using the service.</p>
+      <p>To make the notice work, your browser stores a small local record of the Terms version you accepted and when it was accepted (see section 7). It is not sent to the server and contains no personal data. If you clear your browser storage, the notice will appear again.</p>
       <p>You can stop using the service at any time. The developer may restrict, suspend or end your access to the service at any time as described in these Terms.</p>
     </div>
   </section>

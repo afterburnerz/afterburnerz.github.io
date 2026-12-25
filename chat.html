@@ -1306,6 +1306,7 @@
     .room-head-id, .call-log-item .cl-cb, .info-close, .info-row { transition: none !important; }
   }
 </style>
+<script src="terms-gate.js"></script>
 </head>
 <body>
 <header class="brand">
@@ -8411,11 +8412,20 @@
   $("rail-settings").addEventListener("click", function () { toggleSettings(); });
 
   /* ---------- boot ---------- */
-  if (session && session.token && session.user) {
-    $("auth").hidden = true;
-    enterApp();
+  // Wait until the current Terms and Conditions are accepted before showing
+  // the app, restoring a session or opening any chat/notification socket.
+  function startBoot() {
+    if (session && session.token && session.user) {
+      $("auth").hidden = true;
+      enterApp();
+    } else {
+      showAuth();
+    }
+  }
+  if (window.ABTerms && typeof window.ABTerms.whenAccepted === "function") {
+    window.ABTerms.whenAccepted(startBoot);
   } else {
-    showAuth();
+    startBoot();
   }
 })();
 </script>

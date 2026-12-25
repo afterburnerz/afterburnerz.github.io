@@ -193,7 +193,11 @@ Turnstile while testing. Serve the frontend with any static server, e.g.
      never upload or commit it.
 3. `npx wrangler deploy`
 4. Copy the printed URL into `API_BASE` in `chat.html`.
-5. Upload `chat.html` and `emoji-picker.js` to the site.
+5. Publish the site files to the site host or push to GitHub Pages: every
+   `.html` page (all of them load `terms-gate.js`), `terms-gate.js`,
+   `emoji-picker.js`, `feedback.js`, `avatars.js`, `archive-worker.js` and the
+   assets/fonts they reference. When Terms change, follow the "Terms and
+   Conditions updates" section in the site `README.md`.
 
 ## Notes
 

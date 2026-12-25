@@ -8,7 +8,8 @@
 //   users.
 // - The owner's own account ("admin") keeps a private login log (time, IP,
 //   coarse Cloudflare location, device) so the owner can see who signed in.
-//   That log is readable only by the owner, is capped, and auto-prunes.
+//   That log is readable only by the owner, cannot be cleared, is capped at
+//   200 entries, and auto-prunes entries older than 180 days.
 // - Usernames are pseudonyms chosen by the user.
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
@@ -1127,13 +1128,6 @@ async function handleAdminLogs(request, env) {
   return json({ logs: r.logs || [], current, max: DEV_LOG_MAX });
 }
 
-async function handleAdminLogsClear(request, env) {
-  const auth = await requireDev(request, env);
-  if (auth.res) return auth.res;
-  const r = await callRegistry(env, "devLogClear", {});
-  return json({ ok: true, cleared: r.cleared || 0 });
-}
-
 async function handleWs(request, env) {
   const url = new URL(request.url);
   if (request.headers.get("Upgrade") !== "websocket") {
@@ -1410,10 +1404,10 @@ export default {
         const res = await handleAdminLogs(request, env);
         return addCors(res, cors);
       }
-      if (url.pathname === "/api/admin/logs/clear" && request.method === "POST") {
-        const res = await handleAdminLogsClear(request, env);
-        return addCors(res, cors);
-      }
+      // The login log is append-only: there is deliberately no clear/delete
+      // endpoint (calling one hits the JSON 404 below). Entries leave only by
+      // the 200-entry cap and 180-day prune.
+      if (url.pathname.startsWith("/api/")) return addCors(json({ error: "Not found." }, 404), cors);
       if (url.pathname === "/inbox") return await handleInbox(request, env);
       if (url.pathname === "/ws") return await handleWs(request, env);
       if (url.pathname === "/health") return new Response("ok");
@@ -1552,7 +1546,6 @@ export class Registry {
         case "fileDelete": return json(await this.fileDelete(data));
         case "devLogAdd": return json(await this.devLogAdd(data));
         case "devLogList": return json(await this.devLogList());
-        case "devLogClear": return json(await this.devLogClear());
         default: return json({ error: "unknown op" }, 400);
       }
     } catch {
@@ -2426,12 +2419,6 @@ export class Registry {
     for (const [, v] of rows) if (v && v.at) logs.push(v);
     logs.reverse(); // newest first
     return { logs };
-  }
-
-  async devLogClear() {
-    const rows = await this.ctx.storage.list({ prefix: "devlog:" });
-    if (rows.size) await this.ctx.storage.delete([...rows.keys()]);
-    return { ok: true, cleared: rows.size };
   }
 }
 

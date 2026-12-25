@@ -1667,7 +1667,7 @@
           <button class="ghost" id="dev-log-refresh" type="button">Refresh</button>
           <button class="ghost" id="dev-log-export" type="button">Export CSV</button>
           <span class="sp"></span>
-          <button class="ghost danger" id="dev-log-clear" type="button">Clear log</button>
+          <span class="dev-note" title="Entries cannot be deleted. Only the automatic cap (newest 200 kept) and the 180-day expiry remove old entries.">Locked &middot; cannot be cleared</span>
           <span class="dev-note" id="dev-log-note">Loading login log...</span>
         </div>
         <p class="msg err" id="dev-log-msg" role="alert"></p>
@@ -3397,19 +3397,8 @@
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   });
-  $("dev-log-clear").addEventListener("click", async function () {
-    if (!devLogs.length) { $("dev-log-msg").textContent = "The login log is already empty."; return; }
-    if (!window.confirm("Clear the whole login log? This cannot be undone.")) return;
-    var btn = $("dev-log-clear");
-    btn.disabled = true;
-    $("dev-log-msg").textContent = "";
-    try {
-      await api("/api/admin/logs/clear", { method: "POST", body: {} });
-      await loadDevLogs();
-    } catch (err) {
-      $("dev-log-msg").textContent = err.message || "Couldn't clear the log.";
-    } finally { btn.disabled = false; }
-  });
+  /* The login log is append-only: the UI has no clear action and the server
+     exposes no clear endpoint. Old entries leave only by cap/expiry. */
 
   /* ----- admin tools (admin only) ----- */
   $("dev-tools-refresh").addEventListener("click", function () { loadDevTools(); });

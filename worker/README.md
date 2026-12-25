@@ -73,9 +73,12 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   change (success or failure) is recorded in the `Registry` Durable Object
   with time, IP address (`CF-Connecting-IP`), coarse Cloudflare location
   (country/city/region/edge code/timezone), device label and, on success, a
-  short session reference. The log is capped at 200 entries, pruned after 180
-  days and readable, exportable (CSV) and clearable only through the dev-only
-  `/api/admin/logs` and `/api/admin/logs/clear` endpoints. Active owner
+  short session reference. The log is append-only: readable and exportable
+  (CSV) only through the dev-only `GET /api/admin/logs` endpoint. There is no
+  clear or delete endpoint (neither in the Worker nor in the Registry Durable
+  Object), so nobody - not even the owner or another admin session - can wipe
+  it. Entries leave only automatically: the oldest are dropped beyond 200
+  entries, and anything older than 180 days is pruned by the alarm. Active owner
   sessions (`GET /api/sessions`) also include IP and coarse location so the
   owner can spot and revoke unknown sessions; normal accounts' sessions do not
   store these. The log is shown in the developer panel (Login logs / Admin

@@ -37,11 +37,10 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   owner account exists, the sign-in screen shows "Owner setup". Type the
   setup key and choose your own password. The page posts them to
   `POST /api/dev/setup`; the Worker only stores a PBKDF2 salt and hash of the
-  password. The password must be 12-200 characters and must not contain
-  `admin`, `password`, `qwerty` or `afterburner`, a run of 6+ digits, or
-  fewer than 5 distinct characters. Setup is refused afterwards. Changing the
-  password later uses the same rule; the owner account has no chat encryption
-  key, so changing the password does not affect messages.
+  password. The password must be 12-200 characters (the owner chooses it).
+  Setup is refused afterwards. Changing the password later uses the same rule;
+  the owner account has no chat encryption key, so changing the password does
+  not affect messages.
 - Dev sessions last 7 days; login is rate-limited like other accounts.
 - Help questions, bug reports and suggestions from `help.html`,
   `report.html` and `suggestion.html` are posted to `POST /api/feedback`

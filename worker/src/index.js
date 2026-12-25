@@ -53,17 +53,12 @@ function isReservedUsername(name) {
   return RESERVED_USERNAMES.includes(String(name || "").trim().toLowerCase());
 }
 
-// The owner account is reachable from anywhere on the internet, so it gets a
-// stricter password rule than normal accounts: long, and not something a
-// guessing script would try first.
+// The owner account gets a longer minimum password than normal accounts.
+// The owner chooses their own password; only the length is enforced here.
 function devPasswordProblem(password) {
   const p = String(password || "");
   if (p.length < DEV_PASSWORD_MIN || p.length > 200) {
     return "Password must be " + DEV_PASSWORD_MIN + "-200 characters.";
-  }
-  const low = p.toLowerCase();
-  if (low.includes(DEV_USERNAME) || low.includes("password") || low.includes("qwerty") || low.includes("afterburner") || /\d{6,}/.test(low) || new Set(low).size < 5) {
-    return "That password is too easy to guess. Use a longer phrase that doesn't contain the username or simple number runs.";
   }
   return "";
 }

@@ -167,7 +167,7 @@
       <ul>
         <li>Your username (a pseudonym you choose), your code and your <em>hashed</em> password - never the password itself.</li>
         <li>Your date of birth is only checked once at signup and not stored.</li>
-        <li>No email, no phone number, no real name, no IP addresses.</li>
+        <li>No email, no phone number, no real name and no raw IP addresses for normal accounts. To stop banned users returning with new accounts, the server stores one-way hashes of your connection IP and of coarse browser headers (User-Agent, main language, Client Hints) linked to your account, and blocks new signups that match an active ban. No cookies, canvas or invasive fingerprinting. See the <a href="terms.html">Terms and Conditions</a>, sections 5&ndash;7.</li>
         <li>Anything you send through the help question, bug report or suggestion form is stored privately for the developer account until it is deleted. Don't include passwords or private keys.</li>
       </ul>
     </details>

@@ -5,7 +5,9 @@
 // - Session tokens are stored as SHA-256 hashes; the raw token exists only in
 //   the user's browser.
 // - No IP addresses, emails or other personal data are stored for normal
-//   users.
+//   users. Signup/sign-in/app use records one-way hashes of the connection IP
+//   and a coarse device signature for the owner only, to stop ban evasion;
+//   raw IPs never enter those records (see "ban evasion" below).
 // - The owner's own account ("admin") keeps a private login log (time, IP,
 //   coarse Cloudflare location, device) so the owner can see who signed in.
 //   That log is readable only by the owner, cannot be cleared, is capped at
@@ -96,6 +98,17 @@ const feedbackHits = new Map();
 const BAN_DURATIONS = { "1h": 3600 * 1000, "24h": 24 * 3600 * 1000, "7d": 7 * 86400 * 1000, "30d": 30 * 86400 * 1000 };
 const BAN_KEY_RE = /^(code:[A-Z0-9]{6}|ip:[0-9a-f]{32})$/;
 const BAN_MAX = 500;
+// Ban evasion: one-way hashes of the connection IP (same scheme as feedback
+// `ipHash`) and a coarse device signature (browser headers) are linked to an
+// account. A ban carries every hash known for the account, and creating a new
+// account is refused while a ban contains the signup's IP or device hash.
+// Only 32-hex hashes are stored - never raw IPs or raw header strings.
+const HASH_RE = /^[0-9a-f]{32}$/;
+const CONN_MAX_IPS = 12;
+const CONN_MAX_DEVS = 8;
+const CONN_INDEX_MAX = 40;
+const CONN_TOUCH_MS = 12 * 3600 * 1000;
+const SIGNUP_BLOCKED_MSG = "New accounts can't be created from this connection or device because it is linked to an account banned for breaking our Terms and Conditions. If you think this is a mistake, contact us through the Help page.";
 // Reports are explicit, user-submitted plaintext excerpts of the last few
 // chat messages (capped at 5). They are visible only to the owner account.
 const REPORT_MAX_MESSAGES = 5;
@@ -289,6 +302,37 @@ async function feedbackIpHash(request) {
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   return (await sha256("afterburner-fb-ip:" + ip)).slice(0, 32);
 }
+
+// Coarse device signature for ban evasion: hashes only the browser headers
+// the request already sends (User-Agent, first Accept-Language, Client Hints).
+// No cookie, canvas, storage probe or other invasive fingerprinting is used.
+async function deviceHashFor(request) {
+  const h = request.headers;
+  const parts = [
+    String(h.get("User-Agent") || ""),
+    String(h.get("Accept-Language") || "").split(",")[0].trim().toLowerCase(),
+    String(h.get("Sec-CH-UA") || ""),
+    String(h.get("Sec-CH-UA-Platform") || ""),
+    String(h.get("Sec-CH-UA-Mobile") || ""),
+  ];
+  return (await sha256("afterburner-fb-dev:" + parts.join("|"))).slice(0, 32);
+}
+
+async function connHashes(request) {
+  return { ipHash: await feedbackIpHash(request), deviceHash: await deviceHashFor(request) };
+}
+
+// Links the current request's hashed connection/device to an account. The
+// Registry Durable Object throttles writes (only new hashes or every 12 h).
+async function linkConnection(env, request, code) {
+  if (!code || !/^[A-Z0-9]{6}$/.test(code) || code === DEV_CODE) return;
+  try {
+    const c = await connHashes(request);
+    await callRegistry(env, "connRecord", { code, ipHash: c.ipHash, deviceHash: c.deviceHash });
+  } catch {
+    // Bookkeeping must never break sign-in, signup or chat.
+  }
+}
 function banMessage(ban) {
   const until = ban && ban.until ? new Date(ban.until).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
   const reason = ban && ban.reason ? String(ban.reason) : "";
@@ -380,6 +424,12 @@ async function handleRegister(request, env) {
   const ts = await verifyCaptcha(request, env, body.captchaToken);
   if (!ts.ok) return json({ error: ts.error }, 403);
 
+  // Ban evasion: refuse signup when this connection or device matches an
+  // active ban (checked before the password hash is computed).
+  const conn = await connHashes(request);
+  const blocked = await callRegistry(env, "signupBlocked", { ipHash: conn.ipHash, deviceHash: conn.deviceHash });
+  if (blocked && blocked.blocked) return json({ error: SIGNUP_BLOCKED_MSG, blocked: true }, 403);
+
   const salt = randomHex(16);
   const hash = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
   const created = await callRegistry(env, "createUser", {
@@ -390,6 +440,10 @@ async function handleRegister(request, env) {
     iterations: PBKDF2_ITERATIONS,
   });
   if (created.error) return json({ error: created.error }, 409);
+
+  try {
+    await callRegistry(env, "connRecord", { code: created.user.code, ipHash: conn.ipHash, deviceHash: conn.deviceHash });
+  } catch { /* bookkeeping is optional */ }
 
   const token = randomHex(32);
   await callRegistry(env, "createSession", {
@@ -484,6 +538,8 @@ async function handleLogin(request, env) {
   if (dev) {
     const session = (await sha256("sid:" + tokenHash)).slice(0, 16);
     await recordDevEvent(env, request, { ok: true, kind: "login", reason: "", session });
+  } else {
+    await linkConnection(env, request, user.code);
   }
   return json({ user: publicUser(user), token });
 }
@@ -539,6 +595,7 @@ async function handleSessionRevoke(request, env) {
 async function handleHeartbeat(request, env) {
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
+  await linkConnection(env, request, me.code);
   await callRegistry(env, "setPresence", { code: me.code });
   return json({ ok: true, at: Date.now() });
 }
@@ -758,6 +815,7 @@ async function handleLogout(request, env) {
 async function handleWsTicket(request, env) {
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
+  await linkConnection(env, request, me.code);
   // Banned accounts can sign in and read their ban notice, but cannot open
   // chat or notification connections until the ban ends or the owner unbans them.
   const ban = await callRegistry(env, "banCheck", { code: me.code });
@@ -928,6 +986,7 @@ async function handleFeedbackSubmit(request, env) {
   }
   const ipKey = request.headers.get("CF-Connecting-IP") || "local";
   const ipHash = await feedbackIpHash(request);
+  const deviceHash = await deviceHashFor(request);
   const me = await userFromRequest(request, env);
   // Banned senders (signed-in code or anonymous IP hash) cannot submit.
   const ban = await callRegistry(env, "banCheck", { code: me ? me.code : "", ipHash });
@@ -952,6 +1011,7 @@ async function handleFeedbackSubmit(request, env) {
     page: cleanText(body.page, 160),
     sender: me ? { code: me.code, username: me.username, developer: !!isDevUser(me) } : null,
     ipHash,
+    deviceHash,
     at: Date.now(),
     status: "open",
     reply: null,
@@ -959,6 +1019,11 @@ async function handleFeedbackSubmit(request, env) {
   };
   const r = await callRegistry(env, "feedbackCreate", { record });
   if (r.error) return json({ error: "Could not save your message. Try again." }, 500);
+  if (me) {
+    try {
+      await callRegistry(env, "connRecord", { code: me.code, ipHash, deviceHash });
+    } catch { /* bookkeeping is optional */ }
+  }
   // ping the dev account in real time (best effort; the inbox also polls)
   try {
     await callRegistry(env, "notifyInbox", {
@@ -1159,22 +1224,33 @@ async function handleAdminBans(request, env) {
     return json({ ok: true, key });
   }
   if (action !== "ban") return json({ error: "Invalid action." }, 400);
-  const id = String(body.feedbackId || "");
-  if (!FEEDBACK_ID_RE.test(id)) return json({ error: "Invalid message id." }, 400);
-  const found = await callRegistry(env, "feedbackGet", { id });
-  const f = found.feedback;
-  if (!f) return json({ error: "That message no longer exists." }, 404);
   let key = "";
-  let ipHash = f.ipHash || "";
+  let ipHash = "";
   let label = "";
-  if (f.sender && /^[A-Z0-9]{6}$/.test(f.sender.code || "") && f.sender.code !== DEV_CODE) {
-    key = "code:" + f.sender.code;
-    label = (f.sender.username || "user") + " (" + f.sender.code + ")";
-  } else if (/^[0-9a-f]{32}$/.test(ipHash)) {
-    key = "ip:" + ipHash;
-    label = "Anonymous visitor";
+  if (body.code !== undefined && body.feedbackId === undefined) {
+    // Direct account ban by its 6-character code (e.g. a linked alt account).
+    const code = String(body.code || "");
+    if (!/^[A-Z0-9]{6}$/.test(code) || code === DEV_CODE) return json({ error: "Invalid account code." }, 400);
+    const u = await callRegistry(env, "getUserByCode", { code });
+    if (!u || !u.username) return json({ error: "No such account." }, 404);
+    key = "code:" + code;
+    label = (u.username || "user") + " (" + code + ")";
   } else {
-    return json({ error: "This message has no sender that can be banned." }, 400);
+    const id = String(body.feedbackId || "");
+    if (!FEEDBACK_ID_RE.test(id)) return json({ error: "Invalid message id." }, 400);
+    const found = await callRegistry(env, "feedbackGet", { id });
+    const f = found.feedback;
+    if (!f) return json({ error: "That message no longer exists." }, 404);
+    ipHash = f.ipHash || "";
+    if (f.sender && /^[A-Z0-9]{6}$/.test(f.sender.code || "") && f.sender.code !== DEV_CODE) {
+      key = "code:" + f.sender.code;
+      label = (f.sender.username || "user") + " (" + f.sender.code + ")";
+    } else if (/^[0-9a-f]{32}$/.test(ipHash)) {
+      key = "ip:" + ipHash;
+      label = "Anonymous visitor";
+    } else {
+      return json({ error: "This message has no sender that can be banned." }, 400);
+    }
   }
   let until = 0;
   const duration = String(body.duration || "");
@@ -1759,6 +1835,8 @@ export class Registry {
         case "banCheck": return json(await this.banCheck(data));
         case "banAdd": return json(await this.banAdd(data));
         case "banRemove": return json(await this.banRemove(data));
+        case "connRecord": return json(await this.connRecord(data));
+        case "signupBlocked": return json(await this.signupBlocked(data));
         case "reportCreate": return json(await this.reportCreate(data));
         case "reportList": return json(await this.reportList());
         case "reportUpdate": return json(await this.reportUpdate(data));
@@ -2563,7 +2641,134 @@ export class Registry {
     out.ipHash = f.ipHash || "";
     return { feedback: out };
   }
-  // ---- moderation: feedback bans ----
+  // ---- moderation: feedback bans and account bans ----
+  // One-way connection/device hashes are linked to an account when it signs
+  // up, signs in, uses the app or sends feedback. Ban records capture those
+  // hashes so a ban can also cover new accounts from the same fingerprints.
+  async fingerprintsFor(code) {
+    const ips = new Set();
+    const devs = new Set();
+    const acct = await this.ctx.storage.get("acctconn:" + code);
+    if (acct) {
+      for (const e of acct.ips || []) if (e && HASH_RE.test(e.h || "")) ips.add(e.h);
+      for (const e of acct.devs || []) if (e && HASH_RE.test(e.h || "")) devs.add(e.h);
+    }
+    const rows = await this.ctx.storage.list({ prefix: "feedback:" });
+    for (const [, f] of rows) {
+      if (!f || !f.sender || f.sender.code !== code) continue;
+      if (HASH_RE.test(f.ipHash || "")) ips.add(f.ipHash);
+      if (HASH_RE.test(f.deviceHash || "")) devs.add(f.deviceHash);
+    }
+    return { ips: [...ips].slice(0, 32), devs: [...devs].slice(0, 16) };
+  }
+  async connRecord({ code, ipHash, deviceHash }) {
+    code = String(code || "");
+    if (!/^[A-Z0-9]{6}$/.test(code) || code === DEV_CODE) return { ok: false };
+    const ipOk = HASH_RE.test(String(ipHash || ""));
+    const devOk = HASH_RE.test(String(deviceHash || ""));
+    if (!ipOk && !devOk) return { ok: false };
+    const now = Date.now();
+    return await this.ctx.storage.transaction(async (txn) => {
+      const acctKey = "acctconn:" + code;
+      const acct = (await txn.get(acctKey)) || { code, ips: [], devs: [], at: 0 };
+      if (!Array.isArray(acct.ips)) acct.ips = [];
+      if (!Array.isArray(acct.devs)) acct.devs = [];
+      let changed = false;
+      const add = (list, h, cap) => {
+        if (!h) return false;
+        if (list.some((e) => e && e.h === h)) return false;
+        list.push({ h, at: now });
+        list.sort((a, b) => (b.at || 0) - (a.at || 0));
+        if (list.length > cap) list.length = cap;
+        return true;
+      };
+      if (ipOk && add(acct.ips, ipHash, CONN_MAX_IPS)) changed = true;
+      if (devOk && add(acct.devs, deviceHash, CONN_MAX_DEVS)) changed = true;
+      const stale = now - (acct.at || 0) > CONN_TOUCH_MS;
+      if (!changed && !stale) return { ok: true, skipped: true };
+      acct.at = now;
+      await txn.put(acctKey, acct);
+      const link = async (prefix, h) => {
+        if (!h) return;
+        const key = prefix + h;
+        const rec = (await txn.get(key)) || { h, accounts: [] };
+        if (!Array.isArray(rec.accounts)) rec.accounts = [];
+        const found = rec.accounts.find((a) => a && a.code === code);
+        if (found) {
+          found.last = now;
+          if (!found.first) found.first = now;
+        } else {
+          rec.accounts.push({ code, first: now, last: now });
+          rec.accounts.sort((a, b) => (b.last || 0) - (a.last || 0));
+          if (rec.accounts.length > CONN_INDEX_MAX) rec.accounts.length = CONN_INDEX_MAX;
+        }
+        await txn.put(key, rec);
+      };
+      if (ipOk) await link("conn:", ipHash);
+      if (devOk) await link("dev:", deviceHash);
+      return { ok: true };
+    });
+  }
+  // Called before a new account is created: true while any active ban carries
+  // the request's IP or device hash. Expired ban records are pruned here too.
+  async signupBlocked({ ipHash, deviceHash }) {
+    const rows = await this.ctx.storage.list({ prefix: "ban:" });
+    const now = Date.now();
+    const ipOk = HASH_RE.test(String(ipHash || ""));
+    const devOk = HASH_RE.test(String(deviceHash || ""));
+    for (const [k, b] of rows) {
+      if (!b || !b.key) continue;
+      if (b.until && b.until <= now) {
+        await this.ctx.storage.delete(k);
+        continue;
+      }
+      const key = String(b.key);
+      // Backfill bans created before fingerprint tracking, so they also block
+      // new signups from the banned account without waiting for banList.
+      if (key.startsWith("code:") && !Array.isArray(b.ipHashes)) {
+        const fp = await this.fingerprintsFor(key.slice(5));
+        b.ipHashes = fp.ips;
+        b.deviceHashes = fp.devs;
+        await this.ctx.storage.put(k, b);
+      }
+      if (ipOk) {
+        if (key.startsWith("ip:") && key.slice(3) === ipHash) return { blocked: true };
+        if (Array.isArray(b.ipHashes) && b.ipHashes.includes(ipHash)) return { blocked: true };
+      }
+      if (devOk && Array.isArray(b.deviceHashes) && b.deviceHashes.includes(deviceHash)) return { blocked: true };
+    }
+    return { blocked: false };
+  }
+  // Accounts that share a connection or device fingerprint with a ban (trace
+  // view for the owner only). The banned account itself is left out.
+  async banLinks(b) {
+    const seen = new Map();
+    const addAccounts = (rec, kind) => {
+      if (!rec || !Array.isArray(rec.accounts)) return;
+      for (const a of rec.accounts) {
+        if (!a || !/^[A-Z0-9]{6}$/.test(a.code || "")) continue;
+        if (b.key === "code:" + a.code) continue;
+        let item = seen.get(a.code);
+        if (!item) { item = { code: a.code, shared: [] }; seen.set(a.code, item); }
+        if (!item.shared.includes(kind)) item.shared.push(kind);
+      }
+    };
+    for (const h of (Array.isArray(b.ipHashes) ? b.ipHashes : [])) {
+      if (HASH_RE.test(h)) addAccounts(await this.ctx.storage.get("conn:" + h), "ip");
+    }
+    for (const h of (Array.isArray(b.deviceHashes) ? b.deviceHashes : [])) {
+      if (HASH_RE.test(h)) addAccounts(await this.ctx.storage.get("dev:" + h), "device");
+    }
+    const links = [];
+    for (const [code] of seen) {
+      const u = await this.getUserByCode(code);
+      if (!u) continue;
+      const ban = await this.activeBan("code:" + code);
+      links.push({ code, username: u.username || "user", banned: !!ban, shared: seen.get(code).shared });
+    }
+    links.sort((a, b) => (Number(b.banned) - Number(a.banned)) || String(a.username).localeCompare(String(b.username)));
+    return links.slice(0, 30);
+  }
   async banList() {
     const rows = await this.ctx.storage.list({ prefix: "ban:" });
     const now = Date.now();
@@ -2574,7 +2779,19 @@ export class Registry {
         await this.ctx.storage.delete(key);
         continue;
       }
-      bans.push(b);
+      // One-time backfill for code bans created before fingerprint tracking.
+      if (String(b.key).startsWith("code:") && !Array.isArray(b.ipHashes)) {
+        const fp = await this.fingerprintsFor(String(b.key).slice(5));
+        b.ipHashes = fp.ips;
+        b.deviceHashes = fp.devs;
+        await this.ctx.storage.put(key, b);
+      }
+      const links = await this.banLinks(b);
+      bans.push(Object.assign({}, b, {
+        ipCount: Array.isArray(b.ipHashes) ? b.ipHashes.length : 0,
+        deviceCount: Array.isArray(b.deviceHashes) ? b.deviceHashes.length : 0,
+        linked: links,
+      }));
     }
     bans.sort((a, b) => (b.at || 0) - (a.at || 0));
     return { bans };
@@ -2602,10 +2819,12 @@ export class Registry {
     // same connection (the ban carries that sender's ipHash). Other signed-in
     // accounts on a shared connection are not affected by someone else's
     // code ban - only anonymous requests fall back to the connection hash.
-    if (!code && ipHash && /^[0-9a-f]{32}$/.test(ipHash)) {
+    if (!code && ipHash && HASH_RE.test(ipHash)) {
       const rows = await this.ctx.storage.list({ prefix: "ban:code:" });
       for (const [key, b] of rows) {
-        if (!b || b.ipHash !== ipHash) continue;
+        if (!b) continue;
+        const matches = b.ipHash === ipHash || (Array.isArray(b.ipHashes) && b.ipHashes.includes(ipHash));
+        if (!matches) continue;
         if (b.until && b.until <= now) {
           await this.ctx.storage.delete(key);
           continue;
@@ -2624,10 +2843,23 @@ export class Registry {
       if (b && b.until && b.until <= now) await this.ctx.storage.delete(k);
     }
     if (!rows.has(key) && rows.size >= BAN_MAX) return { error: "too many" };
+    // Capture every connection/device hash known for this ban so new accounts
+    // from the same fingerprints can be blocked while the ban is active.
+    let ipHashes = Array.isArray(ban.ipHashes) ? ban.ipHashes.filter((h) => HASH_RE.test(String(h || ""))) : [];
+    let deviceHashes = Array.isArray(ban.deviceHashes) ? ban.deviceHashes.filter((h) => HASH_RE.test(String(h || ""))) : [];
+    if (String(ban.key).startsWith("code:")) {
+      const fp = await this.fingerprintsFor(String(ban.key).slice(5));
+      ipHashes = [...new Set([...ipHashes, ...fp.ips])];
+      deviceHashes = [...new Set([...deviceHashes, ...fp.devs])];
+    } else if (String(ban.key).startsWith("ip:")) {
+      ipHashes = [...new Set([...ipHashes, String(ban.key).slice(3)])];
+    }
     const out = {
       key: ban.key,
       label: ban.label || "",
-      ipHash: /^[0-9a-f]{32}$/.test(ban.ipHash || "") ? ban.ipHash : "",
+      ipHash: HASH_RE.test(ban.ipHash || "") ? ban.ipHash : "",
+      ipHashes,
+      deviceHashes,
       reason: ban.reason || "",
       at: ban.at || now,
       until: Number(ban.until) > 0 ? Number(ban.until) : 0,

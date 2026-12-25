@@ -1212,6 +1212,11 @@
   .dev-ban-form .ghost, .dev-ban-form .primary { padding: 6px 12px; font-size: 12.5px; }
   .dev-ban-form .danger { color: #ff8a9a; border-color: #ff6b8166; }
   .dev-ban-form .dev-banned-until { flex-basis: 100%; font-size: 12px; color: var(--dim); }
+  .dev-trace { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: grid; gap: 7px; }
+  .dev-trace-title { font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+  .dev-trace-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+  .dev-trace-who { flex: 1; min-width: 150px; overflow-wrap: anywhere; }
+  .dev-trace-row .ghost { padding: 5px 10px; font-size: 12px; color: #ff8a9a; border-color: #ff6b8166; }
   .dev-note { font-size: 12.5px; color: var(--dim); }
   .dev-quota { margin-bottom: 14px; }
   .dev-quota-bar { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
@@ -1361,8 +1366,9 @@
       <button class="primary" id="auth-btn" type="submit">Log in</button>
       <p class="terms-note" id="terms-note" hidden>
         By creating an account, you agree to Afterburner's
-        <a href="terms.html" target="_blank" rel="noopener">Terms and Conditions</a>, including our rules against abuse
-        and our right to ban accounts that break them.
+        <a href="terms.html" target="_blank" rel="noopener">Terms and Conditions</a>, including our rules against abuse,
+        our right to ban accounts that break them, and our use of hashed connection and device data to stop ban evasion
+        (see sections 5 and 6).
       </p>
       <p class="captcha-note" id="captcha-note" hidden>
         This site is protected by reCAPTCHA. Google
@@ -1756,7 +1762,7 @@
         <div class="dev-toolbar">
           <button class="ghost" id="dev-bans-refresh" type="button">Refresh</button>
           <span class="sp"></span>
-          <span class="dev-note">Banned senders can't submit bug reports, suggestions or help questions.</span>
+          <span class="dev-note">Banned accounts can't chat, call or send feedback, and new accounts from their linked connection/device fingerprints are blocked while the ban is active.</span>
         </div>
         <p class="msg err" id="dev-bans-msg" role="alert"></p>
         <div id="dev-bans-list" class="dev-list" aria-live="polite"></div>
@@ -3347,7 +3353,9 @@
 
     // Ban / unban the sender of this feedback item. Signed-in senders are
     // banned by their code; anonymous visitors by a hash of their connection
-    // (the raw IP is never stored). Banned senders can't submit again.
+    // (the raw IP is never stored). A ban also carries the account's hashed
+    // connection/device fingerprints so new accounts from them are blocked.
+    // Banned senders can't submit again.
     if (f.canBan) {
       var banBox = devEl("details", "dev-ban-box");
       var sum = devEl("summary", "", f.banned ? "Banned \u00b7 manage" : "Ban sender");
@@ -3400,6 +3408,7 @@
         bMsg.setAttribute("role", "status");
         form.appendChild(dur); form.appendChild(when); form.appendChild(reason); form.appendChild(go);
         banBox.appendChild(form);
+        banBox.appendChild(devEl("div", "dev-banned-until", "Banning also blocks new accounts from connection and device fingerprints linked to this account (one-way hashes only)."));
         banBox.appendChild(bMsg);
         dur.addEventListener("change", function () {
           when.hidden = dur.value !== "custom";
@@ -3539,27 +3548,59 @@
   function renderDevBans() {
     var host = $("dev-bans-list");
     host.replaceChildren();
-    if (!devBans.length) { host.appendChild(devEl("div", "dev-empty", "No banned senders.")); return; }
+    if (!devBans.length) { host.appendChild(devEl("div", "dev-empty", "No bans yet.")); return; }
     devBans.forEach(function (b) {
       var card = devEl("article", "dev-card");
       var top = devEl("div", "dev-card-top");
       top.appendChild(devEl("span", "dev-pill fail", b.until ? "Banned until " + fmtDay(b.until) : "Banned permanently"));
-      top.appendChild(devEl("span", "dev-pill", b.key.indexOf("code:") === 0 ? "Signed-in sender" : "Anonymous visitor"));
+      top.appendChild(devEl("span", "dev-pill", b.key.indexOf("code:") === 0 ? "Account ban" : "Anonymous visitor"));
+      if (b.ipCount || b.deviceCount) {
+        top.appendChild(devEl("span", "dev-pill", String(b.ipCount || 0) + " connection" + ((b.ipCount || 0) === 1 ? "" : "s") + " \u00b7 " + String(b.deviceCount || 0) + " device" + ((b.deviceCount || 0) === 1 ? "" : "s")));
+      }
       top.appendChild(devEl("span", "dev-when", fmtWhen(b.at)));
       card.appendChild(top);
       var bits = [b.label || (b.key.indexOf("code:") === 0 ? fmtCode(b.key.slice(5)) : "Visitor " + String(b.ipHash || "").slice(0, 8))];
       if (b.reason) bits.push("Reason: " + b.reason);
       card.appendChild(devEl("div", "dev-meta", bits.join(" \u00b7 ")));
-      var row = devEl("div", "dev-actions");
       var msg = devEl("div", "dev-card-msg");
       msg.setAttribute("role", "status");
+      // Trace: other accounts linked to this ban through a shared connection
+      // IP hash or device signature. Signups from the banned fingerprints are
+      // already refused while the ban is active; linked accounts can be banned
+      // here too if they belong to the same person.
+      if (b.linked && b.linked.length) {
+        var trace = devEl("div", "dev-trace");
+        trace.appendChild(devEl("div", "dev-trace-title", "Linked accounts (same connection or device)"));
+        b.linked.forEach(function (l) {
+          var lrow = devEl("div", "dev-trace-row");
+          lrow.appendChild(devEl("span", "dev-trace-who", (l.username || "user") + " (" + fmtCode(l.code) + ") \u00b7 " + (l.shared || []).join(" + ")));
+          if (l.banned) lrow.appendChild(devEl("span", "dev-pill fail", "Banned"));
+          else {
+            var lb = devEl("button", "ghost danger", "Ban linked account");
+            lb.type = "button";
+            lb.addEventListener("click", async function () {
+              if (!window.confirm("Ban " + l.username + " (" + fmtCode(l.code) + ") permanently for ban evasion? New accounts from their linked fingerprints will also be blocked.")) return;
+              lb.disabled = true; msg.textContent = "Banning linked account\u2026";
+              try {
+                await api("/api/admin/bans", { method: "POST", body: { action: "ban", code: l.code, duration: "forever", reason: "Ban evasion" } });
+                await loadDevBans();
+                await loadDevFeedback();
+              } catch (err) { msg.textContent = err.message || "Couldn't ban the linked account."; lb.disabled = false; }
+            });
+            lrow.appendChild(lb);
+          }
+          trace.appendChild(lrow);
+        });
+        card.appendChild(trace);
+      }
+      var row = devEl("div", "dev-actions");
       var un = devEl("button", "primary", "Unban");
       un.type = "button";
       un.addEventListener("click", async function () {
-        if (!window.confirm("Unban this sender? They will be able to submit feedback again.")) return;
+        if (!window.confirm("Unban this account? This also lifts the new-account block from its connection and device fingerprints.")) return;
         un.disabled = true; msg.textContent = "Unbanning\u2026";
         try { await api("/api/admin/bans", { method: "POST", body: { action: "unban", key: b.key } }); await loadDevBans(); await loadDevFeedback(); }
-        catch (err) { msg.textContent = err.message || "Couldn't unban the sender."; un.disabled = false; }
+        catch (err) { msg.textContent = err.message || "Couldn't unban."; un.disabled = false; }
       });
       row.appendChild(un); row.appendChild(devEl("span", "sp")); row.appendChild(msg);
       card.appendChild(row);

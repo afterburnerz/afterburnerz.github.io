@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Terms and Conditions - Afterburner</title>
-<meta name="description" content="Afterburner Terms and Conditions: acceptable use, prohibited conduct, reporting, and the developer's right to ban accounts that break these rules." />
+<meta name="description" content="Afterburner Terms and Conditions: acceptable use, account bans and ban-evasion blocking, hashed connection and device fingerprints, privacy, liability, indemnity and dispute terms." />
 <meta name="theme-color" content="#0b0f1a" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cc0ff'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><path fill='url(%23g)' d='M32 5c4 9 2 15-1 20-2-2-4-4-4-7-6 7-9 14-9 21 0 9 7 16 14 16s14-7 14-16c0-11-6-18-14-34z'/></svg>" />
 <style>
@@ -68,6 +68,10 @@
   main > section:nth-child(6) { animation-delay: .25s; }
   main > section:nth-child(7) { animation-delay: .3s; }
   main > section:nth-child(8) { animation-delay: .35s; }
+  main > section:nth-child(9) { animation-delay: .4s; }
+  main > section:nth-child(10) { animation-delay: .45s; }
+  main > section:nth-child(11) { animation-delay: .5s; }
+  main > section:nth-child(12) { animation-delay: .55s; }
   @media (prefers-reduced-motion: reduce) {
     main > section { animation: fadeIn .15s ease both; }
   }
@@ -83,7 +87,7 @@
 <main>
   <h1>Terms and Conditions</h1>
   <p class="lead">The rules for using Afterburner chat. By creating an account or using the service, you agree to these terms.</p>
-  <p class="updated">Last updated: 26 December 2026</p>
+  <p class="updated">Last updated: 26 December 2026 &middot; ban-evasion, data and liability update</p>
   <nav aria-label="Links">
     <a class="pill" href="index.html">&larr; Home</a>
     <a class="pill" href="chat.html">Open chat</a>
@@ -105,7 +109,7 @@
         <li>You must be <b>18 or older</b> to create an account.</li>
         <li>Give accurate information when you sign up, and keep your password and encryption key safe. You are responsible for what happens under your account.</li>
         <li>Do not share your account or try to access someone else's account or messages.</li>
-        <li>Do not create new accounts to get around a ban or another restriction on your account (see section 5).</li>
+        <li>Do not create new accounts, use anyone else's account, or switch to anonymous forms to get around a ban or another restriction on your account. The developer uses <b>one-way hashed connection and device data</b> to detect and block this (see sections 5 and 6).</li>
       </ul>
     </div>
   </section>
@@ -141,43 +145,98 @@
   <section>
     <h2>5. Moderation, bans and unbanning</h2>
     <div class="card">
-      <p>To keep Afterburner safe, <b>Afterburner's developer (the owner) may ban an account</b> when there is reason to believe the account has violated these Terms, or when a report or evidence reasonably suggests it. The developer may also act against anonymous feedback senders through a hashed connection identifier (the raw IP address is never stored).</p>
+      <p>To keep Afterburner safe, <b>Afterburner's developer (the owner) may ban, suspend or restrict an account</b> at any time, with or without notice, when there is reason to believe the account has violated these Terms, when a report or evidence reasonably suggests it, or when needed to protect the service, its users or the developer. The developer is the sole moderator and decision-maker for bans, and acts in good faith. A moderation decision is final, except that the developer may choose to review it.</p>
       <p>A ban can be:</p>
       <ul>
-        <li><b>For a set time</b> &mdash; you choose how long: for example 1 hour, 1 day, 7 days, 30 days, or a specific date and time chosen by the developer.</li>
+        <li><b>For a set time</b> &mdash; for example 1 hour, 1 day, 7 days, 30 days, or a specific date and time chosen by the developer.</li>
         <li><b>Permanent</b> &mdash; no end date. A permanent ban lasts until the developer decides to lift it.</li>
       </ul>
       <p>What a ban does:</p>
       <ul>
         <li>You can still log in, so you can read the notice on your screen. The notice shows <b>the reason</b> for the ban and <b>when the ban ends</b> (or that it is permanent).</li>
-        <li>You cannot <b>send messages, start chats, make calls, or send feedback / reports</b> while banned.</li>
+        <li>You cannot <b>send messages, start chats, make calls, upload files, or send feedback / reports</b> while banned.</li>
         <li>Your profile shows that you are banned, the reason, and until when, and anyone who tries to open a chat with you is told that you are banned for violating our policies.</li>
-        <li>A ban for a set time ends automatically when its end date and time passes. The developer can also <b>unban</b> an account early; unbanning restores access.</li>
+        <li>A timed ban ends automatically when its end date and time passes. The developer can also <b>unban</b> an account early; unbanning restores access and lifts the signup block in section 6.</li>
+        <li>A ban also covers the account's hashed connection and device identifiers as described in section 6.</li>
       </ul>
-      <p><b>Ban evasion:</b> creating another account, using someone else's account, or sending anonymous feedback to get around a ban is a further violation and may lead to the new account also being banned or the ban becoming permanent.</p>
-      <p>If you believe a ban was a mistake, you can use the <a href="help.html">Help page</a> once your ban ends (or from a device not covered by the ban) to ask the developer to review it.</p>
+      <p><b>Ban evasion is a separate, serious violation.</b> Creating or using another account, using someone else's account, asking someone else to act for you, or switching to anonymous feedback to get around a ban may lead to the new account also being banned, the original ban becoming permanent, and every linked account and fingerprint being restricted as described in section 6.</p>
+      <p>If you believe a ban was a mistake, you can use the <a href="help.html">Help page</a> once your ban ends (or from a device and connection not covered by the ban) to ask the developer to review it. Asking for a review does not guarantee reinstatement: the developer may uphold, shorten, extend or lift the ban.</p>
+      <div class="callout"><b>Moderation decisions are not a basis for damages.</b> To the fullest extent permitted by law, you agree that a ban, suspension, restriction, content removal or refusal of access is a discretionary safety decision, that you will not sue or claim damages over it, and that your only remedies are to ask for a review as described above or to stop using the service. Section 10 explains the limits of liability in more detail.</div>
     </div>
   </section>
 
   <section>
-    <h2>6. Reporting people who break these rules</h2>
+    <h2>6. Ban evasion, connection data and device fingerprints</h2>
+    <div class="card">
+      <p>To stop banned users from returning with new accounts, Afterburner uses <b>one-way hashes</b> of limited connection and device information. When you sign up, log in, use the app (including presence heartbeats and chat connections) or send a feedback, report or suggestion, the server derives and stores:</p>
+      <ul>
+        <li><b>A connection hash</b> &mdash; a salted SHA-256 hash of the IP address the request came from (first 32 hex characters). The raw IP address is never stored in these records. The same scheme is used for anonymous feedback bans, so feedback IP bans and account bans link together.</li>
+        <li><b>A device fingerprint hash</b> &mdash; a salted SHA-256 hash of only the coarse browser headers the request already sends: User-Agent, the main Accept-Language value and the Sec-CH-UA Client Hints header values. No cookies, canvas, font, audio, storage probe or other invasive fingerprinting is used, and no precise location is collected.</li>
+      </ul>
+      <p>These hashes are <b>linked to your account code</b> (a bounded list of recent connection and device hashes, refreshed when you use the service). They are used only for security and abuse prevention &mdash; not for advertising, profiling for marketing, or sale, and they are not shared with third parties except Cloudflare as our hosting provider or where required by law or necessary to protect someone's safety or rights.</p>
+      <p>When the developer bans an account, the connection and device hashes known for that account (including hashes from feedback it sent) are copied into the ban record. While that ban is active:</p>
+      <ul>
+        <li><b>New account creation is refused</b> when the signup's connection hash or device fingerprint hash matches the active ban.</li>
+        <li>The owner-only admin panel shows the hashes and a <b>trace of other accounts</b> (username and code) that share a connection or device hash with the ban, so the developer can review and ban linked accounts if they belong to the same person.</li>
+        <li>Banned accounts cannot open chat or notification connections, call, send messages, upload files or submit feedback until the ban ends or is lifted.</li>
+      </ul>
+      <p>Unbanning an account (or a ban expiring) lifts the new-account block. Hashes are pseudonymous, not a direct identifier, and are kept only as long as needed for security and ban enforcement. By creating an account or using the service you <b>consent</b> to this hashing and use; if you do not agree, do not use the service.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>7. Privacy and your data</h2>
+    <div class="card">
+      <ul>
+        <li>Your username (a pseudonym you choose), your code and a <b>hashed</b> password are stored &mdash; never the password itself. No email, phone number or real name is required.</li>
+        <li>Your date of birth is only checked at signup and is not stored.</li>
+        <li>Direct messages are end-to-end encrypted; the server stores ciphertext it cannot read. Reports you send are the exception described in section 4.</li>
+        <li>The developer's own account (<code>admin</code>) keeps a private login log (time, IP address, coarse Cloudflare location and device) that only the owner can read, cannot be cleared, is capped and auto-prunes old entries, as disclosed for that account.</li>
+        <li>Hashed connection and device identifiers are collected and used as described in section 6.</li>
+        <li>Help, bug report and suggestion submissions are stored privately for the developer account until deleted. Don't include passwords, keys or private data you don't want stored.</li>
+        <li>The bot check (reCAPTCHA, when enabled) loads from Google's servers; there is no analytics or advertising code.</li>
+        <li>We may disclose data if required by law or legal process, or when reasonably necessary to protect safety, rights or the security of the service.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>8. Reporting people who break these rules</h2>
     <div class="card">
       <p>Use <b>Report</b> in a chat, or the <a href="report.html">bug report</a> / <a href="suggestion.html">suggestion</a> forms, to tell Afterburner's developer about abuse. Reports go to Afterburner's developer, who decides whether to warn, ban or unban an account. If someone is in immediate danger, contact your local emergency services first &mdash; Afterburner is not an emergency service and cannot monitor chats in real time.</p>
     </div>
   </section>
 
   <section>
-    <h2>7. Changes and termination</h2>
+    <h2>9. Changes and termination</h2>
     <div class="card">
-      <p>We may change, suspend or discontinue parts of the service, and may update these Terms from time to time. When the Terms change, the "Last updated" date above changes, and significant changes will be noted on the Help page or in the app. Continuing to use Afterburner after a change means you accept the updated Terms.</p>
-      <p>You can stop using the service at any time. The developer may restrict or end access to any account or to the whole service as described in these Terms.</p>
+      <p>We may change, suspend or discontinue the service or any part of it at any time, with or without notice. We may update these Terms from time to time, including to reflect new moderation or ban-evasion measures; the "Last updated" date above will change and significant changes will be noted on the Help page or in the app. Continuing to use Afterburner after a change means you accept the updated Terms. If you do not accept them, your only remedy is to stop using the service.</p>
+      <p>You can stop using the service at any time. The developer may restrict, suspend or end your access to the service at any time as described in these Terms.</p>
     </div>
   </section>
 
   <section>
-    <h2>8. Contact</h2>
+    <h2>10. Disclaimers, limitation of liability and indemnity</h2>
     <div class="card">
-      <p>Questions about these Terms, a ban, or content on the service? Contact <a href="help.html#h-ask">Afterburner's developer through the Help page</a>.</p>
+      <p><b>As-is service.</b> Afterburner is provided <b>"as is" and "as available"</b> and is free of charge. To the fullest extent permitted by law, the developer disclaims all warranties, express or implied, including merchantability, fitness for a particular purpose, title, non-infringement, security, uptime, availability, freedom from errors or harmful code, and any warranty that messages, files or account data will be preserved, that enforcement will catch every ban evader, or that a ban will prevent every form of access.</p>
+      <p><b>Limitation of liability.</b> To the fullest extent permitted by law, the developer (and anyone helping run or host the service, including Cloudflare) will not be liable for any indirect, incidental, special, consequential, exemplary or punitive damages, or for any loss of profits, revenue, data, messages, files, goodwill or use, arising out of or relating to the service, a ban or these Terms, even if advised of the possibility of such damages. The developer's <b>total aggregate liability</b> for all claims relating to the service or these Terms will not exceed the greater of (a) the total amount you paid to use Afterburner in the 12 months before the claim arose, or (b) US $50. Because the service is free, that cap will usually be US $50. You agree these limits are fair and are a fundamental basis on which the service is offered free of charge.</p>
+      <p><b>No lawsuit over moderation.</b> To the fullest extent permitted by law, you agree that moderation decisions &mdash; including bans, suspensions, restrictions, content removal, refusal of new accounts, and failure to block a ban evader &mdash; are discretionary acts made in good faith, and you <b>waive the right to bring a claim for damages or injunctive relief</b> arising from them, except for claims that cannot be waived under applicable law. You also agree not to bring any claim in a representative or class-action capacity, to the extent permitted by law.</p>
+      <p><b>Indemnity.</b> You agree to defend, indemnify and hold harmless the developer from and against any claims, damages, losses, liabilities, costs and reasonable legal fees arising out of or related to: (a) your use of the service; (b) content, files or messages you send or upload; (c) your breach of these Terms or any law; (d) your violation of anyone else's rights; or (e) anyone using your account. This obligation survives the end of your use and any ban.</p>
+      <p><b>Mandatory rights.</b> Some places (for example, consumer law in the EU or UK) give rights that cannot be excluded or limited by contract. Nothing in these Terms excludes or limits liability for fraud, wilful misconduct, death or personal injury caused by negligence, or any other liability that cannot lawfully be excluded or limited. Where such rights apply, the exclusions and limits above apply to the maximum extent the law allows. If any clause is found unenforceable, it will be limited or removed only as far as necessary, and the rest of these Terms remains in force.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>11. Disputes and general</h2>
+    <div class="card">
+      <p>Before making any claim, you agree to contact the developer through the <a href="help.html#h-ask">Help page</a> and give at least 30 days to resolve it informally. To the fullest extent permitted by law, these Terms and any dispute relating to them or the service are governed by the laws that apply at the developer's place of residence, without regard to conflict-of-law rules, and the courts there will have exclusive jurisdiction &mdash; except that if the mandatory consumer law where you live gives you the right to bring a claim in your local courts or protects you with mandatory rules, those rights are not affected. To the extent permitted by law, any claim must be brought within one year after the claim arises, and any waiver or failure to enforce a provision does not waive it later. These Terms are the entire agreement between you and the developer about the service and supersede anything else on the site.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>12. Contact</h2>
+    <div class="card">
+      <p>Questions about these Terms, a ban, a fingerprint block or content on the service? Contact <a href="help.html#h-ask">Afterburner's developer through the Help page</a>. If your connection is blocked from creating new accounts, use the Help page to ask for a review.</p>
     </div>
   </section>
 </main>

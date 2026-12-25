@@ -20,7 +20,11 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
 - No IP addresses, emails or other personal data are stored for normal
   accounts. Exception: the owner's own account (`admin`) keeps a private login
   log and records IP / coarse location on its own sessions, readable only by
-  that owner (see below).
+  that owner (see below). For ban evasion, signup/sign-in/app use/feedback
+  link one-way SHA-256 hashes of the connection IP (same salted scheme as
+  feedback) and of coarse browser headers (User-Agent, main Accept-Language,
+  Sec-CH-UA*) to the account code. Raw IPs and raw header strings are never
+  stored in those records; see the Bans section.
 - Usernames are pseudonyms; messages are plain text rendered with
   `textContent` (no HTML injection).
 - Brute force: 10 attempts per username per minute; message rate 5/10 s.
@@ -72,6 +76,19 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   flag and the expiry from `POST /api/feedback`; expired bans are pruned
   automatically. Ban records hold the key, optional label/reason, timestamps
   and never a password or raw IP.
+- Ban evasion: `connRecord` stores per-account connection/device hashes
+  (`acctconn:<code>`, capped) and reverse indexes (`conn:<ipHash>`,
+  `dev:<deviceHash>`, capped) in the `Registry` DO. When a code ban is added,
+  every hash known for that account (including feedback records it sent) is
+  copied into the ban as `ipHashes` / `deviceHashes` (old bans are backfilled
+  on `banList`). While a ban is active, `signupBlocked` makes
+  `POST /api/register` return 403 (no account created) when the request's IP
+  hash or device hash matches the ban. Unbanning or expiry lifts the block.
+  `GET /api/admin/bans` returns hash counts and a trace of linked accounts
+  (username/code/banned/shared) sharing a banned fingerprint; the owner can
+  ban a linked account directly with `{action:"ban", code, duration, reason}`
+  (`feedbackId` is then optional). Banned accounts can still sign in to read
+  the notice but cannot open `/ws`, call, message, upload or send feedback.
 - Chat reports (WhatsApp-style "Report to Afterburner"): a signed-in user can
   report the open direct or group chat. The browser collects the last 5
   messages of that chat (for a direct chat, the last 5 from the other person)

@@ -1296,7 +1296,7 @@
         <div class="side-top">
           <span id="me-avatar" aria-hidden="true"></span>
           <div>
-            <div style="font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="me-name"></span><span class="dev-badge" id="me-dev-badge" hidden>owner</span></div>
+            <div style="font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="me-name"></span><span class="dev-badge" id="me-dev-badge" hidden>dev</span></div>
             <code id="me-code" title="Click to copy your code"></code>
           </div>
           <span class="grow"></span>
@@ -1392,7 +1392,7 @@
           </div>
           <div class="field" id="display-name-field" hidden>
             <label for="display-name">Display name (max 32)</label>
-            <input id="display-name" type="text" maxlength="32" autocomplete="off" placeholder="Anonymous" />
+            <input id="display-name" type="text" maxlength="32" autocomplete="off" placeholder="Developer" />
             <p class="prof-code" style="font-family:inherit;color:var(--dim);font-size:12px;margin:6px 0 0">Shown on your profile instead of your login username. Your username stays the same and can't be changed.</p>
           </div>
           <div class="field">
@@ -1465,7 +1465,7 @@
 
           <div id="dev-box" hidden>
             <h3 style="margin-top:18px">Developer</h3>
-            <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Owner-only tools: the private inbox for help questions, bug reports and suggestions, plus temporary file storage.</p>
+            <p class="msg" style="color:var(--dim);margin:0 0 8px;font-size:12px">Dev-only tools: the private inbox for help questions, bug reports and suggestions, plus temporary file storage.</p>
             <button class="primary" id="open-dev-panel" type="button">Open developer panel</button>
           </div>
         </div>
@@ -2482,11 +2482,11 @@
   }
 
   function renderMe() {
-    // The owner account shows its display name (default "Anonymous") everywhere
+    // The dev account shows its display name (default "Developer") everywhere
     // the user sees themselves; the login username stays admin.
-    var shownName = me.displayName || me.username;
+    var shownName = me.displayName || (me.developer ? "Developer" : me.username);
     $("me-name").textContent = shownName;
-    $("me-code").textContent = me.developer ? "owner-only account - no 6-character code" : fmtCode(me.code);
+    $("me-code").textContent = me.developer ? "dev account - no 6-character code" : fmtCode(me.code);
     $("me-dev-badge").hidden = !me.developer;
     $("dev-box").hidden = !me.developer;
     $("display-name-field").hidden = !me.developer;

@@ -28,10 +28,13 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   to, kicked from or removed from a group, and cannot be reached by DM.
   Nobody can register the usernames `admin` or `dev` (the old owner name is
   kept reserved so it can't be squatted).
-- The login username is fixed. The owner has a changeable display name
-  (default `Anonymous`) shown on the profile and in the header; it never
-  changes the username. It is stored as `displayName` on the account, sanitized
-  and capped at 32 characters.
+- The login username is fixed. The owner is the developer (`dev`) account and
+  shows the display name `Developer` by default (the old `Anonymous` placeholder
+  is treated as that default). The display name is changeable in Settings and
+  shown on the profile and in the header; it never changes the username. It is
+  stored as `displayName` on the account, sanitized and capped at 32 characters.
+  The badge next to the name says `dev`, and feedback replies are always shown
+  to senders as coming from the developer.
 - One-time setup: set a private setup key (`npx wrangler secret put
   DEV_SETUP_KEY`, at least 16 characters) and open `chat.html`. While no
   owner account exists, the sign-in screen shows "Owner setup". Type the
@@ -41,7 +44,9 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   Setup is refused afterwards. Changing the password later uses the same rule;
   the owner account has no chat encryption key, so changing the password does
   not affect messages.
-- Dev sessions last 7 days; login is rate-limited like other accounts.
+- Dev sessions last 7 days. Owner login and password checks are limited to
+  5 failed attempts per 15 minutes (normal accounts: 10 per window); a
+  successful password change logs out every other device.
 - Help questions, bug reports and suggestions from `help.html`,
   `report.html` and `suggestion.html` are posted to `POST /api/feedback`
   (rate limited, bot-checked, 5-4000 characters) and stored in the `Registry`

@@ -47,7 +47,7 @@ const SESSION_TTL_DEV_MS = 7 * 24 * 3600 * 1000;
 const DEV_MAX_ATTEMPTS = 5;
 const DEV_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const DEV_PASSWORD_MIN = 12;
-const DEV_DISPLAY_NAME_DEFAULT = "Anonymous";
+const DEV_DISPLAY_NAME_DEFAULT = "Developer";
 
 function isReservedUsername(name) {
   return RESERVED_USERNAMES.includes(String(name || "").trim().toLowerCase());
@@ -65,6 +65,14 @@ function devPasswordProblem(password) {
 
 function cleanDisplayName(v) {
   return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 32);
+}
+
+// The owner account is the developer account. Older databases stored the
+// placeholder "Anonymous" as its default name; treat that as the developer
+// default too so the account is clearly labelled dev.
+function ownerDisplayName(u) {
+  const name = cleanDisplayName(u && u.displayName);
+  return !name || name.toLowerCase() === "anonymous" ? DEV_DISPLAY_NAME_DEFAULT : name;
 }
 
 // ---- feedback (bugs, suggestions and help questions) ----
@@ -212,8 +220,12 @@ function ageFromDob(dob) {
 
 function publicUser(u) {
   const out = { code: u.code, username: u.username };
-  if (u.displayName) out.displayName = u.displayName;
-  if (u.role === "dev") out.developer = true;
+  if (u.role === "dev") {
+    out.developer = true;
+    out.displayName = ownerDisplayName(u);
+  } else if (u.displayName) {
+    out.displayName = u.displayName;
+  }
   return out;
 }
 
@@ -350,7 +362,7 @@ async function handleLogin(request, env) {
   if (!username || !password || username.length > 20 || password.length > 200) return generic;
 
   const guard = await callRegistry(env, "getAttempts", { usernameLower: username.toLowerCase() });
-  if (guard.blocked) return json({ error: "Too many attempts. Wait a minute." }, 429);
+  if (guard.blocked) return json({ error: "Too many attempts. Try again later." }, 429);
 
   const ts = await verifyCaptcha(request, env, body.captchaToken);
   if (!ts.ok) return json({ error: ts.error }, 403);
@@ -617,7 +629,7 @@ async function handleChangePassword(request, env) {
   const user = found.user;
   if (!user) return json({ error: "Not logged in." }, 401);
   const guard = await callRegistry(env, "getAttempts", { usernameLower: me.username.toLowerCase() });
-  if (guard.blocked) return json({ error: "Too many attempts. Wait a minute." }, 429);
+  if (guard.blocked) return json({ error: "Too many attempts. Try again later." }, 429);
   const check = await pbkdf2(current, user.salt, user.iterations || PBKDF2_ITERATIONS);
   if (!safeEqual(check, user.hash)) {
     await callRegistry(env, "bumpAttempts", { usernameLower: me.username.toLowerCase() });
@@ -1586,16 +1598,22 @@ export class Registry {
   async bumpAttempts(usernameLower) {
     const key = "attempts:" + usernameLower;
     const now = Date.now();
+    const owner = usernameLower === DEV_USERNAME;
+    const max = owner ? DEV_MAX_ATTEMPTS : MAX_ATTEMPTS;
+    const windowMs = owner ? DEV_ATTEMPT_WINDOW_MS : ATTEMPT_WINDOW_MS;
     let a = await this.ctx.storage.get(key);
-    if (!a || a.resetAt < now) a = { count: 0, resetAt: now + ATTEMPT_WINDOW_MS };
+    if (!a || a.resetAt < now) a = { count: 0, resetAt: now + windowMs };
     a.count++;
     await this.ctx.storage.put(key, a);
-    return { blocked: a.count > MAX_ATTEMPTS };
+    return { blocked: owner ? a.count >= max : a.count > max };
   }
 
   async getAttempts(usernameLower) {
     const a = await this.ctx.storage.get("attempts:" + usernameLower);
-    return { blocked: !!(a && a.resetAt > Date.now() && a.count > MAX_ATTEMPTS) };
+    if (!a || a.resetAt <= Date.now()) return { blocked: false };
+    const owner = usernameLower === DEV_USERNAME;
+    const max = owner ? DEV_MAX_ATTEMPTS : MAX_ATTEMPTS;
+    return { blocked: owner ? a.count >= max : a.count > max };
   }
 
   // Hourly housekeeping: drop expired sessions, tickets, stale presence and
@@ -1720,7 +1738,8 @@ export class Registry {
     const u = await this.getUserByCode(code);
     if (!u) return { user: null };
     const bio = String(u.bio || "").replace(/[<>]/g, "");
-    return { user: { code: u.code, username: u.username, bio, avatar: u.avatar || "", displayName: u.displayName || "" } };
+    const displayName = u.role === "dev" ? ownerDisplayName(u) : (u.displayName || "");
+    return { user: { code: u.code, username: u.username, bio, avatar: u.avatar || "", displayName } };
   }
 
   async setProfile({ code, bio, avatar, displayName }) {
@@ -1729,10 +1748,11 @@ export class Registry {
     u.bio = bio;
     u.avatar = avatar;
     // Only the dev account may set a display name; it never changes the login username.
-    if (displayName !== undefined && u.role === "dev") u.displayName = displayName || DEV_DISPLAY_NAME_DEFAULT;
+    if (displayName !== undefined && u.role === "dev") u.displayName = ownerDisplayName({ displayName });
     await this.ctx.storage.put("user:" + u.usernameLower, u);
     const profile = { code: u.code, username: u.username, bio: u.bio, avatar: u.avatar };
-    if (u.displayName !== undefined) profile.displayName = u.displayName;
+    if (u.role === "dev") profile.displayName = ownerDisplayName(u);
+    else if (u.displayName !== undefined) profile.displayName = u.displayName;
     return { profile: profile };
   }
 
@@ -1750,7 +1770,7 @@ export class Registry {
       lastSeenAt: seen || null,
       settings: normalizeSettings(u.settings),
       blocked: Array.isArray(u.blocked) ? u.blocked : [],
-      displayName: u.displayName || "",
+      displayName: u.role === "dev" ? ownerDisplayName(u) : (u.displayName || ""),
     };
     if (u.role === "dev") out.developer = true;
     return { user: out };

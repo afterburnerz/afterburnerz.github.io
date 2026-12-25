@@ -23,27 +23,36 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
 - Brute force: 10 attempts per username per minute; message rate 5/10 s.
 
 ## Developer account, feedback inbox and temporary files
-- There is one owner-only account named `dev` (`role: "dev"`). It has no
-  6-character code, cannot create or join groups, cannot be added to, kicked
-  from or removed from a group, and cannot be reached by DM. Nobody can
-  register the username `dev`.
+- There is one owner-only account with login username `admin` (`role: "dev"`).
+  It has no 6-character code, cannot create or join groups, cannot be added
+  to, kicked from or removed from a group, and cannot be reached by DM.
+  Nobody can register the usernames `admin` or `dev` (the old owner name is
+  kept reserved so it can't be squatted).
+- The login username is fixed. The owner has a changeable display name
+  (default `Anonymous`) shown on the profile and in the header; it never
+  changes the username. It is stored as `displayName` on the account, sanitized
+  and capped at 32 characters.
 - One-time setup: set a private setup key (`npx wrangler secret put
-  DEV_SETUP_KEY`, at least 16 characters) and open `chat.html`. While no dev
-  account exists, the sign-in screen shows "Owner setup". Type the setup key
-  and choose your own password (at least 12 characters). The page posts them
-  to `POST /api/dev/setup`; the Worker only stores a PBKDF2 salt and hash of
-  the password. Setup is refused afterwards.
+  DEV_SETUP_KEY`, at least 16 characters) and open `chat.html`. While no
+  owner account exists, the sign-in screen shows "Owner setup". Type the
+  setup key and choose your own password. The page posts them to
+  `POST /api/dev/setup`; the Worker only stores a PBKDF2 salt and hash of the
+  password. The password must be 12-200 characters and must not contain
+  `admin`, `password`, `qwerty` or `afterburner`, a run of 6+ digits, or
+  fewer than 5 distinct characters. Setup is refused afterwards. Changing the
+  password later uses the same rule; the owner account has no chat encryption
+  key, so changing the password does not affect messages.
 - Dev sessions last 7 days; login is rate-limited like other accounts.
 - Help questions, bug reports and suggestions from `help.html`,
   `report.html` and `suggestion.html` are posted to `POST /api/feedback`
   (rate limited, bot-checked, 5-4000 characters) and stored in the `Registry`
-  Durable Object. Only the `dev` account can list, reply to, close, reopen or
-  delete them (`/api/admin/feedback*`).
+  Durable Object. Only the `admin` account can list, reply to, close, reopen
+  or delete them (`/api/admin/feedback*`).
 - A signed-in sender is linked by their account code; an anonymous sender gets
   a 48-hex private receipt stored in their browser. Only the hash of the
   receipt is kept server-side. Senders read replies with their receipt or by
   signing in; opening a reply records when it was seen.
-- `dev` also has private temporary file storage in the `Registry` Durable
+- `admin` also has private temporary file storage in the `Registry` Durable
   Object: up to 20 MB per file, 200 MB total, 30-day automatic expiry
   (unfinished uploads are pruned after 1 day). Uploads are chunked; every
   file endpoint requires the dev session. No other account can read or list

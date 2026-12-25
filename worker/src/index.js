@@ -37,13 +37,40 @@ const PRIVACY_FIELDS = ["lastSeen", "online", "profilePhoto", "about"];
 // group add, group kick, requests) rejects it before anything else happens.
 // It can never be registered by normal signup (the name is reserved) and is
 // created once through /api/dev/setup with a server-side setup key.
-const DEV_USERNAME = "dev";
+const DEV_USERNAME = "admin";
+// Login names nobody can register: the owner's name plus the old "dev" name
+// so it can't be squatted and mistaken for the owner account.
+const RESERVED_USERNAMES = [DEV_USERNAME, "dev"];
 const DEV_CODE = "DEV";
 const DEV_SETUP_KEY_MIN = 16;
 const SESSION_TTL_DEV_MS = 7 * 24 * 3600 * 1000;
 const DEV_MAX_ATTEMPTS = 5;
 const DEV_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const DEV_PASSWORD_MIN = 12;
+const DEV_DISPLAY_NAME_DEFAULT = "Anonymous";
+
+function isReservedUsername(name) {
+  return RESERVED_USERNAMES.includes(String(name || "").trim().toLowerCase());
+}
+
+// The owner account is reachable from anywhere on the internet, so it gets a
+// stricter password rule than normal accounts: long, and not something a
+// guessing script would try first.
+function devPasswordProblem(password) {
+  const p = String(password || "");
+  if (p.length < DEV_PASSWORD_MIN || p.length > 200) {
+    return "Password must be " + DEV_PASSWORD_MIN + "-200 characters.";
+  }
+  const low = p.toLowerCase();
+  if (low.includes(DEV_USERNAME) || low.includes("password") || low.includes("qwerty") || low.includes("afterburner") || /\d{6,}/.test(low) || new Set(low).size < 5) {
+    return "That password is too easy to guess. Use a longer phrase that doesn't contain the username or simple number runs.";
+  }
+  return "";
+}
+
+function cleanDisplayName(v) {
+  return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 32);
+}
 
 // ---- feedback (bugs, suggestions and help questions) ----
 const FEEDBACK_TYPES = new Set(["bug", "suggestion", "help"]);
@@ -190,6 +217,7 @@ function ageFromDob(dob) {
 
 function publicUser(u) {
   const out = { code: u.code, username: u.username };
+  if (u.displayName) out.displayName = u.displayName;
   if (u.role === "dev") out.developer = true;
   return out;
 }
@@ -285,7 +313,7 @@ async function handleRegister(request, env) {
   if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
     return json({ error: "Username: 3-20 letters, numbers, - or _." }, 400);
   }
-  if (username.toLowerCase() === DEV_USERNAME) {
+  if (isReservedUsername(username)) {
     return json({ error: "That username is reserved." }, 403);
   }
   if (password.length < 8 || password.length > 200) {
@@ -557,7 +585,10 @@ async function handleProfile(request, env) {
   const body = await readJson(request);
   const bio = String((body && body.bio) || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, "").trim().slice(0, 160);
   const avatar = String((body && body.avatar) || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
-  const r = await callRegistry(env, "setProfile", { code: me.code, bio: bio, avatar: avatar });
+  // Display name is opt-in: only the dev account sees/edits it for now, and a
+  // missing field leaves the stored name untouched. Username is never editable.
+  const displayName = body && body.displayName !== undefined ? cleanDisplayName(body.displayName) : undefined;
+  const r = await callRegistry(env, "setProfile", { code: me.code, bio: bio, avatar: avatar, displayName: displayName });
   if (r.error) return json({ error: r.error }, 400);
   return json({ ok: true, profile: r.profile });
 }
@@ -568,7 +599,7 @@ async function handleUsernameCheck(request, env) {
   if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) {
     return json({ available: false, reason: "format" });
   }
-  if (name.toLowerCase() === DEV_USERNAME) {
+  if (isReservedUsername(name)) {
     return json({ available: false, reason: "reserved" });
   }
   const found = await callRegistry(env, "getUser", { usernameLower: name.toLowerCase() });
@@ -581,7 +612,12 @@ async function handleChangePassword(request, env) {
   const body = await readJson(request);
   const current = String((body && body.current) || "");
   const next = String((body && body.next) || "");
-  if (next.length < 8 || next.length > 200) return json({ error: "New password must be 8-200 characters." }, 400);
+  if (isDevUser(me)) {
+    const pwProblem = devPasswordProblem(next);
+    if (pwProblem) return json({ error: pwProblem }, 400);
+  } else if (next.length < 8 || next.length > 200) {
+    return json({ error: "New password must be 8-200 characters." }, 400);
+  }
   const found = await callRegistry(env, "getUser", { usernameLower: me.username.toLowerCase() });
   const user = found.user;
   if (!user) return json({ error: "Not logged in." }, 401);
@@ -738,9 +774,8 @@ async function handleDevSetup(request, env) {
   const setupKey = String(body.setupKey || "");
   const password = String(body.password || "");
   if (!safeEqualText(setupKey, expected)) return json({ error: "Wrong setup key." }, 403);
-  if (password.length < DEV_PASSWORD_MIN || password.length > 200) {
-    return json({ error: "Password must be " + DEV_PASSWORD_MIN + "-200 characters." }, 400);
-  }
+  const pwProblem = devPasswordProblem(password);
+  if (pwProblem) return json({ error: pwProblem }, 400);
   const existing = await callRegistry(env, "getUser", { usernameLower: DEV_USERNAME });
   if (existing.user) return json({ error: "Developer account already exists." }, 409);
   const salt = randomHex(16);
@@ -1690,16 +1725,20 @@ export class Registry {
     const u = await this.getUserByCode(code);
     if (!u) return { user: null };
     const bio = String(u.bio || "").replace(/[<>]/g, "");
-    return { user: { code: u.code, username: u.username, bio, avatar: u.avatar || "" } };
+    return { user: { code: u.code, username: u.username, bio, avatar: u.avatar || "", displayName: u.displayName || "" } };
   }
 
-  async setProfile({ code, bio, avatar }) {
+  async setProfile({ code, bio, avatar, displayName }) {
     const u = await this.getUserByCode(code);
     if (!u) return { error: "no user" };
     u.bio = bio;
     u.avatar = avatar;
+    // Only the dev account may set a display name; it never changes the login username.
+    if (displayName !== undefined && u.role === "dev") u.displayName = displayName || DEV_DISPLAY_NAME_DEFAULT;
     await this.ctx.storage.put("user:" + u.usernameLower, u);
-    return { profile: { code: u.code, username: u.username, bio: u.bio, avatar: u.avatar } };
+    const profile = { code: u.code, username: u.username, bio: u.bio, avatar: u.avatar };
+    if (u.displayName !== undefined) profile.displayName = u.displayName;
+    return { profile: profile };
   }
 
   async getMe({ code }) {
@@ -1716,6 +1755,7 @@ export class Registry {
       lastSeenAt: seen || null,
       settings: normalizeSettings(u.settings),
       blocked: Array.isArray(u.blocked) ? u.blocked : [],
+      displayName: u.displayName || "",
     };
     if (u.role === "dev") out.developer = true;
     return { user: out };
@@ -1780,6 +1820,7 @@ export class Registry {
       online: online ? Date.now() - seen < ONLINE_WINDOW_MS : null,
       lastSeenAt: lastSeen && seen ? seen : null,
       publicKey: u.publicKey || null,
+      displayName: u.displayName || "",
     };
     if (u.role === "dev") out.developer = true;
     return out;
@@ -2018,7 +2059,7 @@ export class Registry {
       if (await txn.get("code:" + code)) return { error: "Code clash. Try again." };
       const user = {
         code, username, usernameLower, salt, hash, iterations,
-        avatar: "in-d", role: "dev", createdAt: Date.now(),
+        avatar: "in-d", role: "dev", displayName: DEV_DISPLAY_NAME_DEFAULT, createdAt: Date.now(),
       };
       await txn.put("user:" + usernameLower, user);
       await txn.put("code:" + code, usernameLower);

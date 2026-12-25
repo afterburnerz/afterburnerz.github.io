@@ -1252,23 +1252,23 @@
       </p>
     </form>
     <div id="dev-setup" hidden>
-      <h3>Owner setup: create the developer account</h3>
-      <p>One-time only. You need the private setup key set on the Worker (<code>DEV_SETUP_KEY</code>). You choose the password here - it is never shown to anyone else and only a salted hash is stored. The account name is <strong>dev</strong>.</p>
+      <h3>Owner setup: create the owner account</h3>
+      <p>One-time only. You need the private setup key set on the Worker (<code>DEV_SETUP_KEY</code>). You choose the password here - it is never shown to anyone else and only a salted hash is stored. Your login username is <strong>admin</strong> (it can never be changed; your public display name can be changed later in Settings).</p>
       <form id="dev-setup-form" novalidate>
         <div class="field">
           <label for="dev-setup-key">Setup key</label>
           <input id="dev-setup-key" type="password" autocomplete="off" maxlength="200" placeholder="the private setup key (at least 16 characters)" />
         </div>
         <div class="field">
-          <label for="dev-setup-pw">New dev password</label>
+          <label for="dev-setup-pw">New password</label>
           <input id="dev-setup-pw" type="password" autocomplete="new-password" maxlength="200" placeholder="at least 12 characters" />
         </div>
         <div class="field">
-          <label for="dev-setup-pw2">Repeat dev password</label>
+          <label for="dev-setup-pw2">Repeat password</label>
           <input id="dev-setup-pw2" type="password" autocomplete="new-password" maxlength="200" placeholder="same password again" />
         </div>
         <p class="msg" id="dev-setup-msg" role="alert"></p>
-        <button class="primary dev-setup-btn" id="dev-setup-btn" type="submit">Create dev account</button>
+        <button class="primary dev-setup-btn" id="dev-setup-btn" type="submit">Create owner account</button>
       </form>
     </div>
   </section>
@@ -1296,7 +1296,7 @@
         <div class="side-top">
           <span id="me-avatar" aria-hidden="true"></span>
           <div>
-            <div style="font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="me-name"></span><span class="dev-badge" id="me-dev-badge" hidden>dev</span></div>
+            <div style="font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="me-name"></span><span class="dev-badge" id="me-dev-badge" hidden>owner</span></div>
             <code id="me-code" title="Click to copy your code"></code>
           </div>
           <span class="grow"></span>
@@ -1389,6 +1389,11 @@
           <div class="field">
             <label for="look-font">Message size: <span id="font-val">15.5</span>px</label>
             <input type="range" id="look-font" min="13" max="20" step="0.5" value="15.5" />
+          </div>
+          <div class="field" id="display-name-field" hidden>
+            <label for="display-name">Display name (max 32)</label>
+            <input id="display-name" type="text" maxlength="32" autocomplete="off" placeholder="Anonymous" />
+            <p class="prof-code" style="font-family:inherit;color:var(--dim);font-size:12px;margin:6px 0 0">Shown on your profile instead of your login username. Your username stays the same and can't be changed.</p>
           </div>
           <div class="field">
             <label for="bio">Bio (max 160)</label>
@@ -2477,10 +2482,15 @@
   }
 
   function renderMe() {
-    $("me-name").textContent = me.username;
+    // The owner account shows its display name (default "Anonymous") everywhere
+    // the user sees themselves; the login username stays admin.
+    var shownName = me.displayName || me.username;
+    $("me-name").textContent = shownName;
     $("me-code").textContent = me.developer ? "owner-only account - no 6-character code" : fmtCode(me.code);
     $("me-dev-badge").hidden = !me.developer;
     $("dev-box").hidden = !me.developer;
+    $("display-name-field").hidden = !me.developer;
+    $("display-name").value = me.displayName || "";
     // The dev account is never part of groups, so it gets no group controls.
     $("new-group").hidden = !!me.developer;
     $("join-group").hidden = !!me.developer;
@@ -2489,8 +2499,8 @@
     var myAvatar = me.avatar && A && A.has(me.avatar) ? me.avatar : (A ? A.initialId(me.username) : "in-a");
     $("me-avatar").replaceChildren(avatar(myAvatar, 30));
     $("prof-avatar").replaceChildren(avatar(myAvatar, 64));
-    $("prof-name").textContent = me.username;
-    $("prof-code").textContent = fmtCode(me.code);
+    $("prof-name").textContent = shownName;
+    $("prof-code").textContent = me.developer ? "Login username: " + me.username + " (can't be changed)" : fmtCode(me.code);
     $("prof-joined").textContent = me.joinedAt ? "Joined " + fmtDay(me.joinedAt) : "";
     $("prof-bio").textContent = me.bio || "No bio yet.";
     $("bio").value = me.bio || "";
@@ -2835,16 +2845,16 @@
       $("dev-setup-pw2").value = "";
       $("dev-setup-form").hidden = true;
       msg.className = "msg ok";
-      msg.textContent = "Developer account created. Log in above as dev with the password you just chose.";
+      msg.textContent = "Owner account created. Log in above as admin with the password you just chose.";
       setMode("login");
-      $("au").value = "dev";
+      $("au").value = "admin";
       $("ap").focus();
     } catch (err) {
       msg.className = "msg err";
       msg.textContent = "Couldn't reach the server. Try again.";
     } finally {
       btn.disabled = false;
-      btn.textContent = "Create dev account";
+      btn.textContent = "Create owner account";
     }
   });
 
@@ -3534,10 +3544,13 @@
 
   $("save-profile").addEventListener("click", function () {
     $("profile-msg").textContent = "";
-    api("/api/profile", { method: "POST", body: { bio: $("bio").value, avatar: selectedAvatar || "" } })
+    var profileBody = { bio: $("bio").value, avatar: selectedAvatar || "" };
+    if (me.developer) profileBody.displayName = $("display-name").value;
+    api("/api/profile", { method: "POST", body: profileBody })
       .then(function (data) {
         me.bio = data.profile.bio;
         me.avatar = data.profile.avatar;
+        if (data.profile.displayName !== undefined) me.displayName = data.profile.displayName;
         renderMe();
         $("profile-msg").textContent = "Saved.";
       })
@@ -3552,12 +3565,18 @@
     try {
       var nextPw = $("cp1").value;
       await api("/api/password", { method: "POST", body: { current: $("cp0").value, next: nextPw } });
-      // The encryption key is derived from the password, so rebuild it to
-      // follow the new one (older messages stay readable only if you keep
-      // the old password - the key follows the new credentials from now on).
-      await adoptDerivedKeys((me && me.username) || (session && session.user && session.user.username) || "", nextPw);
-      msg.className = "msg ok";
-      msg.textContent = "Password changed. Other devices were logged out. Your encryption key now follows the new password.";
+      if (me && me.developer) {
+        // The owner account has no chat encryption key, so there is nothing to rebuild.
+        msg.className = "msg ok";
+        msg.textContent = "Password changed. Other devices were logged out.";
+      } else {
+        // The encryption key is derived from the password, so rebuild it to
+        // follow the new one (older messages stay readable only if you keep
+        // the old password - the key follows the new credentials from now on).
+        await adoptDerivedKeys((me && me.username) || (session && session.user && session.user.username) || "", nextPw);
+        msg.className = "msg ok";
+        msg.textContent = "Password changed. Other devices were logged out. Your encryption key now follows the new password.";
+      }
       $("cp0").value = ""; $("cp1").value = ""; $("cp2").value = "";
     } catch (err) {
       msg.textContent = err.message;

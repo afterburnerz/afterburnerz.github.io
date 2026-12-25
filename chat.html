@@ -974,6 +974,139 @@
   @media (prefers-reduced-motion: reduce) {
     .wall-panel, .wall-thumb { animation: none !important; transition: none !important; }
   }
+
+  /* ---------- WhatsApp-parity: header, call log, profile & group info ---------- */
+  .room-head { gap: 6px 8px; padding: 8px 12px; }
+  .room-head-id {
+    display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto;
+    border: 0; background: transparent; color: inherit; font: inherit; text-align: left;
+    padding: 4px 8px 4px 4px; border-radius: 14px; cursor: pointer;
+    transition: background .18s;
+  }
+  .room-head-id:hover { background: var(--panel-2); }
+  .room-head-id:focus-visible { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .room-head-id:active { transform: scale(.985); }
+  .room-avatar { display: grid; place-items: center; flex: none; }
+  .room-avatar:empty { display: none; }
+  .room-head-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; gap: 1px; }
+  .room-head strong {
+    display: block; font-size: 15px; font-weight: 700; color: var(--text);
+    max-width: min(46vw, 300px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .room-head-id:hover strong { color: var(--accent1); }
+  .room-head .peer-status { font-size: 12px; max-width: min(46vw, 300px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .room-head .sp { flex: 1 1 0; min-width: 0; }
+  .room-head .typing { font-size: 12px; color: var(--accent1); white-space: nowrap; }
+  .room-head .typing:empty { display: none; }
+  .room-head .typing .tdots { display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
+  .room-head .typing .tdots i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent1); animation: tdot 1s infinite ease-in-out; }
+  .room-head .typing .tdots i:nth-child(2) { animation-delay: .15s; }
+  .room-head .typing .tdots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes tdot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+  /* call log entries inside the chat */
+  .call-log-item {
+    align-self: flex-end; display: flex; align-items: center; gap: 10px;
+    max-width: min(86%, 380px); padding: 8px 10px 8px 12px; border-radius: 14px 14px 4px 14px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    box-shadow: 0 6px 18px -14px #000;
+    animation: bubbleInMine .3s cubic-bezier(.34, 1.56, .64, 1) both;
+  }
+  .call-log-item.dir-in { align-self: flex-start; border-radius: 14px 14px 14px 4px; animation-name: bubbleIn; }
+  .call-log-item .cl-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent1) 14%, transparent); color: var(--accent1); }
+  .call-log-item .cl-ico svg { width: 16px; height: 16px; }
+  .call-log-item.missed .cl-ico { background: color-mix(in srgb, #f43f5e 15%, transparent); color: #ff6b81; }
+  .call-log-item.answered .cl-ico { background: color-mix(in srgb, #34d399 15%, transparent); color: #34d399; }
+  .call-log-item .cl-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  .call-log-item .cl-title { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .call-log-item.missed .cl-title { color: #ff6b81; }
+  .call-log-item .cl-meta { font-size: 11.5px; color: var(--dim); margin-top: 1px; }
+  .call-log-item .cl-cb {
+    flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+    border: 1px solid var(--line-2); background: transparent; color: var(--accent1); cursor: pointer;
+    transition: background .18s, transform .12s, border-color .18s;
+  }
+  .call-log-item .cl-cb:hover { background: color-mix(in srgb, var(--accent1) 14%, transparent); border-color: var(--accent1); }
+  .call-log-item .cl-cb:active { transform: scale(.92); }
+  .call-log-item .cl-cb svg { width: 16px; height: 16px; }
+  .call-log-item .cl-cb[disabled] { opacity: .4; cursor: default; }
+
+  /* profile / contact info and group info sheets */
+  .info-picker {
+    position: fixed; inset: 0; z-index: 65; padding: 16px;
+    background: rgba(4, 8, 16, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    display: grid; place-items: center; animation: overlayIn .22s cubic-bezier(.22, 1, .36, 1);
+  }
+  .info-card {
+    position: relative; width: min(94vw, 430px); max-height: min(88vh, 760px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+    padding: 22px 18px 18px; display: grid; gap: 14px; align-content: start;
+    box-shadow: 0 30px 70px -30px #000; animation: cardIn .32s cubic-bezier(.16, 1, .3, 1) both;
+    scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+  }
+  .info-close {
+    position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: transparent; color: var(--dim); font-size: 20px; line-height: 1; cursor: pointer;
+    transition: background .18s, color .18s;
+  }
+  .info-close:hover { background: var(--panel-2); color: var(--text); }
+  .info-head { display: grid; justify-items: center; gap: 8px; text-align: center; padding-top: 6px; }
+  .info-avatar { display: grid; place-items: center; }
+  .info-name { font-size: 20px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .info-sub { font-size: 13px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .info-sub .pres-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
+  .info-sub .pres-dot.on { background: #34d399; }
+  .info-code {
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; color: var(--accent1);
+    background: var(--bg); border: 1px dashed var(--line-2); padding: 3px 10px; border-radius: 8px; cursor: pointer;
+  }
+  .info-code:active { transform: scale(1.05); }
+  .info-section { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+  .info-section h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); font-weight: 600; }
+  .info-about { font-size: 14px; color: var(--text); line-height: 1.55; overflow-wrap: anywhere; }
+  .info-rows { display: grid; gap: 2px; }
+  .info-row {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 12px;
+    background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left;
+    transition: background .16s;
+  }
+  .info-row:hover { background: var(--panel-2); }
+  .info-row:active { transform: scale(.99); }
+  .info-row .sp { flex: 1; }
+  .info-row .tag { font-size: 11px; color: var(--accent2); border: 1px solid var(--accent2); padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .info-row .rm {
+    border: 1px solid transparent; background: transparent; color: #ff6b81; font-size: 12.5px; padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  }
+  .info-row .rm:hover { border-color: #ff6b81; background: color-mix(in srgb, #f43f5e 10%, transparent); }
+  .info-note { font-size: 12px; color: var(--dim); min-height: 16px; }
+  .info-note.err { color: #ff9a9a; }
+  .info-empty { font-size: 13px; color: var(--dim); padding: 4px 2px; }
+  .info-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .info-actions .ghost, .info-actions .primary { flex: 1; justify-content: center; }
+  .member-add-row { display: flex; gap: 8px; }
+  .member-add-row input {
+    flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 14px;
+  }
+  .member-add-row input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .member-add-row button { flex: none; padding: 8px 14px; font-size: 13px; }
+  .conv.conv-self .sub { color: var(--accent1); }
+  body.light .info-picker { background: rgba(30, 38, 56, .38); }
+  @media (max-width: 640px) {
+    .room-head { gap: 4px 6px; padding: 7px 8px; }
+    .room-head-id { gap: 8px; padding: 3px 6px 3px 2px; }
+    .room-head strong, .room-head .peer-status { max-width: 38vw; }
+    .room-head .typing { display: none; }
+    .room-head button.ghost { padding: 6px 9px; font-size: 12px; }
+    .room-head .wall-btn span { display: none; }
+    .room-avatar .ab-avatar { width: 34px !important; height: 34px !important; }
+    .info-picker { padding: 10px; place-items: end center; }
+    .info-card { width: 100%; max-height: 90vh; border-radius: 22px 22px 16px 16px; padding: 20px 14px 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .info-picker, .info-card, .call-log-item { animation: none !important; }
+    .room-head-id, .call-log-item .cl-cb, .info-close, .info-row { transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -1257,11 +1390,15 @@
 
         <div class="room" id="room" hidden>
           <div class="room-head">
-            <strong id="room-title"></strong>
-            <span class="peer-status" id="peer-status"></span>
-            <span class="status"><span class="dot" id="dot"></span><span id="net">connecting...</span></span>
-            <span id="count"></span>
-        <span class="typing" id="typing"></span>
+            <button class="room-head-id" id="room-head-id" type="button" aria-label="Open chat info">
+              <span class="room-avatar" id="room-avatar" aria-hidden="true"></span>
+              <span class="room-head-text">
+                <strong id="room-title"></strong>
+                <span class="peer-status" id="peer-status"></span>
+              </span>
+            </button>
+            <span id="count" hidden></span>
+            <span class="typing" id="typing"></span>
             <span class="sp"></span>
             <button class="ghost call-btn" id="call-voice-btn" type="button" aria-label="Start voice call" title="Voice call" hidden>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg>
@@ -1288,7 +1425,6 @@
             <p class="wall-note" id="wall-note" role="status"></p>
             <input type="file" id="room-wall-file" accept="image/*" hidden />
           </div>
-          <div id="members-panel" hidden></div>
           <div class="pin-msg-bar" id="pin-msg-bar" hidden>
             <span id="pin-msg-text" role="button" tabindex="0" title="Jump to pinned message"></span>
             <button class="ghost" id="pin-msg-clear" type="button">Unpin</button>
@@ -2284,11 +2420,40 @@
     lastConvs = data.conversations;
     var list = $("conv-list");
     list.textContent = "";
+    // "Message yourself": a private note-to-self chat that exists for everyone.
+    if (me && me.code) {
+      var selfRoom = "dm:" + me.code + ":" + me.code;
+      var selfLi = document.createElement("li");
+      selfLi.className = "conv conv-self" + (activeRoom === selfRoom ? " active" : "");
+      selfLi.tabIndex = 0;
+      selfLi.setAttribute("role", "button");
+      var AA = window.ABAvatars;
+      var selfAv = me.avatar && AA && AA.has(me.avatar) ? me.avatar : (AA ? AA.initialId(me.username) : "in-a");
+      selfLi.appendChild(avatar(selfAv, 40, me.username));
+      var selfMeta = document.createElement("div");
+      selfMeta.className = "meta";
+      var selfName = document.createElement("div");
+      selfName.className = "name";
+      selfName.textContent = "You";
+      var selfSub = document.createElement("div");
+      selfSub.className = "sub";
+      selfSub.textContent = "Message yourself";
+      selfMeta.appendChild(selfName);
+      selfMeta.appendChild(selfSub);
+      selfLi.appendChild(selfMeta);
+      function openSelf() {
+        openRoom({ peer: me.code, peerName: "You", title: "Message yourself", room: selfRoom, self: true });
+      }
+      selfLi.addEventListener("click", openSelf);
+      selfLi.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSelf(); } });
+      list.appendChild(selfLi);
+    }
     if (!data.conversations.length) {
       var li0 = document.createElement("li");
       li0.className = "empty-list";
       li0.textContent = "No chats yet. Enter a friend's code above, or join a group.";
       list.appendChild(li0);
+      filterConversations();
       return;
     }
     var pins = pinnedRooms();
@@ -2360,7 +2525,7 @@
       li.appendChild(meta);
       li.appendChild(right);
       function open() {
-        if (c.type === "dm") openRoom({ peer: c.code, peerName: c.username, title: "Chat with " + c.username, room: c.room });
+        if (c.type === "dm") openRoom({ peer: c.code, peerName: c.username, title: c.username || "Chat", room: c.room });
         else openRoom({ group: c.code, title: c.username, room: c.room });
       }
       li.addEventListener("click", open);
@@ -3424,8 +3589,8 @@
     if (m.at) bits.push(new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     meta.textContent = bits.join(" · ");
     el.appendChild(meta);
+    if (m.at) el.dataset.at = String(m.at);
     if (mineMsg && m.at) {
-      el.dataset.at = String(m.at);
       var ticks = document.createElement("span");
       ticks.className = "ticks";
       ticks.dataset.state = "sent";
@@ -3451,8 +3616,14 @@
   }
 
   function setStatus(state, text) {
-    dot.className = "dot" + (state ? " " + state : "");
-    net.textContent = text;
+    if (dot) dot.className = "dot" + (state ? " " + state : "");
+    if (net) net.textContent = text;
+    var head = $("room-head-id");
+    if (head) {
+      head.dataset.conn = state || "";
+      if (state === "off" && text) head.title = "Connection: " + text;
+      else head.removeAttribute("title");
+    }
   }
 
   function markRead() {
@@ -3581,7 +3752,7 @@
       b.addEventListener("click", function () {
         box.remove();
         pendingFwd = { room: c.room, text: text };
-        if (c.type === "dm") openRoom({ peer: c.code, peerName: c.username, title: "Chat with " + c.username, room: c.room });
+        if (c.type === "dm") openRoom({ peer: c.code, peerName: c.username, title: c.username || "Chat", room: c.room });
         else openRoom({ group: c.code, title: c.username, room: c.room });
       });
       card.appendChild(b);
@@ -3595,72 +3766,325 @@
     box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
     document.body.appendChild(box);
   }
-  function showProfile(code, name) {
-    var old = document.getElementById("profile-card");
+  function infoSheet(id, label) {
+    var old = document.getElementById(id);
     if (old) old.remove();
     var box = document.createElement("div");
-    box.id = "profile-card";
-    box.className = "fwd-picker";
+    box.id = id;
+    box.className = "info-picker";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", label || "Info");
     var card = document.createElement("div");
-    card.className = "fwd-card";
+    card.className = "info-card";
     box.appendChild(card);
-    box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
-    document.body.appendChild(box);
-
-    var head = document.createElement("div");
-    head.style.cssText = "display:flex;align-items:center;gap:12px";
-    var av = document.createElement("span");
-    var who = document.createElement("div");
-    var nm = document.createElement("div");
-    nm.style.cssText = "font-weight:700;font-size:16px";
-    nm.textContent = name || "User";
-    var cd = document.createElement("div");
-    cd.style.cssText = "font-family:Consolas,monospace;color:var(--accent1);font-size:13px;margin-top:2px";
-    cd.textContent = fmtCode(code);
-    who.appendChild(nm);
-    who.appendChild(cd);
-    head.appendChild(av);
-    head.appendChild(who);
-    card.appendChild(head);
-
-    var st = document.createElement("p");
-    st.style.cssText = "font-size:12px;color:var(--dim)";
-    st.textContent = $("peer-status").textContent || "";
-    card.appendChild(st);
-
-    var joined = document.createElement("p");
-    joined.style.cssText = "font-size:12px;color:var(--dim);margin-top:2px";
-    joined.hidden = true;
-    card.appendChild(joined);
-
-    var bio = document.createElement("p");
-    bio.style.cssText = "color:var(--muted);font-size:14px;line-height:1.5;min-height:20px";
-    bio.textContent = "Loading...";
-    card.appendChild(bio);
-
     var close = document.createElement("button");
     close.type = "button";
-    close.textContent = "Close";
+    close.className = "info-close";
+    close.setAttribute("aria-label", "Close");
+    close.textContent = "\u00d7";
     close.addEventListener("click", function () { box.remove(); });
     card.appendChild(close);
+    box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
+    function onKey(e) {
+      if (e.key === "Escape") { box.remove(); document.removeEventListener("keydown", onKey); }
+    }
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(box);
+    return { box: box, card: card, close: close };
+  }
+  function infoSection(title) {
+    var sec = document.createElement("div");
+    sec.className = "info-section";
+    var h = document.createElement("h4");
+    h.textContent = title;
+    sec.appendChild(h);
+    return sec;
+  }
+  async function loadCommonGroups(code, listEl, noteEl) {
+    try {
+      var data = await api("/api/conversations");
+      var groups = (data.conversations || []).filter(function (c) { return c.type === "group"; }).slice(0, 60);
+      var infos = await Promise.all(groups.map(function (g) {
+        return api("/api/group?code=" + encodeURIComponent(g.code)).then(function (info) { return { g: g, info: info }; }).catch(function () { return null; });
+      }));
+      var found = infos.filter(function (x) {
+        return x && (x.info.members || []).some(function (m) { return m.code === code; });
+      }).map(function (x) { return x.g; });
+      listEl.textContent = "";
+      if (!found.length) {
+        noteEl.textContent = "No groups in common.";
+        return;
+      }
+      noteEl.textContent = "";
+      found.forEach(function (g) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "info-row";
+        b.appendChild(avatar(g.avatar, 36, g.username));
+        var sp = document.createElement("span");
+        sp.className = "sp";
+        sp.textContent = g.username;
+        b.appendChild(sp);
+        b.addEventListener("click", function () {
+          var picker = listEl.closest(".info-picker");
+          if (picker) picker.remove();
+          openRoom({ group: g.code, title: g.username, room: g.room });
+        });
+        listEl.appendChild(b);
+      });
+    } catch (e) {
+      noteEl.textContent = "Could not load groups.";
+    }
+  }
+  function showProfile(code, name) {
+    if (!code) return;
+    var sheet = infoSheet("profile-card", "Profile");
+    var card = sheet.card;
+    var head = document.createElement("div");
+    head.className = "info-head";
+    var av = document.createElement("span");
+    av.className = "info-avatar";
+    av.appendChild(avatar("in-a", 88, name || "User"));
+    var nm = document.createElement("div");
+    nm.className = "info-name";
+    nm.textContent = name || "User";
+    var sub = document.createElement("div");
+    sub.className = "info-sub";
+    var dot = document.createElement("span");
+    dot.className = "pres-dot";
+    var subText = document.createElement("span");
+    subText.textContent = "Loading...";
+    sub.appendChild(dot);
+    sub.appendChild(subText);
+    var chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "info-code";
+    chip.title = "Copy code";
+    chip.textContent = fmtCode(code);
+    chip.addEventListener("click", function () {
+      var original = fmtCode(code);
+      function done() {
+        chip.textContent = "Copied " + original;
+        setTimeout(function () { if (chip.isConnected) chip.textContent = original; }, 1300);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(original).then(done, done);
+      else done();
+    });
+    head.appendChild(av);
+    head.appendChild(nm);
+    head.appendChild(sub);
+    head.appendChild(chip);
+    card.appendChild(head);
+
+    var aboutSec = infoSection("About");
+    var about = document.createElement("p");
+    about.className = "info-about";
+    about.textContent = "Loading...";
+    aboutSec.appendChild(about);
+    card.appendChild(aboutSec);
+
+    var commonSec = infoSection("Groups in common");
+    var commonNote = document.createElement("p");
+    commonNote.className = "info-note";
+    commonNote.textContent = "Loading...";
+    commonSec.appendChild(commonNote);
+    var commonList = document.createElement("div");
+    commonList.className = "info-rows";
+    commonSec.appendChild(commonList);
+    card.appendChild(commonSec);
 
     api("/api/user?code=" + encodeURIComponent(code)).then(function (data) {
       var u = data.user || {};
-      av.replaceChildren(avatar(u.avatar, 46, u.username || name));
+      var self = !!(me && code === me.code);
+      av.replaceChildren(avatar(u.avatar, 88, u.username || name));
       nm.textContent = u.username || name || "User";
-      st.textContent = presenceText({ online: u.online, lastSeenAt: u.lastSeenAt });
-      if (u.joinedAt) {
-        joined.hidden = false;
-        joined.textContent = "Joined " + fmtDay(u.joinedAt);
-      }
-      bio.textContent = u.bio === null ? "Hidden by privacy settings." : (u.bio || "No bio yet.");
+      dot.className = "pres-dot" + ((self || u.online === true) ? " on" : "");
+      subText.textContent = self ? "You" : presenceText({ online: u.online, lastSeenAt: u.lastSeenAt });
+      about.textContent = u.bio === null ? "Hidden by privacy settings." : (u.bio || "No bio yet.");
+      loadCommonGroups(code, commonList, commonNote);
     }).catch(function (err) {
-      bio.textContent = err.message || "Could not load profile.";
+      subText.textContent = "";
+      about.textContent = err.message || "Could not load profile.";
+      commonNote.textContent = "";
     });
+    sheet.close.focus();
   }
-  $("room-title").addEventListener("click", function () {
-    if (roomSpec && roomSpec.peer) showProfile(roomSpec.peer, roomSpec.peerName);
-  });
+
+  function showGroupInfo() {
+    if (!roomSpec || !roomSpec.group) return;
+    var groupCode = roomSpec.group;
+    var groupTitle = roomSpec.title || ("Group " + fmtCode(groupCode));
+    var sheet = infoSheet("group-info-card", "Group info");
+    var card = sheet.card;
+    var head = document.createElement("div");
+    head.className = "info-head";
+    var av = document.createElement("span");
+    av.className = "info-avatar";
+    av.appendChild(avatar("il-rainbow", 88, groupTitle));
+    var nm = document.createElement("div");
+    nm.className = "info-name";
+    nm.textContent = groupTitle;
+    var sub = document.createElement("div");
+    sub.className = "info-sub";
+    var chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "info-code";
+    chip.title = "Copy group code";
+    chip.textContent = fmtCode(groupCode);
+    chip.addEventListener("click", function () {
+      var original = fmtCode(groupCode);
+      function done() {
+        chip.textContent = "Copied " + original;
+        setTimeout(function () { if (chip.isConnected) chip.textContent = original; }, 1300);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(original).then(done, done);
+      else done();
+    });
+    sub.appendChild(chip);
+    head.appendChild(av);
+    head.appendChild(nm);
+    head.appendChild(sub);
+    card.appendChild(head);
+
+    var memSec = infoSection("Members");
+    var countEl = document.createElement("p");
+    countEl.className = "info-note";
+    countEl.textContent = "Loading...";
+    memSec.appendChild(countEl);
+    var listEl = document.createElement("div");
+    listEl.className = "info-rows";
+    memSec.appendChild(listEl);
+    var addWrap = document.createElement("div");
+    addWrap.className = "member-add-row";
+    addWrap.hidden = true;
+    var addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.placeholder = "Add member by code (XXX-XXX)";
+    addInput.maxLength = 9;
+    addInput.setAttribute("aria-label", "Add member by code");
+    var addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "primary";
+    addBtn.textContent = "Add";
+    addWrap.appendChild(addInput);
+    addWrap.appendChild(addBtn);
+    memSec.appendChild(addWrap);
+    var note = document.createElement("p");
+    note.className = "info-note";
+    memSec.appendChild(note);
+    card.appendChild(memSec);
+
+    var actions = document.createElement("div");
+    actions.className = "info-actions";
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "ghost";
+    closeBtn.textContent = "Close";
+    closeBtn.addEventListener("click", function () { sheet.box.remove(); });
+    actions.appendChild(closeBtn);
+    card.appendChild(actions);
+
+    var isOwner = false;
+    function refresh(silent) {
+      return api("/api/group?code=" + encodeURIComponent(groupCode)).then(function (info) {
+        if (roomSpec && roomSpec.group === groupCode) {
+          groupMembers = (info.members || []).map(function (m) { return m.code; }).filter(Boolean);
+        }
+        isOwner = info.isOwner === true || !!(info.group && me && info.group.owner === me.code);
+        var members = info.members || [];
+        countEl.textContent = members.length + (members.length === 1 ? " member" : " members");
+        listEl.textContent = "";
+        members.forEach(function (m) {
+          var row = document.createElement("div");
+          row.className = "info-row";
+          row.appendChild(avatar(m.avatar, 36, m.username));
+          var sp = document.createElement("span");
+          sp.className = "sp";
+          sp.textContent = m.username + (me && m.code === me.code ? " (You)" : "");
+          row.appendChild(sp);
+          if (info.group && info.group.owner === m.code) {
+            var tag = document.createElement("span");
+            tag.className = "tag";
+            tag.textContent = "Group admin";
+            row.appendChild(tag);
+          }
+          if (isOwner && me && m.code !== me.code) {
+            var rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "rm";
+            rm.textContent = "Remove";
+            rm.setAttribute("aria-label", "Remove " + m.username + " from the group");
+            rm.addEventListener("click", async function () {
+              if (!window.confirm("Remove " + m.username + " from the group?")) return;
+              rm.disabled = true;
+              try {
+                await api("/api/group/kick", { method: "POST", body: { group: groupCode, member: m.code } });
+                note.className = "info-note";
+                note.textContent = "Removed " + m.username + ".";
+                await refresh(true);
+                loadConversations().catch(function () {});
+              } catch (err) {
+                rm.disabled = false;
+                note.className = "info-note err";
+                note.textContent = err.message || "Could not remove that member.";
+              }
+            });
+            row.appendChild(rm);
+          }
+          listEl.appendChild(row);
+        });
+        addWrap.hidden = !isOwner;
+        if (!silent) {
+          note.className = "info-note";
+          note.textContent = isOwner ? "" : "Only the group admin can add or remove members.";
+        }
+      }).catch(function (err) {
+        if (!silent) {
+          countEl.textContent = "";
+          note.className = "info-note err";
+          note.textContent = err.message || "Could not load group info.";
+        }
+      });
+    }
+    async function addMember() {
+      var raw = String(addInput.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (raw.length !== 6) {
+        note.className = "info-note err";
+        note.textContent = "Enter a 6-character code.";
+        addInput.focus();
+        return;
+      }
+      if (me && raw === me.code) {
+        note.className = "info-note err";
+        note.textContent = "You're already in this group.";
+        addInput.focus();
+        return;
+      }
+      addBtn.disabled = true;
+      try {
+        var res = await api("/api/group/add", { method: "POST", body: { group: groupCode, member: raw } });
+        addInput.value = "";
+        note.className = "info-note";
+        var addedName = (res.member && res.member.username) || "member";
+        note.textContent = "Added " + addedName + ".";
+        await refresh(true);
+        loadConversations().catch(function () {});
+        if (call.id && call.state === "active" && call.room && call.room.group === groupCode) {
+          callSend("ring", { kind: call.kind, to: raw });
+          callToast("Invited " + addedName + " to the call");
+        }
+      } catch (err) {
+        note.className = "info-note err";
+        note.textContent = err.message || "Could not add that member.";
+      }
+      addBtn.disabled = false;
+    }
+    addBtn.addEventListener("click", addMember);
+    addInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addMember(); } });
+    refresh(false);
+    sheet.close.focus();
+  }
 
   /* ---------- voice / video calls ----------
      Signaling rides on the room's own WebSocket (relayed by the Worker; never
@@ -3710,16 +4134,137 @@
     if (call.toastTimer) clearTimeout(call.toastTimer);
     call.toastTimer = setTimeout(function () { t.hidden = true; }, 3600);
   }
+  /* ---------- call log (local to this browser, per room) ---------- */
+  var CALL_LOG_ICONS = {
+    voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2z"/></svg>',
+    video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg>',
+    missed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2z"/><path d="M16 2l5 5M21 2l-5 5"/></svg>'
+  };
+  function loadCallLog(room) {
+    if (!room) return [];
+    try {
+      var arr = JSON.parse(localStorage.getItem("ab-calls-" + room) || "[]");
+      return Array.isArray(arr) ? arr.filter(function (x) { return x && x.id && x.at; }) : [];
+    } catch (e) { return []; }
+  }
+  function saveCallLog(room, arr) {
+    if (!room) return;
+    try { localStorage.setItem("ab-calls-" + room, JSON.stringify(arr.slice(-200))); } catch (e) {}
+  }
+  function recordCall(entry, room, onlyIfAbsent) {
+    if (!entry || !entry.id) return;
+    room = room || (roomSpec && roomSpec.room);
+    if (!room) return;
+    var arr = loadCallLog(room);
+    var found = null;
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === entry.id) { found = arr[i]; break; }
+    if (found) {
+      if (onlyIfAbsent) return;
+      Object.keys(entry).forEach(function (k) { if (entry[k] !== undefined) found[k] = entry[k]; });
+    } else {
+      arr.push({
+        id: entry.id, dir: entry.dir === "in" ? "in" : "out",
+        kind: entry.kind === "video" ? "video" : "voice",
+        status: entry.status || "missed", at: Number(entry.at) || Date.now(),
+        dur: Number(entry.dur) || 0, name: entry.name || ""
+      });
+      arr.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    }
+    saveCallLog(room, arr);
+    if (roomSpec && roomSpec.room === room) renderCallLog(room);
+  }
+  function callDurLabel(ms) {
+    var sec = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    if (sec < 60) return sec + " sec";
+    return Math.round(sec / 60) + " min";
+  }
+  function callLogTitle(e) {
+    var kind = e.kind === "video" ? "Video call" : "Voice call";
+    if (e.status === "missed") return "Missed " + (e.kind === "video" ? "video" : "voice") + " call";
+    if (e.status === "declined") return e.dir === "out" ? "Declined" : "Declined call";
+    if (e.status === "noanswer") return "No answer";
+    if (e.status === "busy") return "Busy";
+    if (e.status === "cancelled") return "Cancelled";
+    return kind;
+  }
+  function callLogMeta(e) {
+    var parts = [];
+    if (e.status === "answered") parts.push("talked for " + callDurLabel(e.dur));
+    parts.push(fmtWhen(e.at));
+    return parts.join(" \u00b7 ");
+  }
+  function buildCallLogEl(e) {
+    var el = document.createElement("div");
+    var missed = e.status === "missed" || e.status === "declined" || e.status === "noanswer";
+    el.className = "call-log-item " + (e.dir === "in" ? "dir-in" : "dir-out") + (e.status === "answered" ? " answered" : (missed ? " missed" : ""));
+    el.dataset.at = String(e.at);
+    el.dataset.callId = e.id;
+    var ico = document.createElement("span");
+    ico.className = "cl-ico";
+    ico.innerHTML = e.status === "missed" ? CALL_LOG_ICONS.missed : (e.kind === "video" ? CALL_LOG_ICONS.video : CALL_LOG_ICONS.voice);
+    el.appendChild(ico);
+    var body = document.createElement("span");
+    body.className = "cl-body";
+    var t = document.createElement("span");
+    t.className = "cl-title";
+    t.textContent = callLogTitle(e);
+    var m = document.createElement("span");
+    m.className = "cl-meta";
+    m.textContent = callLogMeta(e);
+    body.appendChild(t);
+    body.appendChild(m);
+    el.appendChild(body);
+    var canCb = !!(roomSpec && roomSpec.peer && !roomSpec.self && !roomSpec.group);
+    if (canCb) {
+      var cb = document.createElement("button");
+      cb.type = "button";
+      cb.className = "cl-cb";
+      cb.title = "Call back";
+      cb.setAttribute("aria-label", e.kind === "video" ? "Video call back" : "Voice call back");
+      cb.innerHTML = e.kind === "video" ? CALL_LOG_ICONS.video : CALL_LOG_ICONS.voice;
+      cb.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (roomSpec && roomSpec.self) return;
+        startCall(e.kind === "video" ? "video" : "voice");
+      });
+      el.appendChild(cb);
+    }
+    return el;
+  }
+  function placeCallLogEl(el) {
+    var at = Number(el.dataset.at) || 0;
+    var kids = log.children;
+    for (var i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (!k || (k.classList && k.classList.contains("call-log-item"))) continue;
+      var ka = k.dataset ? Number(k.dataset.at || 0) : 0;
+      if (ka && at && ka > at) { log.insertBefore(el, k); return; }
+    }
+    log.appendChild(el);
+  }
+  function renderCallLog(room) {
+    if (!roomSpec || roomSpec.room !== room) return;
+    Array.prototype.slice.call(log.querySelectorAll(".call-log-item")).forEach(function (n) { n.remove(); });
+    loadCallLog(room).forEach(function (e) { placeCallLogEl(buildCallLogEl(e)); });
+  }
+  function callLogName() {
+    var r = call.room || roomSpec;
+    if (!r) return "";
+    if (r.group) return r.title || "Group call";
+    if (r.self) return "You";
+    return r.peerName || r.title || "";
+  }
 
   function updateCallButtons() {
     var inRoom = !!roomSpec;
+    var selfRoom = !!(roomSpec && roomSpec.self);
     var online = !!(ws && ws.readyState === 1);
     ["call-voice-btn", "call-video-btn"].forEach(function (id) {
       var b = $(id);
       if (!b) return;
-      b.hidden = !inRoom;
+      b.hidden = !inRoom || selfRoom;
       var busyCall = call.state !== "idle";
-      b.disabled = pendingMode || !online || busyCall;
+      b.disabled = pendingMode || !online || busyCall || selfRoom;
       if (busyCall) b.title = "You are already in a call";
       else if (!online) b.title = "Waiting for the chat connection...";
       else if (pendingMode) b.title = "Calling is available once the chat request is approved";
@@ -4156,6 +4701,21 @@
   }
   function cleanupCall() {
     stopRing();
+    if (call.id) {
+      var logRoom = (call.room && call.room.room) || (roomSpec && roomSpec.room) || null;
+      var clName = callLogName();
+      if (call.connectedOnce && call.startedAt) {
+        recordCall({
+          id: call.id, dir: call.role === "caller" ? "out" : "in", kind: call.kind,
+          status: "answered", at: call.logAt || call.startedAt,
+          dur: Math.max(0, Date.now() - call.startedAt), name: clName
+        }, logRoom, false);
+      } else if (call.state === "active" && call.role === "caller") {
+        recordCall({ id: call.id, dir: "out", kind: call.kind, status: "cancelled", at: call.logAt || Date.now(), name: clName }, logRoom, true);
+      } else if (call.state === "active" && call.role === "callee") {
+        recordCall({ id: call.id, dir: "in", kind: call.kind, status: "missed", at: call.logAt || Date.now(), name: clName }, logRoom, true);
+      }
+    }
     if (call.timerInt) { clearInterval(call.timerInt); call.timerInt = null; }
     if (call.ringTimer) { clearTimeout(call.ringTimer); call.ringTimer = null; }
     if (call.speakRaf) { try { cancelAnimationFrame(call.speakRaf); } catch (e) {} call.speakRaf = 0; }
@@ -4169,7 +4729,7 @@
     stopStream(call.self.screenStream);
     if (call.audioCtx) { try { call.audioCtx.close(); } catch (e) {} }
     call.id = null; call.state = "idle"; call.role = "caller"; call.kind = "voice"; call.room = null;
-    call.peers = {}; call.declined = {}; call.startedAt = 0; call.connectedOnce = false;
+    call.peers = {}; call.declined = {}; call.startedAt = 0; call.connectedOnce = false; call.logAt = 0;
     call.accepting = false; call.stageBuilt = false; call.minimized = false;
     call.audioCtx = null; call.speakRaf = 0;
     call.self = {
@@ -4207,12 +4767,12 @@
 
   /* --- outgoing / incoming --- */
   async function startCall(kind) {
-    if (call.state !== "idle" || !roomSpec || pendingMode || !ws || ws.readyState !== 1) return;
+    if (call.state !== "idle" || !roomSpec || roomSpec.self || pendingMode || !ws || ws.readyState !== 1) return;
     if (!roomSpec.peer && !roomSpec.group) return;
     if (!window.RTCPeerConnection) { callToast("This browser does not support WebRTC calls."); return; }
     var room = roomSpec, gen = roomGen, cid = newCallId();
     call.id = cid; call.kind = kind === "video" ? "video" : "voice"; call.state = "active"; call.role = "caller";
-    call.room = room; call.peers = {}; call.declined = {}; call.startedAt = 0;
+    call.room = room; call.peers = {}; call.declined = {}; call.startedAt = 0; call.logAt = Date.now();
     call.connectedOnce = false; call.accepting = false; call.minimized = false; call.stageBuilt = false;
     updateCallButtons();
     if (room.group) {
@@ -4254,6 +4814,7 @@
       if (call.id !== cid || call.state !== "active" || call.role !== "caller") return;
       var accepted = Object.keys(call.peers).some(function (c) { return !!call.peers[c].pc; });
       if (accepted) { stopRing(); return; }
+      recordCall({ id: cid, dir: "out", kind: call.kind, status: "noanswer", at: call.logAt || Date.now(), name: callLogName() }, (call.room && call.room.room) || (roomSpec && roomSpec.room));
       callSend("end");
       endCallLocal("No answer");
     }, 45000);
@@ -4261,7 +4822,7 @@
 
   function incomingRing(callId, kind, info) {
     call.id = callId; call.kind = kind; call.state = "incoming"; call.role = "callee"; call.room = roomSpec;
-    call.peers = {}; call.declined = {}; call.startedAt = 0;
+    call.peers = {}; call.declined = {}; call.startedAt = 0; call.logAt = Date.now();
     call.connectedOnce = false; call.accepting = false; call.minimized = false; call.stageBuilt = false;
     call.peers[info.code] = {
       code: info.code, name: info.name || "Someone", avatar: info.avatar || "", state: "ringing",
@@ -4280,8 +4841,12 @@
     updateCallButtons();
     call.ringTimer = setTimeout(function () {
       if (call.id === callId && call.state === "incoming") {
+        var mRoom = (call.room && call.room.room) || (roomSpec && roomSpec.room);
+        var mName = callLogName();
+        var mAt = call.logAt || Date.now();
         callSendRaw({ type: "call", action: "decline", callId: callId, to: info.code });
         cleanupCall();
+        recordCall({ id: callId, dir: "in", kind: kind, status: "missed", at: mAt, name: mName }, mRoom);
         callToast("Missed call from " + (info.name || "someone"));
       }
     }, 45000);
@@ -4298,6 +4863,7 @@
     call.accepting = false;
     if (call.id !== cid || call.state !== "incoming") { if (res) stopStream(res.stream); return; }
     if (!res) {
+      recordCall({ id: cid, dir: "in", kind: call.kind, status: "declined", at: call.logAt || Date.now(), name: callLogName() }, (call.room && call.room.room) || (roomSpec && roomSpec.room));
       callSendRaw({ type: "call", action: "decline", callId: cid, to: p0 ? p0.code : undefined });
       cleanupCall();
       return;
@@ -4321,6 +4887,7 @@
     if (call.state !== "incoming" || !call.id) return;
     var id = call.id;
     var p = Object.keys(call.peers).map(function (c) { return call.peers[c]; })[0];
+    recordCall({ id: id, dir: "in", kind: call.kind, status: "declined", at: call.logAt || Date.now(), name: callLogName() }, (call.room && call.room.room) || (roomSpec && roomSpec.room));
     callSendRaw({ type: "call", action: "decline", callId: id, to: p ? p.code : undefined });
     stopRing();
     cleanupCall();
@@ -4348,6 +4915,19 @@
       if (data.to && data.to !== me.code) return;
       if (call.state === "idle") incomingRing(callId, data.kind === "video" ? "video" : "voice", info);
       else if (call.id !== callId) callSendRaw({ type: "call", action: "busy", callId: callId, to: from });
+      return;
+    }
+    if (data.to && data.to !== me.code) return;
+    if (action === "missed") {
+      var missRoom = roomSpec && roomSpec.room;
+      var wasIncoming = call.id === callId && call.state === "incoming";
+      if (wasIncoming) cleanupCall();
+      recordCall({
+        id: callId, dir: "in", kind: data.kind === "video" ? "video" : "voice",
+        status: "missed", at: Number(data.at) || Date.now(),
+        name: data.fromName || (roomSpec && roomSpec.peerName) || "Someone"
+      }, missRoom, wasIncoming === false && loadCallLog(missRoom).some(function (x) { return x.id === callId && x.status === "missed"; }));
+      if (wasIncoming) callToast("Missed call from " + (info.name || "someone"));
       return;
     }
     if (call.id !== callId) {
@@ -4434,6 +5014,7 @@
     if (action === "decline" || action === "busy") {
       var nm = (p && p.name) || info.name || "Someone";
       if (!isGroupCall()) {
+        recordCall({ id: callId, dir: "out", kind: call.kind, status: action === "busy" ? "busy" : "declined", at: call.logAt || Date.now(), name: callLogName() }, (call.room && call.room.room) || (roomSpec && roomSpec.room));
         endCallLocal(action === "busy" ? nm + " is on another call" : nm + " declined the call");
         return;
       }
@@ -4444,7 +5025,15 @@
       return;
     }
     if (action === "end" || action === "leave") {
-      if (call.state === "incoming") { cleanupCall(); callToast("Call ended"); return; }
+      if (call.state === "incoming") {
+        var eRoom = (call.room && call.room.room) || (roomSpec && roomSpec.room);
+        var eAt = call.logAt || Date.now();
+        var eName = callLogName();
+        cleanupCall();
+        recordCall({ id: callId, dir: "in", kind: call.kind, status: "missed", at: eAt, name: eName }, eRoom, true);
+        callToast("Missed call from " + ((p && p.name) || info.name || "someone"));
+        return;
+      }
       var nm2 = (p && p.name) || info.name || "Someone";
       if (!isGroupCall()) { endCallLocal(nm2 + " ended the call"); return; }
       if (p) removePeer(p);
@@ -4583,7 +5172,7 @@
         updateTicks();
       }).catch(function () {});
     }
-    $("peer-status").textContent = spec.peer ? "connecting..." : "";
+    $("peer-status").textContent = spec.self ? "Message yourself" : (spec.peer ? "connecting..." : "");
     replyTo = null;
     $("reply-bar").hidden = true;
     lastDay = null;
@@ -4593,9 +5182,24 @@
     $("pane-empty").hidden = true;
     $("room").hidden = false;
     $("room-title").textContent = spec.title;
-    $("block-btn").hidden = !spec.peer;
+    var AA = window.ABAvatars;
+    var avId;
+    if (spec.group) avId = "il-rainbow";
+    else if (spec.self) avId = (me && me.avatar && AA && AA.has(me.avatar)) ? me.avatar : "";
+    else {
+      var lc = (lastConvs || []).filter(function (c) { return c.type === "dm" && c.code === spec.peer; })[0];
+      avId = (lc && lc.avatar) || "";
+    }
+    var peerLabel = spec.self ? (me && me.username) : (spec.peerName || "");
+    $("room-avatar").replaceChildren(avatar(avId, 38, peerLabel || spec.title));
+    var headBtn = $("room-head-id");
+    headBtn.setAttribute("aria-label", spec.group ? "Open group info" : (spec.self ? "Your profile" : "Open profile"));
+    headBtn.setAttribute("data-peer", spec.peer || "");
+    headBtn.setAttribute("data-peer-name", peerLabel || "");
+    headBtn.setAttribute("data-peer-avatar", avId || "");
+    $("block-btn").hidden = !spec.peer || !!spec.self;
     $("members-btn").hidden = !spec.group;
-    $("members-panel").hidden = true;
+    $("members-btn").setAttribute("aria-expanded", "false");
     $("wall-panel").hidden = true;
     $("room-wall-btn").setAttribute("aria-expanded", "false");
     wallNote($("wall-note"), "");
@@ -4616,7 +5220,7 @@
         var lookup = await api("/api/user?code=" + encodeURIComponent(spec.peer));
         if (roomSpec === spec) {
           peerProf = lookup.user;
-          $("peer-status").textContent = presenceText(peerProf);
+          if (!spec.self) $("peer-status").textContent = presenceText(peerProf);
         }
         if (!lookup.user.publicKey) throw new Error("That user hasn't set up encryption yet.");
         var priv = await importPriv(privKeyJwk);
@@ -4753,6 +5357,10 @@
       }
       addSystem("You are here");
       log.setAttribute("aria-live", "polite");
+      if (roomSpec && roomSpec.room) {
+        renderCallLog(roomSpec.room);
+        log.scrollTop = log.scrollHeight;
+      }
       updateTicks();
       if (data.reactions && data.reactions.length && roomKey) {
         for (var ri = 0; ri < data.reactions.length; ri++) {
@@ -4802,7 +5410,7 @@
       updateTicks();
     } else if (data.type === "presence") {
       count.textContent = data.users + (data.users === 1 ? " person here" : " people here");
-      if (roomSpec && roomSpec.peer && data.codes) {
+      if (roomSpec && roomSpec.peer && !roomSpec.self && data.codes) {
         var onlineNow = data.codes.indexOf(roomSpec.peer) >= 0;
         $("peer-status").textContent = onlineNow
           ? "online"
@@ -4820,6 +5428,10 @@
       log.textContent = "";
       lastDay = null;
       addSystem("Chat cleared");
+      if (roomSpec && roomSpec.room) {
+        renderCallLog(roomSpec.room);
+        log.scrollTop = log.scrollHeight;
+      }
     } else if (data.type === "pending") {
       pendingMode = true;
       $("send").disabled = true;
@@ -4926,117 +5538,15 @@
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "clear" }));
   });
 
-  function renderMembers(info) {
-    var panel = $("members-panel");
-    panel.textContent = "";
-    info.members.forEach(function (m) {
-      var row = document.createElement("div");
-      row.className = "member";
-      row.appendChild(avatar(m.avatar, 20, m.username));
-      var name = document.createElement("span");
-      name.textContent = m.username;
-      row.appendChild(name);
-      if (info.group.owner === m.code) {
-        var tag = document.createElement("span");
-        tag.className = "admin-tag";
-        tag.textContent = "admin";
-        row.appendChild(tag);
-      }
-      var sp = document.createElement("span");
-      sp.className = "sp";
-      row.appendChild(sp);
-      if (info.isOwner && m.code !== me.code) {
-        var rm = document.createElement("button");
-        rm.type = "button";
-        rm.className = "ghost danger";
-        rm.textContent = "Remove";
-        rm.addEventListener("click", async function () {
-          var groupCode = roomSpec && roomSpec.group;
-          if (!groupCode) return;
-          try {
-            await api("/api/group/kick", { method: "POST", body: { group: groupCode, member: m.code } });
-            if (roomSpec && roomSpec.group === groupCode) {
-              var info = await api("/api/group?code=" + encodeURIComponent(groupCode));
-              groupMembers = (info.members || []).map(function (x) { return x.code; }).filter(Boolean);
-              updateTicks();
-              renderMembers(info);
-            }
-          } catch (err) {
-            addSystem(err.message);
-          }
-        });
-        row.appendChild(rm);
-      }
-      panel.appendChild(row);
-    });
-    if (info.isOwner) {
-      var addForm = document.createElement("form");
-      addForm.className = "member-add";
-      var addInput = document.createElement("input");
-      addInput.type = "text";
-      addInput.placeholder = "Add member by code";
-      addInput.maxLength = 8;
-      addInput.setAttribute("aria-label", "Add member by code");
-      var addBtn = document.createElement("button");
-      addBtn.type = "submit";
-      addBtn.className = "primary";
-      addBtn.textContent = "Add";
-      addForm.appendChild(addInput);
-      addForm.appendChild(addBtn);
-      var addNote = document.createElement("p");
-      addNote.className = "member-add-note";
-      addNote.setAttribute("role", "status");
-      addForm.addEventListener("submit", async function (e) {
-        e.preventDefault();
-        var groupCode = roomSpec && roomSpec.group;
-        if (!groupCode) return;
-        var newCode = normCode(addInput.value);
-        if (newCode.length !== 6) { addNote.textContent = "Enter a 6-character code."; addInput.focus(); return; }
-        if (newCode === me.code) { addNote.textContent = "That's you."; return; }
-        addBtn.disabled = true;
-        addNote.textContent = "Adding…";
-        try {
-          var res = await api("/api/group/add", { method: "POST", body: { group: groupCode, member: newCode } });
-          var label = "Added " + ((res.member && res.member.username) || newCode) + ".";
-          if (roomSpec && roomSpec.group === groupCode) {
-            var fresh = await api("/api/group?code=" + encodeURIComponent(groupCode));
-            groupMembers = (fresh.members || []).map(function (x) { return x.code; }).filter(Boolean);
-            updateTicks();
-            renderMembers(fresh);
-            var newNote = document.querySelector("#members-panel .member-add-note");
-            if (newNote) newNote.textContent = label;
-            var newInput = document.querySelector("#members-panel .member-add input");
-            if (newInput) newInput.focus();
-            if (call.id && call.state === "active" && call.room && call.room.group === groupCode) {
-              callSend("ring", { kind: call.kind, to: newCode });
-              callToast("Invited " + ((res.member && res.member.username) || newCode) + " to the call");
-            }
-          }
-        } catch (err) {
-          addBtn.disabled = false;
-          addNote.textContent = err.message || "Could not add member.";
-        }
-      });
-      panel.appendChild(addForm);
-      panel.appendChild(addNote);
-    }
-  }
-
-  $("members-btn").addEventListener("click", async function () {
-    var panel = $("members-panel");
-    if (!panel.hidden) {
-      panel.hidden = true;
-      $("members-btn").setAttribute("aria-expanded", "false");
-      return;
-    }
-    if (!roomSpec || !roomSpec.group) return;
-    try {
-      renderMembers(await api("/api/group?code=" + encodeURIComponent(roomSpec.group)));
-      panel.hidden = false;
-      $("members-btn").setAttribute("aria-expanded", "true");
-    } catch (err) {
-      addSystem(err.message);
-    }
+  $("members-btn").addEventListener("click", function () {
+    showGroupInfo();
+  });
+  $("room-head-id").addEventListener("click", function () {
+    if (!roomSpec) return;
+    if (roomSpec.group) { showGroupInfo(); return; }
+    if (!roomSpec.peer) return;
+    var nm = roomSpec.self ? (me && me.username) : (roomSpec.peerName || this.getAttribute("data-peer-name") || "");
+    showProfile(roomSpec.peer, nm);
   });
 
   $("block-btn").addEventListener("click", function () {
@@ -5057,7 +5567,7 @@
     $("peer-code").value = "";
     try {
       var who = await api("/api/user?code=" + encodeURIComponent(code));
-      openRoom({ peer: code, peerName: who.user.username, title: "Chat with " + who.user.username, room: "dm:" + [me.code, code].sort().join(":") });
+      openRoom({ peer: code, peerName: who.user.username, title: who.user.username || "Chat", room: "dm:" + [me.code, code].sort().join(":") });
     } catch (err) {
       $("peer-code").placeholder = err.message;
     }

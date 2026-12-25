@@ -20,6 +20,10 @@ const MSG_RATE_WINDOW = 10000;
 const CALL_RATE_COUNT = 400;
 const CALL_RATE_WINDOW = 10000;
 const CALL_ACTIONS = new Set(["ring", "accept", "decline", "busy", "offer", "answer", "ice", "media", "leave", "end", "hand", "screen"]);
+// A ring that nobody can answer right now is parked for a short while so the
+// callee still gets Accept/Decline when they come online (or open the chat).
+const CALL_RING_TTL_MS = 45000;
+const CALL_PENDING_MAX_AGE_MS = 24 * 3600 * 1000;
 const MAX_ATTEMPTS = 10;
 const ATTEMPT_WINDOW_MS = 60000;
 const ONLINE_WINDOW_MS = 75000;
@@ -384,12 +388,13 @@ async function handleGroupInfo(request, env) {
   if (code.length !== 6) return json({ error: "Invalid code." }, 400);
   const g = await callRegistry(env, "getGroup", { code });
   if (!g.group) return json({ error: "No such group." }, 404);
-  const member = await callRegistry(env, "isMember", { group: code, code: me.code });
+  const isOwner = g.group.owner === me.code;
+  const member = isOwner ? { member: true } : await callRegistry(env, "isMember", { group: code, code: me.code });
   if (!member.member) return json({ error: "Not a member of this group." }, 403);
   const members = await callRegistry(env, "listMembers", { group: code });
   return json({
     group: { code, owner: g.group.owner || null },
-    isOwner: g.group.owner === me.code,
+    isOwner,
     members: members.members,
   });
 }
@@ -655,7 +660,11 @@ async function handleWs(request, env) {
     roomId = "group:" + group;
     const member = await callRegistry(env, "addMember", { group, code: me.code });
     joinedAt = member.at || 0;
-  } else if (peer && peer !== me.code) {
+  } else if (peer === me.code) {
+    // Note-to-self chat: a private room between you and your own key. No
+    // contact request or approval is involved.
+    roomId = "dm:" + me.code + ":" + me.code;
+  } else if (peer) {
     const p = await callRegistry(env, "getByCode", { code: peer });
     if (!p.user) return new Response("No such user", { status: 404 });
     const blocked = await callRegistry(env, "isBlocked", { a: me.code, b: peer });
@@ -1643,7 +1652,7 @@ export class ChatRoom {
     server.serializeAttachment(user);
     this.ctx.acceptWebSocket(server);
 
-    if (user.peer) {
+    if (user.peer && user.peer !== user.code) {
       const status = await this.pairStatus(user.code, user.peer);
       if (status !== "approved") {
         server.send(JSON.stringify({ type: "pending", status: status }));
@@ -1658,6 +1667,9 @@ export class ChatRoom {
       delivered: viewerReceipts ? await this.filteredCursors("delivered:") : {},
       seen: viewerReceipts ? await this.filteredCursors("seen:") : {},
     }));
+    // If someone rang while this user was away, ring again (within the ring
+    // window) or report it as a missed call so it shows up in the chat.
+    try { await this.deliverPendingCall(server, user); } catch { /* non-fatal */ }
     await this.broadcastPresence();
 
     return new Response(null, { status: 101, webSocket: client });
@@ -1729,6 +1741,61 @@ export class ChatRoom {
     return data.contact ? data.contact.status : "none";
   }
 
+  // Ring was accepted/declined/cancelled. Accept/decline/busy forgets the
+  // parked invite; an unanswered hang-up keeps it as a missed call so the
+  // callee is told about it next time they connect.
+  async settlePendingCall(callId, action, now) {
+    const rows = await this.ctx.storage.list({ prefix: "call:pending:" });
+    for (const [key, p] of rows) {
+      if (!p || p.callId !== callId) continue;
+      if ((action === "end" || action === "leave") && p.state === "ringing") {
+        await this.ctx.storage.put(key, Object.assign({}, p, { state: "missed", endedAt: now }));
+      } else {
+        await this.ctx.storage.delete(key);
+      }
+    }
+  }
+
+  // Called when a socket joins the room: deliver a parked ring (still within
+  // the ring window) or a one-time missed-call notice.
+  async deliverPendingCall(server, user) {
+    if (!user || !user.code) return;
+    const key = "call:pending:" + user.code;
+    const p = await this.ctx.storage.get(key);
+    if (!p || !p.callId) return;
+    const now = Date.now();
+    if (now - (p.at || 0) > CALL_PENDING_MAX_AGE_MS) {
+      await this.ctx.storage.delete(key);
+      return;
+    }
+    if (p.state === "ringing" && now - (p.at || 0) <= CALL_RING_TTL_MS) {
+      server.send(JSON.stringify({
+        type: "call",
+        action: "ring",
+        callId: p.callId,
+        from: p.from,
+        fromName: p.fromName,
+        fromAvatar: p.fromAvatar,
+        kind: p.kind,
+        to: user.code,
+        pending: true,
+      }));
+      return;
+    }
+    server.send(JSON.stringify({
+      type: "call",
+      action: "missed",
+      callId: p.callId,
+      from: p.from,
+      fromName: p.fromName,
+      fromAvatar: p.fromAvatar,
+      kind: p.kind,
+      at: p.endedAt || p.at || now,
+      to: user.code,
+    }));
+    await this.ctx.storage.delete(key);
+  }
+
   async registryOp(op, data) {
     const reg = this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
     const res = await reg.fetch("https://registry/op", {
@@ -1790,7 +1857,7 @@ export class ChatRoom {
 
     // A direct chat only works once the other side approved the request.
     // This gate covers every message type (typing, ack, seen, react, delete, msg).
-    if (attachment.peer) {
+    if (attachment.peer && attachment.peer !== attachment.code) {
       const status = await this.pairStatus(attachment.code, attachment.peer);
       if (status !== "approved") {
         ws.send(JSON.stringify({ type: "error", error: "You can only chat after the request is approved." }));
@@ -1853,24 +1920,51 @@ export class ChatRoom {
       if (action === "screen") out.on = msg.on === true;
       const data = JSON.stringify(out);
       if (to) {
+        let delivered = false;
         for (const sock of this.ctx.getWebSockets()) {
           if (sock === ws) continue;
           const a = sock.deserializeAttachment() || {};
           if (a.code !== to) continue;
           try {
             sock.send(data);
+            delivered = true;
           } catch {
             // socket already gone
           }
         }
+        if (action === "ring" && to !== attachment.code) {
+          const pendKey = "call:pending:" + to;
+          if (delivered) {
+            // They are in the room and got the ring; nothing to park.
+            await this.ctx.storage.delete(pendKey);
+          } else {
+            // Nobody answered the ring socket: park the invite so the callee
+            // still sees Accept/Decline when they come online.
+            await this.ctx.storage.put(pendKey, {
+              callId,
+              from: attachment.code,
+              fromName: attachment.name || "anon",
+              fromAvatar: attachment.avatar || "",
+              kind: out.kind || "voice",
+              to,
+              at: now,
+              state: "ringing",
+            });
+          }
+        } else if (action !== "ring") {
+          await this.settlePendingCall(callId, action, now);
+        }
       } else {
+        // Broadcast calls (group calls, and DM hang-ups from clients that do
+        // not address the peer) still need to settle a parked ring by callId.
+        if (action !== "ring") await this.settlePendingCall(callId, action, now);
         this.broadcastExcept(ws, out);
       }
       return;
     }
 
     if (msg.type === "clear") {
-      if (attachment.peer) {
+      if (attachment.peer && attachment.peer !== attachment.code) {
         const status = await this.pairStatus(attachment.code, attachment.peer);
         if (status !== "approved") return;
       }

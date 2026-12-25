@@ -1232,6 +1232,8 @@ export class ChatRoom {
     }
     if (!msg) return;
 
+    const attachment = ws.deserializeAttachment() || {};
+
     // A direct chat only works once the other side approved the request.
     // This gate covers every message type (typing, ack, seen, react, delete, msg).
     if (attachment.peer) {
@@ -1241,8 +1243,6 @@ export class ChatRoom {
         return;
       }
     }
-
-    const attachment = ws.deserializeAttachment() || {};
 
     // removed members can't keep posting in a group
     if (attachment.room && attachment.room.indexOf("group:") === 0) {

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Afterburner">
+  <defs>
+    <linearGradient id="ab-flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7cc0ff"/>
+      <stop offset="0.42" stop-color="#7cc0ff"/>
+      <stop offset="0.6" stop-color="#ff9a4d"/>
+      <stop offset="1" stop-color="#ff9a4d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0b0f1a"/>
+  <path d="M266 330C260 378 268 420 280 462C292 420 300 378 294 330Z" fill="url(#ab-flame)"/>
+  <path d="M246 330C252 378 244 420 232 462C220 420 212 378 218 330Z" fill="url(#ab-flame)"/>
+  <path d="M256 48L286 256L446 354L446 392L310 372L294 336L218 336L202 372L66 392L66 354L226 256Z" fill="#e6ecff"/>
+  <path d="M256 150C268 164 272 198 256 228C240 198 244 164 256 150Z" fill="#7cc0ff"/>
+</svg>

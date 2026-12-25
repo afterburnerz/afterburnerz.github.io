@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Afterburner">
+  <defs>
+    <linearGradient id="ab-main" gradientUnits="userSpaceOnUse" x1="466" y1="268" x2="36" y2="266">
+      <stop offset="0" stop-color="#e6ecff"/>
+      <stop offset="1" stop-color="#6f83a8"/>
+    </linearGradient>
+    <linearGradient id="ab-core" gradientUnits="userSpaceOnUse" x1="232" y1="266" x2="118" y2="266">
+      <stop offset="0" stop-color="#e6ecff" stop-opacity="0.95"/>
+      <stop offset="0.45" stop-color="#e6ecff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#e6ecff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0b0f1a"/>
+  <path d="M 232 250 C 216 240 200 236 184 236 C 168 236 156 244 140 244 C 124 244 110 252 94 254 C 76 256 54 262 36 266 C 54 270 76 276 94 278 C 110 280 124 288 140 288 C 156 288 168 296 184 296 C 200 296 216 292 232 282 Z" fill="url(#ab-main)"/>
+  <path d="M 232 255 C 212 253 196 255 180 257 C 166 258 154 255 142 261 C 154 265 166 262 180 263 C 196 265 212 271 232 275 Z" fill="url(#ab-core)"/>
+  <path d="M 120 259 L 126 266 L 120 273 L 114 266 Z" fill="#e6ecff" opacity="0.55"/>
+  <path d="M 98 262 L 102 266 L 98 270 L 94 266 Z" fill="#e6ecff" opacity="0.32"/>
+  <path d="M 78 263 L 81 266 L 78 269 L 75 266 Z" fill="#e6ecff" opacity="0.2"/>
+  <path d="M 466 268 C 452 261 440 255 428 251 C 418 248 411 245 405 239 C 397 220 383 218 375 231 C 369 241 362 245 352 247 C 343 248 336 248 328 248 C 305 234 282 204 262 178 C 256 170 244 171 242 181 L 256 246 C 248 249 240 250 232 252 L 232 284 C 272 296 314 300 354 296 C 396 292 438 280 466 268 Z" fill="url(#ab-main)"/>
+  <path d="M 404 241 C 398 236 390 232 383 234 C 376 236 370 240 362 243 C 374 244 392 244 404 241 Z" fill="#0b0f1a"/>
+  <path d="M 396 294 L 282 346 L 268 332 L 332 288 Z" fill="url(#ab-main)"/>
+</svg>

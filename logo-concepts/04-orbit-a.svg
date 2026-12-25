@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="abOrbit" x1="256" y1="408" x2="256" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7cc0ff"/>
+      <stop offset="1" stop-color="#ff9a4d"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="256" cy="274" rx="186" ry="78" transform="rotate(-20 256 274)"
+           fill="none" stroke="#e6ecff" stroke-width="16" opacity="0.55"/>
+  <path fill="url(#abOrbit)" fill-rule="evenodd"
+        d="M256 104 L396 408 L335 408 L310 354 L202 354 L177 408 L116 408 Z
+           M256 236.5 L288 306 L224 306 Z"/>
+  <path d="M430.8 210.4 A186 78 -20 0 1 81.2 337.6"
+        fill="none" stroke="#e6ecff" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="388.8" cy="289.3" r="14" fill="#ff9a4d"/>
+</svg>

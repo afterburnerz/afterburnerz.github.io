@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="abA" gradientUnits="userSpaceOnUse" x1="256" y1="40" x2="256" y2="420">
+      <stop offset="0" stop-color="#7cc0ff"/>
+      <stop offset="1" stop-color="#ff9a4d"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#abA)" fill-rule="evenodd" d="M 256 36 C 323 190 360 360 448 476 L 336 476 L 256 356 L 176 476 L 64 476 C 152 360 189 190 256 36 Z M 264 94 C 260 120 244 132 236 154 C 224 186 214 220 218 249 C 222 274 234 291 246 287 C 251 285 252 281 252 277 C 254 282 258 287 264 289 C 280 293 294 275 296 249 C 298 218 286 188 274 158 C 266 136 264 114 264 94 Z"/>
+</svg>

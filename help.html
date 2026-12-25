@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Help - Afterburner</title>
+<meta name="description" content="How Afterburner chat works: accounts, codes, direct chats, groups, encryption, privacy." />
+<meta name="theme-color" content="#0b0f1a" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cc0ff'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><path fill='url(%23g)' d='M32 5c4 9 2 15-1 20-2-2-4-4-4-7-6 7-9 14-9 21 0 9 7 16 14 16s14-7 14-16c0-11-6-18-14-34z'/></svg>" />
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh; font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #1e3a8a33, transparent), #0b0f1a;
+    color: #e6ecff; padding: 24px 24px 48px; -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: #7cc0ff33; color: #fff; }
+  .brand { padding: 4px 4px 0; }
+  .brand a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #e6ecff; }
+  .brand img { height: 34px; width: auto; display: block; }
+  .brand span { font-weight: 700; font-size: 17px; letter-spacing: .02em; }
+  main { max-width: 720px; margin: 32px auto 0; }
+  h1 {
+    font-size: clamp(32px, 6vw, 44px); font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(90deg, #7cc0ff, #ff9a4d);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    display: inline-block;
+  }
+  p.lead { margin-top: 8px; color: #9fb0d0; font-size: 17px; }
+  nav { margin-top: 18px; display: flex; gap: 12px; flex-wrap: wrap; }
+  a.pill {
+    text-decoration: none; color: #cfe0ff; border: 1px solid #2b3a5c;
+    padding: 8px 16px; border-radius: 999px; font-size: 14px;
+    transition: border-color .2s, color .2s;
+  }
+  a.pill:hover { border-color: #7cc0ff; color: #fff; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid #7cc0ff; outline-offset: 3px; }
+  section { margin-top: 40px; }
+  h2 { font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: #6f83a8; font-weight: 600; }
+  details {
+    margin-top: 12px; background: #101627; border: 1px solid #1d2942; border-radius: 14px;
+    padding: 16px 18px;
+  }
+  details + details { margin-top: 10px; }
+  summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+  details p, details ul { margin-top: 10px; color: #9fb0d0; font-size: 14.5px; line-height: 1.6; }
+  details ul { padding-left: 20px; }
+  details code {
+    font-family: Consolas, "Cascadia Mono", monospace; color: #ffcf9e;
+    background: #0b0f1a; border: 1px solid #2b3a5c; border-radius: 6px; padding: 1px 7px; font-size: 13.5px;
+  }
+  details a { color: #7cc0ff; text-underline-offset: 3px; }
+  footer { margin-top: 56px; text-align: center; font-size: 13px; color: #4d5d7d; }
+  /* motion */
+  @keyframes riseIn { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes fadeIn { from { opacity: 0; } }
+  main > section { animation: riseIn .6s cubic-bezier(.22, 1, .36, 1) both; }
+  main > section:nth-child(2) { animation-delay: .07s; }
+  main > section:nth-child(3) { animation-delay: .14s; }
+  main > section:nth-child(4) { animation-delay: .21s; }
+  main > section:nth-child(5) { animation-delay: .28s; }
+  details summary { transition: color .2s; }
+  details summary:hover { color: #fff; }
+  details[open] > *:not(summary) { animation: riseIn .35s cubic-bezier(.22, 1, .36, 1) both; }
+  @media (prefers-reduced-motion: reduce) {
+    main > section, details[open] > *:not(summary) { animation: fadeIn .15s ease both; }
+  }
+</style>
+</head>
+<body>
+<header class="brand">
+  <a href="index.html" aria-label="Afterburner home">
+    <img src="jet-hero.png" alt="" width="120" height="40" />
+    <span>Afterburner</span>
+  </a>
+</header>
+<main>
+  <h1>Help</h1>
+  <p class="lead">Everything about accounts, codes, chats and privacy.</p>
+  <nav aria-label="Links">
+    <a class="pill" href="index.html">&larr; Home</a>
+    <a class="pill" href="chat.html">Open chat</a>
+    <a class="pill" href="report.html">Report a bug</a>
+  </nav>
+
+  <section aria-labelledby="h-account">
+    <h2 id="h-account">Account &amp; codes</h2>
+    <details>
+      <summary>What is my 6-character code?</summary>
+      <p>Every account gets a code like <code>K7Q-2M9</code>. It's your public address in the chat - people use it to start a direct chat with you. Click it on the chat page to copy it.</p>
+    </details>
+    <details>
+      <summary>How do I sign up?</summary>
+      <p>Open <a href="chat.html">chat</a>, choose a username (3-20 letters, numbers, - or _), a password of at least 8 characters, and enter your date of birth. You must be 18 or older to create an account. A captcha may be shown to prove you're human.</p>
+    </details>
+    <details>
+      <summary>I forgot my password.</summary>
+      <p>There is no password reset yet - nothing tied to an email is stored, by design. Keep your password somewhere safe.</p>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-chat">
+    <h2 id="h-chat">Chatting</h2>
+    <details>
+      <summary>How do I chat with one person?</summary>
+      <p>Ask them for their 6-character code, type it on the chat page and press <strong>Chat</strong>. The room is only between the two of you.</p>
+    </details>
+    <details>
+      <summary>How do groups work?</summary>
+      <p>Press <strong>Create group</strong> - you get a group code. Anyone you give that code can join and read the room. Treat a group code like a password: share it only with people you want in.</p>
+    </details>
+    <details>
+      <summary>Why did my message not send?</summary>
+      <p>There is a rate limit of 5 messages per 10 seconds, and messages are capped at 500 characters. If the connection dropped, the page reconnects automatically - the status dot shows <em>online</em> when it's back.</p>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-privacy">
+    <h2 id="h-privacy">Privacy &amp; encryption</h2>
+    <details>
+      <summary>Is my chat encrypted?</summary>
+      <p>Yes - end to end. Direct messages are encrypted in your browser with keys only you and the other person have (ECDH + AES-GCM). Groups are encrypted with a key derived from the group code. The server only stores encrypted text and can't read your messages.</p>
+    </details>
+    <details>
+      <summary>What data is stored about me?</summary>
+      <ul>
+        <li>Your username (a pseudonym you choose), your code and your <em>hashed</em> password - never the password itself.</li>
+        <li>Your date of birth is only checked once at signup and not stored.</li>
+        <li>No email, no phone number, no real name, no IP addresses.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Can I read old messages on a new device?</summary>
+      <p>No - your encryption keys live in your browser. On a new device or after clearing site data, old encrypted messages can't be decrypted. That's the trade-off of end-to-end encryption.</p>
+    </details>
+    <details>
+      <summary>Is there anything from third parties?</summary>
+      <p>The signup and login form uses reCAPTCHA from Google to block bots - it loads from Google's servers and may set Google cookies. Nothing else on the site loads external scripts, and there is no analytics.</p>
+    </details>
+    <details>
+      <summary>Keep yourself anonymous.</summary>
+      <p>Chat messages and groups are readable by everyone in the room. Don't share your real name, address, email or phone number in chat.</p>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-trouble">
+    <h2 id="h-trouble">Troubleshooting</h2>
+    <details>
+      <summary>Something is broken - where do I report it?</summary>
+      <p>Use the <a href="report.html">bug report page</a>. It opens a GitHub issue with your description prefilled - nothing is sent to our servers.</p>
+    </details>
+  </section>
+</main>
+<footer>Afterburner</footer>
+</body>
+</html>

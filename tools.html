@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tools - Afterburner</title>
+<meta name="description" content="Small browser tools: voice to text, text to speech, gradient maker, JSON formatter." />
+<meta name="theme-color" content="#0b0f1a" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%237cc0ff'/><stop offset='1' stop-color='%23ff9a4d'/></linearGradient></defs><path fill='url(%23g)' d='M32 5c4 9 2 15-1 20-2-2-4-4-4-7-6 7-9 14-9 21 0 9 7 16 14 16s14-7 14-16c0-11-6-18-14-34z'/></svg>" />
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #1e3a8a33, transparent), #0b0f1a;
+    color: #e6ecff; padding: 48px 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: #7cc0ff33; color: #fff; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 {
+    font-size: clamp(36px, 6vw, 56px); font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(90deg, #7cc0ff, #ff9a4d);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    display: inline-block;
+  }
+  p.tag { margin-top: 8px; color: #9fb0d0; font-size: 17px; }
+  nav { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; }
+  a.pill {
+    text-decoration: none; color: #cfe0ff; border: 1px solid #2b3a5c;
+    padding: 8px 16px; border-radius: 999px; font-size: 14px;
+    transition: border-color .2s, color .2s;
+  }
+  a.pill:hover { border-color: #7cc0ff; color: #fff; }
+  a:focus-visible, button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid #7cc0ff; outline-offset: 3px;
+  }
+  .brand { padding: 0 0 12px; }
+  .brand a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #e6ecff; }
+  .brand img { height: 34px; width: auto; display: block; }
+  .brand span { font-weight: 700; font-size: 17px; letter-spacing: .02em; }
+  .grid { margin-top: 44px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: #101627; border: 1px solid #1d2942; border-radius: 18px; padding: 22px; }
+  .card h2 { font-size: 16px; font-weight: 600; }
+  .card p.hint { margin-top: 6px; font-size: 13px; color: #6f83a8; line-height: 1.5; }
+  .field { margin-top: 14px; display: grid; gap: 8px; }
+  label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #6f83a8; }
+  textarea, input[type="text"], select {
+    width: 100%; background: #0b0f1a; color: #e6ecff; border: 1px solid #2b3a5c;
+    border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; resize: vertical;
+  }
+  textarea { min-height: 84px; }
+  input[type="color"] {
+    width: 52px; height: 36px; border: 1px solid #2b3a5c; border-radius: 10px;
+    background: #0b0f1a; padding: 2px; cursor: pointer;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  button {
+    font: inherit; font-size: 14px; cursor: pointer;
+    color: #0b0f1a; background: linear-gradient(90deg, #7cc0ff, #ff9a4d);
+    border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 600;
+    transition: filter .2s, transform .1s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(1px); }
+  button.ghost { background: transparent; color: #cfe0ff; border: 1px solid #2b3a5c; font-weight: 400; }
+  button.ghost:hover { border-color: #7cc0ff; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .out {
+    margin-top: 12px; background: #0b0f1a; border: 1px dashed #2b3a5c; border-radius: 10px;
+    padding: 12px; font-size: 13.5px; line-height: 1.55; color: #9fb0d0; min-height: 46px;
+    font-family: Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-word;
+  }
+  .out.ok { color: #cfe7ff; }
+  .out.err { color: #ff9a9a; border-color: #5c2b2b; }
+  .swatch { height: 64px; border-radius: 10px; border: 1px solid #2b3a5c; margin-top: 14px; }
+  .status { font-size: 12px; color: #6f83a8; margin-top: 8px; min-height: 16px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4d5d7d; margin-right: 6px; }
+  .dot.on { background: #ff9a4d; box-shadow: 0 0 8px #ff9a4d; }
+  footer { margin-top: 56px; font-size: 13px; color: #4d5d7d; }
+  footer a { color: #6f83a8; text-underline-offset: 3px; }
+  /* motion */
+  @keyframes riseIn { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes fadeIn { from { opacity: 0; } }
+  main > *:not(.grid) { animation: riseIn .6s cubic-bezier(.22, 1, .36, 1) both; }
+  main > *:nth-child(2) { animation-delay: .06s; }
+  main > *:nth-child(3) { animation-delay: .12s; }
+  .grid .card { animation: riseIn .5s cubic-bezier(.22, 1, .36, 1) both; }
+  .grid .card:nth-child(2) { animation-delay: .06s; }
+  .grid .card:nth-child(3) { animation-delay: .12s; }
+  .grid .card:nth-child(4) { animation-delay: .18s; }
+  .grid .card:nth-child(5) { animation-delay: .24s; }
+  .grid .card:nth-child(6) { animation-delay: .3s; }
+  .card { transition: border-color .25s; }
+  .card:hover { border-color: #7cc0ff55; }
+  a.pill { transition: border-color .2s, color .2s, transform .15s cubic-bezier(.22, 1, .36, 1); }
+  a.pill:active { transform: scale(.96); }
+  @media (prefers-reduced-motion: reduce) {
+    main > *, .grid .card { animation: fadeIn .15s ease both; }
+    a.pill { transition: none; }
+    a.pill:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<header class="brand">
+  <a href="index.html" aria-label="Afterburner home">
+    <img src="jet-hero.png" alt="" width="120" height="40" />
+    <span>Afterburner</span>
+  </a>
+</header>
+<main>
+  <h1>Tools</h1>
+  <p class="tag">Small things that run entirely in your browser.</p>
+  <nav aria-label="Links">
+    <a class="pill" href="index.html">&larr; Afterburner</a>
+    <a class="pill" href="https://github.com/afterburnerz">GitHub</a>
+  </nav>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="t-speak">
+      <h2 id="t-speak">Speak &rarr; Text</h2>
+      <p class="hint">Dictate with your microphone. Nothing leaves your browser. Works in Chrome and Edge.</p>
+      <div class="field">
+        <label for="speak-out">Transcript</label>
+        <textarea id="speak-out" placeholder="Your words appear here..."></textarea>
+      </div>
+      <div class="row">
+        <button id="speak-btn" type="button"><span class="dot" id="speak-dot"></span>Start listening</button>
+        <button class="ghost" id="speak-copy" type="button">Copy</button>
+      </div>
+      <div class="status" id="speak-status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="t-say">
+      <h2 id="t-say">Text &rarr; Speech</h2>
+      <p class="hint">Type something and your browser will read it out loud.</p>
+      <div class="field">
+        <label for="say-text">Text</label>
+        <textarea id="say-text">Afterburner - AI, voice assistants and 3D experiments.</textarea>
+      </div>
+      <div class="field">
+        <label for="say-voice">Voice</label>
+        <select id="say-voice"></select>
+      </div>
+      <div class="row">
+        <button id="say-btn" type="button">Speak</button>
+        <button class="ghost" id="say-stop" type="button">Stop</button>
+      </div>
+      <div class="status" id="say-status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="t-grad">
+      <h2 id="t-grad">Gradient Maker</h2>
+      <p class="hint">Pick two colors, copy the CSS.</p>
+      <div class="row" style="margin-top:14px">
+        <input type="color" id="g1" value="#7cc0ff" aria-label="First color" />
+        <input type="color" id="g2" value="#ff9a4d" aria-label="Second color" />
+        <select id="gdir" aria-label="Direction" style="width:auto">
+          <option value="90deg">to right</option>
+          <option value="180deg">to bottom</option>
+          <option value="135deg">diagonal</option>
+        </select>
+      </div>
+      <div class="swatch" id="g-preview"></div>
+      <div class="out ok" id="g-code"></div>
+      <div class="row"><button class="ghost" id="g-copy" type="button">Copy CSS</button></div>
+      <div class="status" id="g-status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="t-json">
+      <h2 id="t-json">JSON Formatter</h2>
+      <p class="hint">Paste messy JSON, get it pretty-printed and validated.</p>
+      <div class="field">
+        <label for="json-in">Input</label>
+        <textarea id="json-in" placeholder='{"hello":"world","n":[1,2,3]}'></textarea>
+      </div>
+      <div class="row">
+        <button id="json-btn" type="button">Format</button>
+        <button class="ghost" id="json-copy" type="button">Copy</button>
+      </div>
+      <div class="out" id="json-out" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <footer>Afterburner &middot; <a href="index.html">home</a></footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Speak -> Text ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var speakBtn = document.getElementById("speak-btn");
+  var speakDot = document.getElementById("speak-dot");
+  var speakOut = document.getElementById("speak-out");
+  var speakStatus = document.getElementById("speak-status");
+  var rec = null;
+  var listening = false;
+
+  if (!SR) {
+    speakBtn.disabled = true;
+    speakStatus.textContent = "Speech recognition is not supported in this browser - try Chrome or Edge.";
+  } else {
+    speakBtn.addEventListener("click", function () {
+      if (listening) { rec.stop(); return; }
+      rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = document.documentElement.lang || "en-US";
+      var base = speakOut.value ? speakOut.value.replace(/\s+$/, "") + " " : "";
+      var finalText = base;
+      rec.onresult = function (e) {
+        var interim = "";
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          var r = e.results[i];
+          if (r.isFinal) finalText += r[0].transcript + " ";
+          else interim += r[0].transcript;
+        }
+        speakOut.value = (finalText + interim).trim();
+      };
+      rec.onend = function () {
+        listening = false;
+        speakDot.classList.remove("on");
+        speakBtn.innerHTML = '<span class="dot" id="speak-dot"></span>Start listening';
+        speakStatus.textContent = "Stopped.";
+      };
+      rec.onerror = function (e) {
+        speakStatus.textContent = "Mic error: " + e.error + ".";
+      };
+      try {
+        rec.start();
+        listening = true;
+        speakDot.classList.add("on");
+        speakBtn.innerHTML = '<span class="dot on" id="speak-dot"></span>Stop listening';
+        speakStatus.textContent = "Listening... speak now.";
+      } catch (err) {
+        speakStatus.textContent = "Could not start: " + err.message;
+      }
+    });
+  }
+
+  function copyText(text, statusEl) {
+    if (!text) return;
+    function done() { statusEl.textContent = "Copied."; setTimeout(function () { statusEl.textContent = ""; }, 1200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done);
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta); done();
+    }
+  }
+  document.getElementById("speak-copy").addEventListener("click", function () {
+    copyText(speakOut.value, speakStatus);
+  });
+
+  /* ---------- Text -> Speech ---------- */
+  var sayText = document.getElementById("say-text");
+  var sayVoice = document.getElementById("say-voice");
+  var sayStatus = document.getElementById("say-status");
+  var synth = window.speechSynthesis;
+  var voices = [];
+
+  function loadVoices() {
+    if (!synth) return;
+    voices = synth.getVoices();
+    sayVoice.innerHTML = "";
+    voices.forEach(function (v, i) {
+      var o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = v.name + " (" + v.lang + ")";
+      sayVoice.appendChild(o);
+    });
+  }
+  if (synth) {
+    loadVoices();
+    synth.onvoiceschanged = loadVoices;
+  } else {
+    sayStatus.textContent = "Speech synthesis is not supported in this browser.";
+  }
+
+  document.getElementById("say-btn").addEventListener("click", function () {
+    if (!synth) return;
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(sayText.value);
+    var v = voices[parseInt(sayVoice.value, 10)];
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.onstart = function () { sayStatus.textContent = "Speaking..."; };
+    u.onend = function () { sayStatus.textContent = ""; };
+    synth.speak(u);
+  });
+  document.getElementById("say-stop").addEventListener("click", function () {
+    if (synth) synth.cancel();
+  });
+
+  /* ---------- Gradient Maker ---------- */
+  var g1 = document.getElementById("g1");
+  var g2 = document.getElementById("g2");
+  var gdir = document.getElementById("gdir");
+  var gPreview = document.getElementById("g-preview");
+  var gCode = document.getElementById("g-code");
+
+  function makeGradient() {
+    return "linear-gradient(" + gdir.value + ", " + g1.value + ", " + g2.value + ")";
+  }
+  function renderGradient() {
+    var css = makeGradient();
+    gPreview.style.background = css;
+    gCode.textContent = "background: " + css + ";";
+  }
+  [g1, g2, gdir].forEach(function (el) { el.addEventListener("input", renderGradient); });
+  renderGradient();
+  document.getElementById("g-copy").addEventListener("click", function () {
+    copyText(gCode.textContent, document.getElementById("g-status"));
+  });
+
+  /* ---------- JSON Formatter ---------- */
+  var jsonIn = document.getElementById("json-in");
+  var jsonOut = document.getElementById("json-out");
+
+  function formatJson() {
+    jsonOut.classList.remove("ok", "err");
+    try {
+      var obj = JSON.parse(jsonIn.value);
+      jsonOut.textContent = JSON.stringify(obj, null, 2);
+      jsonOut.classList.add("ok");
+    } catch (e) {
+      jsonOut.textContent = "Invalid JSON: " + e.message;
+      jsonOut.classList.add("err");
+    }
+  }
+  document.getElementById("json-btn").addEventListener("click", formatJson);
+  document.getElementById("json-copy").addEventListener("click", function () {
+    if (jsonOut.classList.contains("ok")) {
+      copyText(jsonOut.textContent, document.getElementById("speak-status"));
+    }
+  });
+
+  // expose for quick checks
+  window.__ab = { makeGradient: makeGradient, formatJson: formatJson };
+})();
+</script>
+</body>
+</html>

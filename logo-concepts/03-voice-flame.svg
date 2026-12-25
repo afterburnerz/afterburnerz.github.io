@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="abVoice" x1="0" y1="420" x2="0" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7cc0ff"/>
+      <stop offset="0.4" stop-color="#7cc0ff"/>
+      <stop offset="1" stop-color="#ff9a4d"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#abVoice)">
+    <rect x="62"  y="325" width="40" height="95"  rx="20"/>
+    <rect x="120" y="260" width="40" height="160" rx="20"/>
+    <rect x="178" y="195" width="40" height="225" rx="20"/>
+    <rect x="236" y="135" width="40" height="285" rx="20"/>
+    <rect x="294" y="60"  width="40" height="360" rx="20"/>
+    <rect x="352" y="165" width="40" height="255" rx="20"/>
+    <rect x="410" y="295" width="40" height="125" rx="20"/>
+  </g>
+</svg>

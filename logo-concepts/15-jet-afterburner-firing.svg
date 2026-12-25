@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Afterburner">
+  <defs>
+    <linearGradient id="abJet" gradientUnits="userSpaceOnUse" x1="470" y1="256" x2="208" y2="256">
+      <stop offset="0" stop-color="#7cc0ff"/>
+      <stop offset="0.45" stop-color="#7cc0ff"/>
+      <stop offset="0.62" stop-color="#ff9a4d"/>
+      <stop offset="1" stop-color="#ff9a4d"/>
+    </linearGradient>
+    <linearGradient id="abFlame" gradientUnits="userSpaceOnUse" x1="208" y1="256" x2="36" y2="256">
+      <stop offset="0" stop-color="#ffb066"/>
+      <stop offset="1" stop-color="#ff9a4d"/>
+    </linearGradient>
+  </defs>
+
+  <!-- afterburner: lobed outer flame, inner flame, hot core -->
+  <path d="M208 234 C174 230 156 240 128 238 C100 236 68 244 36 256 C68 268 100 276 128 274 C156 272 174 282 208 278 Z" fill="url(#abFlame)"/>
+  <path d="M204 242 C176 240 158 248 132 247 C112 246 92 250 70 256 C92 262 112 266 132 265 C158 264 176 272 204 270 Z" fill="#ffcf9e"/>
+  <path d="M200 249 C182 248 168 252 150 252 C136 252 122 254 110 256 C122 258 136 260 150 260 C168 260 182 264 200 263 Z" fill="#fff3e6"/>
+
+  <!-- shock diamonds -->
+  <path d="M148 245 L158 256 L148 267 L138 256 Z" fill="#fff3e6"/>
+  <path d="M117 249 L125 256 L117 263 L109 256 Z" fill="#fff3e6"/>
+  <path d="M90 252 L96 256 L90 260 L84 256 Z" fill="#fff3e6"/>
+
+  <!-- jet: fuselage, canopy, raked fin, swept wing -->
+  <g fill="url(#abJet)">
+    <path d="M470 256 C440 244 400 236 360 234 L245 232 C228 232 214 240 208 250 L208 262 C214 272 228 280 245 280 L360 278 C400 276 440 268 470 256 Z"/>
+    <path d="M416 238 C404 220 386 214 368 220 C354 225 346 230 344 236 Z"/>
+    <path d="M256 234 L230 164 L208 170 L196 232 Z"/>
+    <path d="M330 276 L252 330 L226 324 L264 282 Z"/>
+  </g>
+  <path d="M350 236 C344 226 332 222 322 226 C314 229 308 233 306 237 Z" fill="#0b0f1a"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Afterburner">
+  <defs>
+    <linearGradient id="ab" gradientUnits="userSpaceOnUse" x1="450" y1="270" x2="56" y2="270">
+      <stop offset="0" stop-color="#ff71ce"/>
+      <stop offset="0.68" stop-color="#ff71ce"/>
+      <stop offset="1" stop-color="#01cdfe"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0f1a"/>
+  <g transform="rotate(-10 253 268)">
+    <path fill="url(#ab)" d="M188 246C160 238 132 232 106 228C126 246 142 255 158 258C126 258 88 261 54 270C88 279 126 282 158 282C142 285 126 294 106 312C132 306 160 302 188 294Z"/>
+    <path fill="url(#ab)" d="M450 268C436 254 420 246 404 244C396 226 382 210 364 210C348 210 338 226 334 244L306 242L252 160L234 160L198 238C192 240 188 242 184 246L184 294C196 298 210 301 222 303C300 314 372 308 404 292C422 284 438 276 450 268Z"/>
+    <path fill="url(#ab)" d="M388 298C368 324 350 350 340 366L308 372C300 350 296 328 294 306Z"/>
+  </g>
+</svg>

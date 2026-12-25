@@ -1,0 +1,1419 @@
+// Afterburner chat worker: accounts, 6-character user codes, DMs and groups.
+//
+// Privacy rules kept here on purpose:
+// - Passwords are only ever handled as PBKDF2-SHA256 hashes with a per-user salt.
+// - Session tokens are stored as SHA-256 hashes; the raw token exists only in
+//   the user's browser.
+// - No IP addresses, emails or other personal data are stored anywhere.
+// - Usernames are pseudonyms chosen by the user.
+
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
+const CODE_LEN = 6;
+// Cloudflare Workers caps WebCrypto PBKDF2 at 100k iterations, so this is both
+// the strongest value the platform allows and the value used everywhere.
+const PBKDF2_ITERATIONS = 100000;
+const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+const MSG_RATE_COUNT = 20;
+const MSG_RATE_WINDOW = 10000;
+const MAX_ATTEMPTS = 10;
+const ATTEMPT_WINDOW_MS = 60000;
+
+const enc = new TextEncoder();
+
+// unbiased random code (rejection sampling - 256 is not a multiple of the alphabet size)
+function randomCode(len) {
+  const max = 256 - (256 % CODE_ALPHABET.length);
+  let code = "";
+  while (code.length < len) {
+    const bytes = crypto.getRandomValues(new Uint8Array(len));
+    for (const b of bytes) {
+      if (b < max && code.length < len) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
+    }
+  }
+  return code;
+}
+
+function json(obj, status = 200, cors = {}) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      ...cors,
+    },
+  });
+}
+
+function hex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(text) {
+  return hex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
+}
+
+async function pbkdf2(password, saltHex, iterations) {
+  const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, key, 256);
+  return hex(bits);
+}
+
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function randomHex(bytes) {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function formatCode(code) {
+  return code.slice(0, 3) + "-" + code.slice(3);
+}
+
+function normalizeCode(s) {
+  return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+// Returns the age in years, or null if the date is invalid or in the future.
+function ageFromDob(dob) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || ""));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+  if (date.getTime() > Date.now()) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - y;
+  if (now.getUTCMonth() + 1 < mo || (now.getUTCMonth() + 1 === mo && now.getUTCDate() < d)) age--;
+  return age;
+}
+
+function publicUser(u) {
+  return { code: u.code, username: u.username };
+}
+
+function allowedOrigin(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const list = (env.ALLOWED_ORIGINS ||
+    "https://afterburnerz.github.io,https://afterburner.eu.org")
+    .split(",")
+    .map((s) => s.trim());
+  return list.includes(origin) ? origin : "";
+}
+
+function corsHeaders(request, env) {
+  const origin = allowedOrigin(request, env);
+  if (!origin) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    vary: "Origin",
+  };
+}
+
+async function verifyCaptcha(request, env, token) {
+  if (env.RECAPTCHA_SECRET) {
+    const body = new FormData();
+    body.append("secret", env.RECAPTCHA_SECRET);
+    body.append("response", token || "");
+    const r = await fetch("https://www.google.com/recaptcha/api/siteverify", { method: "POST", body });
+    const data = await r.json().catch(() => ({}));
+    return data.success ? { ok: true } : { ok: false, error: "Captcha check failed, please try again." };
+  }
+  if (env.TURNSTILE_SECRET) {
+    const body = new FormData();
+    body.append("secret", env.TURNSTILE_SECRET);
+    body.append("response", token || "");
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
+    const data = await r.json().catch(() => ({}));
+    return data.success ? { ok: true } : { ok: false, error: "Bot check failed, please try again." };
+  }
+  return env.ALLOW_INSECURE_DEV === "1"
+    ? { ok: true }
+    : { ok: false, error: "Bot protection is not configured on the server." };
+}
+
+async function readJson(request) {
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > 65536) return null;
+  try {
+    const text = await request.text();
+    if (text.length > 65536) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function registry(env) {
+  return env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
+}
+
+async function callRegistry(env, op, data = {}) {
+  const res = await registry(env).fetch("https://registry/op", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ op, ...data }),
+  });
+  return res.json();
+}
+
+function bearerToken(request) {
+  const auth = request.headers.get("Authorization") || "";
+  return auth.startsWith("Bearer ") ? auth.slice(7) : "";
+}
+
+async function userFromRequest(request, env) {
+  const token = bearerToken(request);
+  if (!token) return null;
+  const session = await callRegistry(env, "getSession", { tokenHash: await sha256(token) });
+  return session && session.user ? session.user : null;
+}
+
+async function handleRegister(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  if (!/^[A-Za-z0-9_-]{3,20}$/.test(username)) {
+    return json({ error: "Username: 3-20 letters, numbers, - or _." }, 400);
+  }
+  if (password.length < 8 || password.length > 200) {
+    return json({ error: "Password must be 8-200 characters." }, 400);
+  }
+  const age = ageFromDob(body.dob);
+  if (age === null) return json({ error: "Please enter a valid date of birth." }, 400);
+  if (age < 18) return json({ error: "You must be 18 or older to create an account." }, 403);
+  const ts = await verifyCaptcha(request, env, body.captchaToken);
+  if (!ts.ok) return json({ error: ts.error }, 403);
+
+  const salt = randomHex(16);
+  const hash = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  const created = await callRegistry(env, "createUser", {
+    username,
+    usernameLower: username.toLowerCase(),
+    salt,
+    hash,
+    iterations: PBKDF2_ITERATIONS,
+  });
+  if (created.error) return json({ error: created.error }, 409);
+
+  const token = randomHex(32);
+  await callRegistry(env, "createSession", {
+    tokenHash: await sha256(token),
+    user: created.user,
+    expiresAt: Date.now() + SESSION_TTL_MS,
+  });
+  return json({ user: created.user, token });
+}
+
+async function handleLogin(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  const generic = json({ error: "Wrong username or password." }, 401);
+  if (!username || !password || username.length > 20 || password.length > 200) return generic;
+
+  const guard = await callRegistry(env, "getAttempts", { usernameLower: username.toLowerCase() });
+  if (guard.blocked) return json({ error: "Too many attempts. Wait a minute." }, 429);
+
+  const ts = await verifyCaptcha(request, env, body.captchaToken);
+  if (!ts.ok) return json({ error: ts.error }, 403);
+
+  const found = await callRegistry(env, "getUser", { usernameLower: username.toLowerCase() });
+  const user = found.user;
+  if (!user) {
+    // equalize timing so unknown usernames take as long as wrong passwords
+    await pbkdf2(password, "00".repeat(16), PBKDF2_ITERATIONS);
+    await callRegistry(env, "bumpAttempts", { usernameLower: username.toLowerCase() });
+    return generic;
+  }
+  const hash = await pbkdf2(password, user.salt, user.iterations || PBKDF2_ITERATIONS);
+  if (!safeEqual(hash, user.hash)) {
+    await callRegistry(env, "bumpAttempts", { usernameLower: username.toLowerCase() });
+    return generic;
+  }
+
+  await callRegistry(env, "clearAttempts", { usernameLower: username.toLowerCase() });
+  const token = randomHex(32);
+  await callRegistry(env, "createSession", {
+    tokenHash: await sha256(token),
+    user: publicUser(user),
+    expiresAt: Date.now() + SESSION_TTL_MS,
+  });
+  return json({ user: publicUser(user), token });
+}
+
+async function handleMe(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const p = await callRegistry(env, "getProfile", { code: me.code });
+  const user = p.user || { code: me.code, username: me.username };
+  const blocked = await callRegistry(env, "getBlocked", { code: me.code });
+  return json({ user: { code: user.code, username: user.username, bio: user.bio || "", avatar: user.avatar || "", blocked: blocked.blocked || [] } });
+}
+
+async function handleCreateGroup(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const g = await callRegistry(env, "createGroup", { owner: me.code });
+  if (g.error) return json({ error: g.error }, 500);
+  return json({ group: g.group });
+}
+
+async function handleGroupInfo(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const url = new URL(request.url);
+  const code = normalizeCode(url.searchParams.get("code"));
+  if (code.length !== 6) return json({ error: "Invalid code." }, 400);
+  const g = await callRegistry(env, "getGroup", { code });
+  if (!g.group) return json({ error: "No such group." }, 404);
+  const member = await callRegistry(env, "isMember", { group: code, code: me.code });
+  if (!member.member) return json({ error: "Not a member of this group." }, 403);
+  const members = await callRegistry(env, "listMembers", { group: code });
+  return json({
+    group: { code, owner: g.group.owner || null },
+    isOwner: g.group.owner === me.code,
+    members: members.members,
+  });
+}
+
+async function handleKick(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const group = normalizeCode(body && body.group);
+  const member = normalizeCode(body && body.member);
+  if (group.length !== 6 || member.length !== 6) return json({ error: "Invalid code." }, 400);
+  const g = await callRegistry(env, "getGroup", { code: group });
+  if (!g.group) return json({ error: "No such group." }, 404);
+  if (g.group.owner !== me.code) return json({ error: "Only the group admin can do that." }, 403);
+  if (member === me.code) return json({ error: "You can't remove yourself." }, 400);
+  await callRegistry(env, "removeMember", { group, code: member });
+  // close that member's live sockets too
+  const room = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName("group:" + group));
+  await room.fetch("https://room/kick", { method: "POST", headers: { "X-Kick-Code": member } });
+  return json({ ok: true });
+}
+
+async function handleUserLookup(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const url = new URL(request.url);
+  const code = normalizeCode(url.searchParams.get("code"));
+  if (code.length !== 6) return json({ error: "Invalid code." }, 400);
+  const found = await callRegistry(env, "getByCode", { code });
+  if (!found.user) return json({ error: "No user with that code." }, 404);
+  return json({
+    user: {
+      code: found.user.code,
+      username: found.user.username,
+      bio: found.user.bio || "",
+      avatar: found.user.avatar || "",
+      publicKey: found.user.publicKey || null,
+    },
+  });
+}
+
+async function handleSetKey(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const k = body && body.publicKey;
+  if (
+    !k || k.kty !== "EC" || k.crv !== "P-256" ||
+    typeof k.x !== "string" || typeof k.y !== "string" ||
+    k.x.length > 100 || k.y.length > 100 ||
+    !/^[A-Za-z0-9_-]+$/.test(k.x) || !/^[A-Za-z0-9_-]+$/.test(k.y)
+  ) {
+    return json({ error: "Invalid key." }, 400);
+  }
+  await callRegistry(env, "setKey", { code: me.code, publicKey: { kty: "EC", crv: "P-256", x: k.x, y: k.y } });
+  return json({ ok: true });
+}
+
+async function handleContactStatus(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const url = new URL(request.url);
+  const code = normalizeCode(url.searchParams.get("code"));
+  if (code.length !== 6) return json({ error: "Invalid code." }, 400);
+  const c = await callRegistry(env, "getContact", { a: me.code, b: code });
+  return json({ status: c.contact ? c.contact.status : "none", requestedBy: c.contact ? c.contact.requestedBy : null });
+}
+
+async function handleRequests(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  if (request.method === "GET") {
+    const r = await callRegistry(env, "listRequests", { code: me.code });
+    return json({ requests: r.requests });
+  }
+  const body = await readJson(request);
+  const code = normalizeCode(body && body.code);
+  const action = String((body && body.action) || "");
+  if (code.length !== 6) return json({ error: "Invalid code." }, 400);
+  if (action !== "approve" && action !== "deny") return json({ error: "Invalid action." }, 400);
+  const r = await callRegistry(env, action === "approve" ? "approveContact" : "denyContact", { me: me.code, code: code });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true, status: r.status });
+}
+
+async function handleBlock(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const code = normalizeCode(body && body.code);
+  const action = String((body && body.action) || "block");
+  if (code.length !== 6 || code === me.code) return json({ error: "Invalid code." }, 400);
+  const r = await callRegistry(env, action === "unblock" ? "unblockUser" : "blockUser", { me: me.code, code: code });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true });
+}
+
+async function handleProfile(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const bio = String((body && body.bio) || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, "").trim().slice(0, 160);
+  const avatar = String((body && body.avatar) || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+  const r = await callRegistry(env, "setProfile", { code: me.code, bio: bio, avatar: avatar });
+  if (r.error) return json({ error: r.error }, 400);
+  return json({ ok: true, profile: r.profile });
+}
+
+async function handleUsernameCheck(request, env) {
+  const url = new URL(request.url);
+  const name = String(url.searchParams.get("name") || "").trim();
+  if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) {
+    return json({ available: false, reason: "format" });
+  }
+  const found = await callRegistry(env, "getUser", { usernameLower: name.toLowerCase() });
+  return json({ available: !found.user });
+}
+
+async function handleChangePassword(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const current = String((body && body.current) || "");
+  const next = String((body && body.next) || "");
+  if (next.length < 8 || next.length > 200) return json({ error: "New password must be 8-200 characters." }, 400);
+  const found = await callRegistry(env, "getUser", { usernameLower: me.username.toLowerCase() });
+  const user = found.user;
+  if (!user) return json({ error: "Not logged in." }, 401);
+  const guard = await callRegistry(env, "getAttempts", { usernameLower: me.username.toLowerCase() });
+  if (guard.blocked) return json({ error: "Too many attempts. Wait a minute." }, 429);
+  const check = await pbkdf2(current, user.salt, user.iterations || PBKDF2_ITERATIONS);
+  if (!safeEqual(check, user.hash)) {
+    await callRegistry(env, "bumpAttempts", { usernameLower: me.username.toLowerCase() });
+    return json({ error: "Current password is wrong." }, 401);
+  }
+  await callRegistry(env, "clearAttempts", { usernameLower: me.username.toLowerCase() });
+  const salt = randomHex(16);
+  const hash = await pbkdf2(next, salt, PBKDF2_ITERATIONS);
+  await callRegistry(env, "changePassword", {
+    code: me.code,
+    salt,
+    hash,
+    iterations: PBKDF2_ITERATIONS,
+    keepTokenHash: await sha256(bearerToken(request)),
+  });
+  return json({ ok: true });
+}
+
+async function handleLogout(request, env) {
+  const token = bearerToken(request);
+  if (token) await callRegistry(env, "deleteSession", { tokenHash: await sha256(token) });
+  return json({ ok: true });
+}
+
+async function handleWsTicket(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const ticket = randomHex(24);
+  await callRegistry(env, "createTicket", {
+    ticketHash: await sha256(ticket),
+    user: me,
+    expiresAt: Date.now() + 60000,
+  });
+  return json({ ticket });
+}
+
+async function handleWs(request, env) {
+  const url = new URL(request.url);
+  if (request.headers.get("Upgrade") !== "websocket") {
+    return new Response("Expected a WebSocket upgrade", { status: 426 });
+  }
+  const origin = request.headers.get("Origin");
+  if (origin && !allowedOrigin(request, env)) return new Response("Bad origin", { status: 403 });
+
+  const ticket = url.searchParams.get("ticket") || "";
+  const peer = normalizeCode(url.searchParams.get("peer"));
+  const group = normalizeCode(url.searchParams.get("group"));
+
+  const session = ticket ? await callRegistry(env, "consumeTicket", { ticketHash: await sha256(ticket) }) : null;
+  const me = session && session.user;
+  if (!me) return new Response("Unauthorized", { status: 401 });
+
+  await callRegistry(env, "setPresence", { code: me.code });
+
+  let roomId;
+  let joinedAt = 0;
+  if (group) {
+    const g = await callRegistry(env, "getGroup", { code: group });
+    if (!g.group) return new Response("No such group", { status: 404 });
+    const removed = await callRegistry(env, "isRemoved", { group, code: me.code });
+    if (removed.removed) return new Response("You were removed from this group", { status: 403 });
+    roomId = "group:" + group;
+    const member = await callRegistry(env, "addMember", { group, code: me.code });
+    joinedAt = member.at || 0;
+  } else if (peer && peer !== me.code) {
+    const p = await callRegistry(env, "getByCode", { code: peer });
+    if (!p.user) return new Response("No such user", { status: 404 });
+    const blocked = await callRegistry(env, "isBlocked", { a: me.code, b: peer });
+    if (blocked.blocked) return new Response("Can't chat with this user", { status: 403 });
+    const req = await callRegistry(env, "requestContact", { from: me.code, to: peer });
+    if (req.blocked) return new Response("Can't chat with this user", { status: 403 });
+    roomId = "dm:" + [me.code, peer].sort().join(":");
+  } else {
+    return new Response("Missing peer or group code", { status: 400 });
+  }
+
+  const headers = new Headers(request.headers);
+  // never trust X-* headers from the client; only the worker sets them
+  for (const key of [...headers.keys()]) {
+    if (key.toLowerCase().startsWith("x-")) headers.delete(key);
+  }
+  const prof = await callRegistry(env, "getProfile", { code: me.code });
+  headers.set("X-User-Code", me.code);
+  headers.set("X-Username", (prof.user && prof.user.username) || me.username);
+  headers.set("X-Avatar", (prof.user && prof.user.avatar) || "");
+  if (roomId.indexOf("dm:") === 0) headers.set("X-Peer-Code", peer);
+  if (roomId.indexOf("group:") === 0) headers.set("X-Joined-At", String(joinedAt));
+  headers.set("X-Room-Id", roomId);
+  const forwarded = new Request(request.url, { headers });
+
+  const room = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(roomId));
+  return room.fetch(forwarded);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const cors = corsHeaders(request, env);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    try {
+      if (url.pathname === "/api/register" && request.method === "POST") {
+        const res = await handleRegister(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/login" && request.method === "POST") {
+        const res = await handleLogin(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/me" && request.method === "GET") {
+        const res = await handleMe(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/group" && request.method === "POST") {
+        const res = await handleCreateGroup(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/group" && request.method === "GET") {
+        const res = await handleGroupInfo(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/group/kick" && request.method === "POST") {
+        const res = await handleKick(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/user" && request.method === "GET") {
+        const res = await handleUserLookup(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/keys" && request.method === "POST") {
+        const res = await handleSetKey(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/contact" && request.method === "GET") {
+        const res = await handleContactStatus(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/requests") {
+        const res = await handleRequests(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/block" && request.method === "POST") {
+        const res = await handleBlock(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/profile" && request.method === "POST") {
+        const res = await handleProfile(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/username" && request.method === "GET") {
+        const res = await handleUsernameCheck(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/conversations" && request.method === "GET") {
+        const me = await userFromRequest(request, env);
+        if (!me) return json({ error: "Not logged in." }, 401, cors);
+        const c = await callRegistry(env, "listConversations", { code: me.code });
+        return json({ conversations: c.conversations }, 200, cors);
+      }
+      if (url.pathname === "/api/read" && request.method === "POST") {
+        const me = await userFromRequest(request, env);
+        if (!me) return json({ error: "Not logged in." }, 401, cors);
+        const body = await readJson(request);
+        const room = String((body && body.room) || "").slice(0, 120);
+        if (!/^[A-Za-z0-9:_-]{1,120}$/.test(room)) return json({ error: "Invalid room." }, 400, cors);
+        await callRegistry(env, "markRead", {
+          code: me.code,
+          room,
+          at: Math.max(0, Math.min(Number(body && body.at) || Date.now(), Date.now())),
+        });
+        return json({ ok: true }, 200, cors);
+      }
+      if (url.pathname === "/api/gif/search" && request.method === "GET") {
+        const me = await userFromRequest(request, env);
+        if (!me) return json({ error: "Not logged in." }, 401, cors);
+        if (!env.GIPHY_API_KEY) return json({ error: "GIF search is not configured." }, 503, cors);
+        const q = String(url.searchParams.get("q") || "").slice(0, 60).trim();
+        const target = new URL("https://api.giphy.com/v1/gifs/" + (q ? "search" : "trending"));
+        target.searchParams.set("api_key", env.GIPHY_API_KEY);
+        target.searchParams.set("limit", "24");
+        target.searchParams.set("rating", "pg-13");
+        if (q) target.searchParams.set("q", q);
+        const res = await fetch(target.toString(), { cf: { cacheTtl: 300 } });
+        if (!res.ok) return json({ error: "GIF service error." }, 502, cors);
+        const data = await res.json();
+        const gifs = (data.data || [])
+          .map((g) => ({
+            id: g.id,
+            title: String(g.title || "").slice(0, 80),
+            preview: g.images && g.images.fixed_width_small && g.images.fixed_width_small.url,
+            url: g.images && g.images.fixed_width && g.images.fixed_width.url,
+          }))
+          .filter((g) => g.preview && g.url);
+        return json({ gifs }, 200, cors);
+      }
+      if (url.pathname === "/api/logout" && request.method === "POST") {
+        const res = await handleLogout(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/wsticket" && request.method === "POST") {
+        const res = await handleWsTicket(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/password" && request.method === "POST") {
+        const res = await handleChangePassword(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/ws") return await handleWs(request, env);
+      if (url.pathname === "/health") return new Response("ok");
+      return new Response("Afterburner chat worker. Endpoints: /api/register, /api/login, /api/me, /api/group, /ws", {
+        status: 200,
+      });
+    } catch (err) {
+      // Log the message only; full stacks can carry request details.
+      console.log("worker error: " + (err && err.message ? err.message : String(err)));
+      if (env && env.DEBUG && err && err.stack) console.log(err.stack);
+      return json({ error: "Server error." }, 500, cors);
+    }
+  },
+};
+
+async function addCors(res, cors) {
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
+
+export class Registry {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.ctx.storage.setAlarm(Date.now() + 3600 * 1000);
+    }
+    const { op, ...data } = await request.json();
+    try {
+      switch (op) {
+        case "createUser": return json(await this.createUser(data));
+        case "getUser": return json(await this.getUser(data.usernameLower));
+        case "getByCode": return json(await this.getByCode(data.code));
+        case "createSession": return json(await this.createSession(data));
+        case "getSession": return json(await this.getSession(data.tokenHash));
+        case "bumpAttempts": return json(await this.bumpAttempts(data.usernameLower));
+        case "clearAttempts": return json(await this.clearAttempts(data.usernameLower));
+        case "createGroup": return json(await this.createGroup(data));
+        case "getGroup": return json(await this.getGroup(data.code));
+        case "setKey": return json(await this.setKey(data));
+        case "getProfile": return json(await this.getProfile(data.code));
+        case "setProfile": return json(await this.setProfile(data));
+        case "getContact": return json(await this.getContact(data.a, data.b));
+        case "requestContact": return json(await this.requestContact(data.from, data.to));
+        case "approveContact": return json(await this.approveContact(data.me, data.code));
+        case "denyContact": return json(await this.denyContact(data.me, data.code));
+        case "listRequests": return json(await this.listRequests(data.code));
+        case "isBlocked": return json(await this.isBlockedPair(data.a, data.b));
+        case "blockUser": return json(await this.blockUser(data.me, data.code));
+        case "unblockUser": return json(await this.unblockUser(data.me, data.code));
+        case "getBlocked": return json(await this.getBlocked(data.code));
+        case "changePassword": return json(await this.changePassword(data));
+        case "setPresence": return json(await this.setPresence(data));
+        case "addMember": return json(await this.addMember(data));
+        case "setLastMsg": return json(await this.setLastMsg(data));
+        case "markRead": return json(await this.markRead(data));
+        case "listConversations": return json(await this.listConversations(data));
+        case "getAttempts": return json(await this.getAttempts(data.usernameLower));
+        case "deleteSession": return json(await this.deleteSession(data.tokenHash));
+        case "createTicket": return json(await this.createTicket(data));
+        case "consumeTicket": return json(await this.consumeTicket(data.ticketHash));
+        case "isMember": return json(await this.isMember(data));
+        case "listMembers": return json(await this.listMembers(data));
+        case "removeMember": return json(await this.removeMember(data));
+        case "isRemoved": return json(await this.isRemoved(data));
+        default: return json({ error: "unknown op" }, 400);
+      }
+    } catch {
+      return json({ error: "registry error" }, 500);
+    }
+  }
+
+  async allocateCode() {
+    for (let i = 0; i < 20; i++) {
+      const code = randomCode(CODE_LEN);
+      const clash = (await this.ctx.storage.get("code:" + code)) || (await this.ctx.storage.get("group:" + code));
+      if (!clash) return code;
+    }
+    return null;
+  }
+
+  async createUser({ username, usernameLower, salt, hash, iterations }) {
+    return await this.ctx.storage.transaction(async (txn) => {
+      if (await txn.get("user:" + usernameLower)) return { error: "That username is taken." };
+      let code = null;
+      for (let i = 0; i < 20 && !code; i++) {
+        const candidate = randomCode(CODE_LEN);
+        if (!(await txn.get("code:" + candidate)) && !(await txn.get("group:" + candidate))) code = candidate;
+      }
+      if (!code) return { error: "Could not allocate a code. Try again." };
+      const user = { code, username, usernameLower, salt, hash, iterations, createdAt: Date.now() };
+      await txn.put("user:" + usernameLower, user);
+      await txn.put("code:" + code, usernameLower);
+      return { user: publicUser(user) };
+    });
+  }
+
+  async getUser(usernameLower) {
+    return { user: (await this.ctx.storage.get("user:" + usernameLower)) || null };
+  }
+
+  async getByCode(code) {
+    const lower = await this.ctx.storage.get("code:" + code);
+    if (!lower) return { user: null };
+    return { user: (await this.ctx.storage.get("user:" + lower)) || null };
+  }
+
+  async createSession({ tokenHash, user, expiresAt }) {
+    await this.ctx.storage.put("session:" + tokenHash, { user, expiresAt });
+    return { ok: true };
+  }
+
+  async getSession(tokenHash) {
+    const s = await this.ctx.storage.get("session:" + tokenHash);
+    if (!s) return { user: null };
+    if (s.expiresAt < Date.now()) {
+      await this.ctx.storage.delete("session:" + tokenHash);
+      return { user: null };
+    }
+    return { user: s.user };
+  }
+
+  async bumpAttempts(usernameLower) {
+    const key = "attempts:" + usernameLower;
+    const now = Date.now();
+    let a = await this.ctx.storage.get(key);
+    if (!a || a.resetAt < now) a = { count: 0, resetAt: now + ATTEMPT_WINDOW_MS };
+    a.count++;
+    await this.ctx.storage.put(key, a);
+    return { blocked: a.count > MAX_ATTEMPTS };
+  }
+
+  async getAttempts(usernameLower) {
+    const a = await this.ctx.storage.get("attempts:" + usernameLower);
+    return { blocked: !!(a && a.resetAt > Date.now() && a.count > MAX_ATTEMPTS) };
+  }
+
+  // Hourly housekeeping: drop expired sessions, tickets, stale presence and
+  // old attempt counters so storage never grows without bound.
+  async alarm() {
+    const now = Date.now();
+    const prune = async (prefix, keep) => {
+      const rows = await this.ctx.storage.list({ prefix });
+      const del = [];
+      for (const [key, val] of rows) if (!keep(val, key, now)) del.push(key);
+      if (del.length) await this.ctx.storage.delete(del);
+    };
+    await prune("session:", (s, k, n) => s && s.expiresAt > n);
+    await prune("ticket:", (t, k, n) => t && t.expiresAt > n);
+    await prune("presence:", (p, k, n) => typeof p === "number" && n - p < 86400000);
+    await prune("attempts:", (a, k, n) => a && a.resetAt > n - 86400000);
+    await this.ctx.storage.setAlarm(now + 3600 * 1000);
+  }
+
+  async deleteSession(tokenHash) {
+    await this.ctx.storage.delete("session:" + tokenHash);
+    return { ok: true };
+  }
+
+  async createTicket({ ticketHash, user, expiresAt }) {
+    await this.ctx.storage.put("ticket:" + ticketHash, { user, expiresAt });
+    return { ok: true };
+  }
+
+  async consumeTicket(ticketHash) {
+    return await this.ctx.storage.transaction(async (txn) => {
+      const t = await txn.get("ticket:" + ticketHash);
+      if (!t) return { user: null };
+      await txn.delete("ticket:" + ticketHash);
+      if (t.expiresAt < Date.now()) return { user: null };
+      return { user: t.user };
+    });
+  }
+
+  async clearAttempts(usernameLower) {
+    await this.ctx.storage.delete("attempts:" + usernameLower);
+    return { ok: true };
+  }
+
+  async createGroup({ owner }) {
+    return await this.ctx.storage.transaction(async (txn) => {
+      let code = null;
+      for (let i = 0; i < 20 && !code; i++) {
+        const candidate = randomCode(CODE_LEN);
+        if (!(await txn.get("code:" + candidate)) && !(await txn.get("group:" + candidate))) code = candidate;
+      }
+      if (!code) return { error: "Could not allocate a code." };
+      const group = { code, createdAt: Date.now(), owner: owner || null };
+      await txn.put("group:" + code, group);
+      return { group };
+    });
+  }
+
+  async isMember({ group, code }) {
+    return { member: !!(await this.ctx.storage.get("member:" + group + ":" + code)) };
+  }
+
+  async listMembers({ group }) {
+    const rows = await this.ctx.storage.list({ prefix: "member:" + group + ":" });
+    const members = [];
+    for (const [key] of rows) {
+      const code = key.slice(("member:" + group + ":").length);
+      const u = await this.getUserByCode(code);
+      if (u) members.push({ code: u.code, username: u.username, avatar: u.avatar || "" });
+    }
+    members.sort((a, b) => a.username.localeCompare(b.username));
+    return { members };
+  }
+
+  async removeMember({ group, code }) {
+    await this.ctx.storage.delete("member:" + group + ":" + code);
+    await this.ctx.storage.put("removed:" + group + ":" + code, { at: Date.now() });
+    return { ok: true };
+  }
+
+  async isRemoved({ group, code }) {
+    return { removed: !!(await this.ctx.storage.get("removed:" + group + ":" + code)) };
+  }
+
+  async getGroup(code) {
+    return { group: (await this.ctx.storage.get("group:" + code)) || null };
+  }
+
+  async setKey({ code, publicKey }) {
+    const lower = await this.ctx.storage.get("code:" + code);
+    if (!lower) return { error: "no user" };
+    const user = await this.ctx.storage.get("user:" + lower);
+    if (!user) return { error: "no user" };
+    user.publicKey = publicKey;
+    await this.ctx.storage.put("user:" + lower, user);
+    return { ok: true };
+  }
+
+  async getUserByCode(code) {
+    const lower = await this.ctx.storage.get("code:" + code);
+    if (!lower) return null;
+    return (await this.ctx.storage.get("user:" + lower)) || null;
+  }
+
+  async getProfile(code) {
+    const u = await this.getUserByCode(code);
+    if (!u) return { user: null };
+    const bio = String(u.bio || "").replace(/[<>]/g, "");
+    return { user: { code: u.code, username: u.username, bio, avatar: u.avatar || "" } };
+  }
+
+  async setProfile({ code, bio, avatar }) {
+    const u = await this.getUserByCode(code);
+    if (!u) return { error: "no user" };
+    u.bio = bio;
+    u.avatar = avatar;
+    await this.ctx.storage.put("user:" + u.usernameLower, u);
+    return { profile: { code: u.code, username: u.username, bio: u.bio, avatar: u.avatar } };
+  }
+
+  contactKey(a, b) {
+    return "contact:" + [a, b].sort().join(":");
+  }
+
+  async getContact(a, b) {
+    return { contact: (await this.ctx.storage.get(this.contactKey(a, b))) || null };
+  }
+
+  async isBlockedPair(a, b) {
+    const ua = await this.getUserByCode(a);
+    const ub = await this.getUserByCode(b);
+    const blocked = !!(
+      (ua && Array.isArray(ua.blocked) && ua.blocked.includes(b)) ||
+      (ub && Array.isArray(ub.blocked) && ub.blocked.includes(a))
+    );
+    return { blocked };
+  }
+
+  async requestContact(from, to) {
+    if ((await this.isBlockedPair(from, to)).blocked) return { blocked: true };
+    const key = this.contactKey(from, to);
+    const c = await this.ctx.storage.get(key);
+    if (c && c.status === "approved") return { status: "approved" };
+    if (c && c.status === "pending") return { status: "pending", requestedBy: c.requestedBy };
+    const [a, b] = [from, to].sort();
+    await this.ctx.storage.put(key, { a, b, status: "pending", requestedBy: from, at: Date.now() });
+    return { status: "pending", requestedBy: from };
+  }
+
+  async approveContact(me, code) {
+    const key = this.contactKey(me, code);
+    const c = await this.ctx.storage.get(key);
+    if (!c || c.status !== "pending") return { error: "No pending request." };
+    if (c.requestedBy === me) return { error: "You can't approve your own request." };
+    c.status = "approved";
+    c.approvedAt = Date.now();
+    await this.ctx.storage.put(key, c);
+    return { status: "approved" };
+  }
+
+  async denyContact(me, code) {
+    const key = this.contactKey(me, code);
+    const c = await this.ctx.storage.get(key);
+    if (!c || c.status !== "pending" || c.requestedBy === me) return { error: "No pending request." };
+    await this.ctx.storage.delete(key);
+    return { status: "denied" };
+  }
+
+  async listRequests(code) {
+    const all = await this.ctx.storage.list({ prefix: "contact:" });
+    const requests = [];
+    for (const [, c] of all) {
+      if (c && c.status === "pending" && c.requestedBy !== code && (c.a === code || c.b === code)) {
+        const from = await this.getUserByCode(c.requestedBy);
+        if (from) {
+          requests.push({
+            code: from.code,
+            username: from.username,
+            avatar: from.avatar || "",
+            at: c.at,
+          });
+        }
+      }
+    }
+    requests.sort((x, y) => (y.at || 0) - (x.at || 0));
+    return { requests };
+  }
+
+  async blockUser(me, code) {
+    const u = await this.getUserByCode(me);
+    if (!u) return { error: "no user" };
+    u.blocked = Array.isArray(u.blocked) ? u.blocked : [];
+    if (!u.blocked.includes(code)) u.blocked.push(code);
+    await this.ctx.storage.put("user:" + u.usernameLower, u);
+    await this.ctx.storage.delete(this.contactKey(me, code));
+    return { ok: true };
+  }
+
+  async unblockUser(me, code) {
+    const u = await this.getUserByCode(me);
+    if (!u) return { error: "no user" };
+    u.blocked = (Array.isArray(u.blocked) ? u.blocked : []).filter((c) => c !== code);
+    await this.ctx.storage.put("user:" + u.usernameLower, u);
+    return { ok: true };
+  }
+
+  async getBlocked(code) {
+    const u = await this.getUserByCode(code);
+    return { blocked: u && Array.isArray(u.blocked) ? u.blocked : [] };
+  }
+
+  async deleteSessions(code, keepTokenHash) {
+    const sessions = await this.ctx.storage.list({ prefix: "session:" });
+    for (const [key, s] of sessions) {
+      if (s.user && s.user.code === code && (!keepTokenHash || key !== "session:" + keepTokenHash)) {
+        await this.ctx.storage.delete(key);
+      }
+    }
+  }
+
+  async setPresence({ code }) {
+    await this.ctx.storage.put("presence:" + code, Date.now());
+    return { ok: true };
+  }
+
+  async addMember({ group, code }) {
+    const key = "member:" + group + ":" + code;
+    const existing = await this.ctx.storage.get(key);
+    if (existing) return { at: existing.at };
+    const at = Date.now();
+    await this.ctx.storage.put(key, { at });
+    return { at };
+  }
+
+  async setLastMsg({ room, at, from }) {
+    await this.ctx.storage.put("last:" + room, { at, from });
+    return { ok: true };
+  }
+
+  async markRead({ code, room, at }) {
+    await this.ctx.storage.put("read:" + code + ":" + room, Number(at) || Date.now());
+    return { ok: true };
+  }
+
+  async listConversations({ code }) {
+    const now = Date.now();
+    const list = [];
+
+    const contacts = await this.ctx.storage.list({ prefix: "contact:" });
+    for (const [, c] of contacts) {
+      if (!c || c.status !== "approved" || (c.a !== code && c.b !== code)) continue;
+      const other = c.a === code ? c.b : c.a;
+      const u = await this.getUserByCode(other);
+      if (!u) continue;
+      const room = "dm:" + [code, other].sort().join(":");
+      const last = (await this.ctx.storage.get("last:" + room)) || null;
+      const readAt = (await this.ctx.storage.get("read:" + code + ":" + room)) || 0;
+      const seen = (await this.ctx.storage.get("presence:" + other)) || 0;
+      list.push({
+        type: "dm",
+        room,
+        code: other,
+        username: u.username,
+        avatar: u.avatar || "",
+        lastAt: last ? last.at : 0,
+        unread: !!(last && last.at > readAt && last.from !== code),
+        online: now - seen < 180000,
+      });
+    }
+
+    const members = await this.ctx.storage.list({ prefix: "member:" });
+    const seenGroups = new Set();
+    for (const [key] of members) {
+      const rest = key.slice("member:".length);
+      const idx = rest.indexOf(":");
+      const group = rest.slice(0, idx);
+      const member = rest.slice(idx + 1);
+      if (member !== code || seenGroups.has(group)) continue;
+      seenGroups.add(group);
+      if (!(await this.ctx.storage.get("group:" + group))) continue;
+      const room = "group:" + group;
+      const last = (await this.ctx.storage.get("last:" + room)) || null;
+      const readAt = (await this.ctx.storage.get("read:" + code + ":" + room)) || 0;
+      list.push({
+        type: "group",
+        room,
+        code: group,
+        username: "Group " + group.slice(0, 3) + "-" + group.slice(3),
+        avatar: "a6",
+        lastAt: last ? last.at : 0,
+        unread: !!(last && last.at > readAt && last.from !== code),
+        online: false,
+      });
+    }
+
+    list.sort((x, y) => y.lastAt - x.lastAt);
+    return { conversations: list };
+  }
+
+  async changePassword({ code, salt, hash, iterations, keepTokenHash }) {
+    const u = await this.getUserByCode(code);
+    if (!u) return { error: "no user" };
+    u.salt = salt;
+    u.hash = hash;
+    u.iterations = iterations;
+    await this.ctx.storage.put("user:" + u.usernameLower, u);
+    await this.deleteSessions(code, keepTokenHash);
+    return { ok: true };
+  }
+}
+
+export class ChatRoom {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.rate = new Map(); // socket -> recent message timestamps
+    this.typingAt = new Map(); // socket -> last typing broadcast
+  }
+
+  // Daily housekeeping: a room keeps at most 5000 messages; older ones go.
+  async alarm() {
+    const rows = await this.ctx.storage.list({ prefix: "m:" });
+    const keys = [...rows.keys()];
+    if (keys.length > 5000) {
+      await this.ctx.storage.delete(keys.slice(0, keys.length - 5000));
+    }
+    // drop reactions whose message no longer exists
+    const orphans = [];
+    for (const [k] of await this.ctx.storage.list({ prefix: "r:" })) {
+      const rest = k.slice(2), i = rest.lastIndexOf(":");
+      if (i < 0 || !(await this.ctx.storage.get(rest.slice(0, i)))) orphans.push(k);
+    }
+    if (orphans.length) await this.ctx.storage.delete(orphans);
+    await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000);
+  }
+
+  async fetch(request) {
+    // make sure the daily prune actually starts (the alarm re-arms itself after that)
+    if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000);
+    }
+    const kickCode = request.headers.get("X-Kick-Code");
+    if (kickCode) {
+      for (const sock of this.ctx.getWebSockets()) {
+        const a = sock.deserializeAttachment() || {};
+        if (a.code === kickCode) {
+          try {
+            sock.send(JSON.stringify({ type: "error", error: "You were removed from this group." }));
+            sock.close(1000, "removed");
+          } catch {
+            // already closed
+          }
+        }
+      }
+      return new Response("ok");
+    }
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    const user = {
+      code: request.headers.get("X-User-Code") || "",
+      name: request.headers.get("X-Username") || "anon",
+      avatar: request.headers.get("X-Avatar") || "",
+      peer: request.headers.get("X-Peer-Code") || "",
+      room: request.headers.get("X-Room-Id") || "",
+      joinedAt: Number(request.headers.get("X-Joined-At") || 0),
+    };
+    server.serializeAttachment(user);
+    this.ctx.acceptWebSocket(server);
+
+    if (user.peer) {
+      const status = await this.pairStatus(user.code, user.peer);
+      if (status !== "approved") {
+        server.send(JSON.stringify({ type: "pending", status: status }));
+        this.broadcast({ type: "presence", users: this.countUsers(), codes: this.connectedCodes() });
+        return new Response(null, { status: 101, webSocket: client });
+      }
+    }
+    server.send(JSON.stringify({ type: "history", messages: await this.recent(user), reactions: await this.reactions(), now: Date.now() }));
+    server.send(JSON.stringify({ type: "status", delivered: await this.cursors("delivered:"), seen: await this.cursors("seen:") }));
+    this.broadcast({ type: "presence", users: this.countUsers(), codes: this.connectedCodes() });
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async cursors(prefix) {
+    const rows = await this.ctx.storage.list({ prefix });
+    const out = {};
+    for (const [k, v] of rows) out[k.slice(prefix.length)] = v;
+    return out;
+  }
+
+  async reactions() {
+    const rows = await this.ctx.storage.list({ prefix: "r:" });
+    const out = [];
+    for (const [k, v] of rows) {
+      const rest = k.slice(2);
+      const i = rest.lastIndexOf(":");
+      out.push({ to: rest.slice(0, i), code: v.code, e: v.e });
+    }
+    return out;
+  }
+
+  connectedCodes() {
+    const set = new Set();
+    for (const sock of this.ctx.getWebSockets()) {
+      const a = sock.deserializeAttachment() || {};
+      if (a.code) set.add(a.code);
+    }
+    return [...set];
+  }
+
+  async pairStatus(a, b) {
+    const data = await this.registryOp("getContact", { a, b });
+    return data.contact ? data.contact.status : "none";
+  }
+
+  async registryOp(op, data) {
+    const reg = this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
+    const res = await reg.fetch("https://registry/op", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op, ...data }),
+    });
+    return res.json();
+  }
+
+  countUsers() {
+    const codes = new Set();
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (a && a.code) codes.add(a.code);
+    }
+    return codes.size;
+  }
+
+  async recent(user) {
+    await this.migrateLegacy();
+    const rows = await this.ctx.storage.list({ prefix: "m:" });
+    let all = [];
+    for (const [, v] of rows) all.push(v);
+    all.sort((x, y) => (x.at || 0) - (y.at || 0));
+    // a group member doesn't get messages from before they joined
+    if (user && user.joinedAt && user.room.indexOf("group:") === 0) {
+      all = all.filter((m) => !m.at || m.at >= user.joinedAt);
+    }
+    // everything stays stored; the replay to a browser is capped for speed
+    return all.slice(-300);
+  }
+
+  msgKey(at) {
+    const r = Array.from(crypto.getRandomValues(new Uint8Array(2))).map((b) => b.toString(16).padStart(2, "0")).join("");
+    return "m:" + String(at).padStart(14, "0") + ":" + r;
+  }
+
+  async migrateLegacy() {
+    const legacy = await this.ctx.storage.get("recent");
+    if (!legacy) return;
+    for (const m of legacy) {
+      await this.ctx.storage.put(this.msgKey(m.at || Date.now()), m);
+    }
+    await this.ctx.storage.delete("recent");
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== "string" || raw.length > 600000) return;
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!msg) return;
+
+    // A direct chat only works once the other side approved the request.
+    // This gate covers every message type (typing, ack, seen, react, delete, msg).
+    if (attachment.peer) {
+      const status = await this.pairStatus(attachment.code, attachment.peer);
+      if (status !== "approved") {
+        ws.send(JSON.stringify({ type: "error", error: "You can only chat after the request is approved." }));
+        return;
+      }
+    }
+
+    const attachment = ws.deserializeAttachment() || {};
+
+    // removed members can't keep posting in a group
+    if (attachment.room && attachment.room.indexOf("group:") === 0) {
+      const m = await this.registryOp("isMember", { group: attachment.room.slice(6), code: attachment.code });
+      if (!m.member) {
+        ws.send(JSON.stringify({ type: "error", error: "You are no longer a member of this group." }));
+        return;
+      }
+    }
+
+    if (msg.type === "clear") {
+      if (attachment.peer) {
+        const status = await this.pairStatus(attachment.code, attachment.peer);
+        if (status !== "approved") return;
+      }
+      if (attachment.room && attachment.room.indexOf("group:") === 0) {
+        const g = await this.registryOp("getGroup", { code: attachment.room.slice(6) });
+        if (!g.group || g.group.owner !== attachment.code) {
+          ws.send(JSON.stringify({ type: "error", error: "Only the group admin can clear the chat." }));
+          return;
+        }
+      }
+      await this.ctx.storage.delete("recent");
+      const keys = [...(await this.ctx.storage.list({ prefix: "m:" })).keys()];
+      if (keys.length) await this.ctx.storage.delete(keys);
+      this.broadcast({ type: "cleared" });
+      return;
+    }
+    if (msg.type === "typing") {
+      const nowT = Date.now();
+      if (nowT - (this.typingAt.get(ws) || 0) > 1200) {
+        this.typingAt.set(ws, nowT);
+        this.broadcastExcept(ws, { type: "typing", name: attachment.name || "anon" });
+      }
+      return;
+    }
+    if (msg.type === "delete") {
+      const id = String(msg.id || "");
+      if (!/^m:\d{14}:[0-9a-f]{4}$/.test(id)) return;
+      const stored = await this.ctx.storage.get(id);
+      if (!stored || stored.deleted || stored.code !== attachment.code) return; // only your own, once
+      if (Date.now() - (stored.at || 0) > 24 * 3600 * 1000) {
+        ws.send(JSON.stringify({ type: "error", error: "Too late to delete for everyone (1 day limit) - you can still delete it for yourself." }));
+        return;
+      }
+      // keep a tombstone so everyone (and the history) shows "This message was deleted"
+      const tomb = { type: "msg", id: id, name: stored.name, code: stored.code, avatar: stored.avatar, at: stored.at, deleted: true };
+      await this.ctx.storage.put(id, tomb);
+      const rk = [...(await this.ctx.storage.list({ prefix: "r:" + id + ":" })).keys()];
+      if (rk.length) await this.ctx.storage.delete(rk);
+      this.broadcast({ type: "deleted", id: id });
+      return;
+    }
+    if (msg.type === "ack") {
+      // "delivered": the recipient's client really received messages up to `at`
+      const at = Math.min(Number(msg.at) || 0, Date.now());
+      if (!at) return;
+      const key = "delivered:" + attachment.code;
+      const cur = (await this.ctx.storage.get(key)) || 0;
+      if (at > cur) {
+        await this.ctx.storage.put(key, at);
+        this.broadcast({ type: "delivered", code: attachment.code, at });
+      }
+      return;
+    }
+    if (msg.type === "seen") {
+      const at = Math.min(Number(msg.at) || 0, Date.now());
+      if (!at) return;
+      const key = "seen:" + attachment.code;
+      const cur = (await this.ctx.storage.get(key)) || 0;
+      if (at > cur) {
+        await this.ctx.storage.put(key, at);
+        this.broadcast({ type: "seen", code: attachment.code, at });
+      }
+      return;
+    }
+    if (msg.type === "react") {
+      const to = String(msg.to || "");
+      if (!/^m:\d{14}:[0-9a-f]{4}$/.test(to)) return;
+      const target = await this.ctx.storage.get(to);
+      if (!target || target.deleted) return; // only existing, live messages
+      const e = msg.e || {};
+      if (typeof e.iv !== "string" || typeof e.ct !== "string" || e.iv.length > 64 || e.ct.length > 400) return;
+      const key = "r:" + to + ":" + attachment.code;
+      if (msg.remove) {
+        await this.ctx.storage.delete(key);
+        this.broadcast({ type: "reacted", to: to, code: attachment.code, remove: true });
+      } else {
+        const payload = { iv: e.iv, ct: e.ct };
+        await this.ctx.storage.put(key, { code: attachment.code, e: payload, at: Date.now() });
+        this.broadcast({ type: "reacted", to: to, code: attachment.code, e: payload });
+      }
+      return;
+    }
+    if (msg.type !== "msg") return;
+
+    // Messages are end-to-end encrypted by the clients:
+    //   text: { e: { iv, ct } }   voice: { a: { iv, ct, mime, dur } }
+    const e = msg.e || {};
+    const a = msg.a || {};
+    const textPayload =
+      typeof e.iv === "string" && typeof e.ct === "string" && e.iv.length <= 64 && e.ct.length <= 16000
+        ? { iv: e.iv, ct: e.ct }
+        : null;
+    const audioPayload =
+      typeof a.iv === "string" && typeof a.ct === "string" && a.iv.length <= 64 && a.ct.length <= 400000
+        ? { iv: a.iv, ct: a.ct, mime: /^audio\/[a-z0-9.+-]{1,30}(?:;\s*codecs=[a-z0-9.,+-]{1,40})?$/i.test(String(a.mime || "")) ? a.mime : "audio/webm", dur: Number(a.dur) || 0 }
+        : null;
+    if (!textPayload && !audioPayload) {
+      ws.send(JSON.stringify({ type: "error", error: "Message too long or not valid." }));
+      return;
+    }
+
+    const now = Date.now();
+    const times = (this.rate.get(ws) || []).filter((t) => now - t < MSG_RATE_WINDOW);
+    if (times.length >= MSG_RATE_COUNT) {
+      ws.send(JSON.stringify({ type: "error", error: "Slow down a little." }));
+      return;
+    }
+    times.push(now);
+    this.rate.set(ws, times);
+
+    const id = this.msgKey(now);
+    const out = { type: "msg", id, name: attachment.name || "anon", code: attachment.code || "", avatar: attachment.avatar || "", at: now };
+    if (textPayload) out.e = textPayload;
+    if (audioPayload) out.a = audioPayload;
+    await this.ctx.storage.put(id, out);
+    this.broadcast(out);
+    await this.notifyLast(attachment.room, now, attachment.code);
+  }
+
+  async notifyLast(room, at, from) {
+    if (!room) return;
+    const reg = this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
+    try {
+      await reg.fetch("https://registry/op", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "setLastMsg", room, at, from }),
+      });
+    } catch {
+      // the message is stored already; the list can lag one message behind
+    }
+  }
+
+  webSocketClose(ws) {
+    this.rate.delete(ws);
+    this.typingAt.delete(ws);
+    this.broadcast({ type: "presence", users: this.countUsers(), codes: this.connectedCodes() });
+  }
+
+  broadcastExcept(ws, obj) {
+    const data = JSON.stringify(obj);
+    for (const other of this.ctx.getWebSockets()) {
+      if (other === ws) continue;
+      try {
+        other.send(data);
+      } catch {
+        // socket already gone
+      }
+    }
+  }
+
+  broadcast(obj) {
+    const data = JSON.stringify(obj);
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(data);
+      } catch {
+        // socket already gone
+      }
+    }
+  }
+}

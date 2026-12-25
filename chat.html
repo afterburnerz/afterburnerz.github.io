@@ -215,9 +215,9 @@
       display: flex; flex-direction: column; align-items: center; gap: 6px;
       padding: 12px 8px; border-right: 1px solid var(--line); background: var(--bg);
     }
-    .sidebar { width: auto; }
   }
   .sidebar { width: 390px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+  @media (min-width: 1024px) { .sidebar { width: auto; } }
   .side-top { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .side-top .grow { flex: 1; }
   .side-top code {
@@ -239,7 +239,7 @@
   .new-controls .rowin { display: flex; gap: 8px; }
   .new-controls input { flex: 1; padding: 8px 12px; font-size: 13.5px; }
   .new-controls button { padding: 8px 14px; font-size: 13.5px; }
-  .conv-search { margin: 10px 14px 4px; width: calc(100% - 28px); padding: 8px 12px; font-size: 13.5px; }
+  input.conv-search { margin: 10px 14px 4px; width: calc(100% - 28px); padding: 8px 12px; font-size: 13.5px; }
   .sidebar.settings-open #conv-list,
   .sidebar.settings-open .new-controls,
   .sidebar.settings-open #requests,
@@ -364,12 +364,31 @@
   .room-head strong:hover { color: var(--accent1); }
   .msg-menu-pop { animation: menuPop .18s cubic-bezier(.34, 1.56, .64, 1) both; }
   @keyframes menuPop { from { opacity: 0; transform: scale(.88) translateY(4px); } }
+  .conv-actions { display: flex; align-items: center; gap: 2px; }
   .pin-btn {
-    border: 0; background: transparent; cursor: pointer; font-size: 11px;
-    opacity: .35; padding: 2px; transition: opacity .2s, transform .15s cubic-bezier(.34, 1.56, .64, 1);
+    border: 0; background: transparent; cursor: pointer; font-size: 11px; line-height: 1;
+    width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 6px;
+    color: var(--dim); opacity: .5; transition: opacity .2s, transform .15s cubic-bezier(.34, 1.56, .64, 1), background .2s;
   }
+  .pin-btn svg { width: 15px; height: 15px; display: block; }
+  .pin-btn:hover { background: var(--line); }
+  .pin-btn:hover, .pin-btn.on { opacity: 1; }
   .pin-btn:hover, .pin-btn.on { opacity: 1; }
   .pin-btn:active { transform: scale(.85); }
+  .conv.archived { opacity: .84; }
+  .arch-toggle { list-style: none; padding: 6px 14px 2px; }
+  .arch-toggle button { width: 100%; font-size: 12.5px; padding: 7px 10px; }
+  .pin-msg-bar {
+    display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-bottom: 1px solid var(--line);
+    background: var(--panel-2); color: var(--dim); font-size: 12.5px; min-width: 0;
+  }
+  .pin-msg-bar[hidden] { display: none; }
+  .pin-msg-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pin-msg-bar button { padding: 3px 9px; font-size: 11.5px; flex: none; }
+  .bubble.pinned-msg { box-shadow: inset 3px 0 0 var(--accent2); }
+  .bubble .pin-mark { font-size: 11px; color: var(--accent2); margin-right: 4px; }
+  .bubble.flash-pin { animation: flashPin 1.2s ease; }
+  @keyframes flashPin { 0%, 100% { outline: 0 solid transparent; } 25% { outline: 3px solid var(--accent2); outline-offset: 2px; } }
   .msg-menu {
     position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%;
     border: 0; background: transparent; color: var(--dim); cursor: pointer; opacity: 0;
@@ -378,9 +397,10 @@
   .bubble:hover .msg-menu, .msg-menu:focus-visible { opacity: 1; }
   @media (hover: none) { .msg-menu { opacity: .7; } }
   .msg-menu-pop {
-    position: absolute; right: 4px; bottom: calc(100% + 4px); z-index: 5;
+    position: fixed; left: 0; top: 0; z-index: 1200;
     background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px;
     padding: 6px; display: grid; gap: 2px; box-shadow: 0 10px 30px #0008;
+    max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
   }
   .msg-menu-pop button {
     background: transparent; border: 0; color: var(--text); font: inherit; font-size: 13.5px;
@@ -445,6 +465,14 @@
   .member .sp { flex: 1; }
   .member button { padding: 4px 10px; font-size: 12px; }
   .admin-tag { font-size: 10.5px; color: var(--accent2); border: 1px solid var(--accent2); padding: 1px 6px; border-radius: 999px; }
+  #members-panel { max-height: 220px; }
+  .member-add { display: flex; gap: 6px; margin-top: 4px; }
+  .member-add input {
+    flex: 1; min-width: 0; padding: 7px 10px; font-size: 12.5px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  .member-add button { padding: 7px 12px; font-size: 12px; flex: none; }
+  .member-add-note { margin: 0; font-size: 12px; color: var(--dim); min-height: 15px; }
   #emoji-panel { display: none; border-top: 1px solid var(--line); max-height: 300px; overflow-y: auto; }
   #emoji-panel.open { display: block; }
   #gif-panel { border-top: 1px solid var(--line); padding: 10px 12px; display: grid; gap: 8px; }
@@ -685,6 +713,16 @@
     display: grid; place-items: center; background: rgba(5, 8, 16, .68); color: #ffb4b4;
   }
   .call-tile .tile-flag svg { width: 14px; height: 14px; }
+  .call-tile .tile-hand {
+    position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; background: rgba(5, 8, 16, .72); font-size: 15px;
+    animation: handWave 1.2s ease-in-out infinite;
+  }
+  .call-tile .tile-hand[hidden] { display: none; }
+  @keyframes handWave { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(12deg); } }
+  .call-tile.screen { border-color: var(--accent2); }
+  .call-tile.screen video { object-fit: contain; background: #050810; }
+  .call-ctl.on { background: color-mix(in srgb, var(--accent1) 24%, var(--panel-2)); border-color: var(--accent1); color: #fff; }
   .call-tile .tile-state {
     position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
     background: rgba(5, 8, 16, .42); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
@@ -732,6 +770,9 @@
     .call-controls { gap: 8px; padding: 10px 8px 14px; }
     .call-ctl { min-width: 62px; padding: 8px 10px; }
     .call-pill { right: 12px; bottom: 12px; left: 12px; justify-content: center; }
+    .room-head { gap: 6px; padding: 8px 10px; }
+    .room-head button.ghost { padding: 6px 10px; font-size: 12.5px; }
+    .room-head strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   /* ---------- encryption key unlock card ---------- */
   .key-unlock {
@@ -1248,6 +1289,10 @@
             <input type="file" id="room-wall-file" accept="image/*" hidden />
           </div>
           <div id="members-panel" hidden></div>
+          <div class="pin-msg-bar" id="pin-msg-bar" hidden>
+            <span id="pin-msg-text" role="button" tabindex="0" title="Jump to pinned message"></span>
+            <button class="ghost" id="pin-msg-clear" type="button">Unpin</button>
+          </div>
           <div id="log" role="log" aria-live="polite"></div>
           <div class="reply-bar" id="reply-bar" hidden>
             <span class="reply-text" id="reply-text"></span>
@@ -1339,6 +1384,18 @@
       <button class="call-ctl" id="call-cam" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5 21.5 7v10l-6-3.5z"/></svg>
         <span id="call-cam-label">Camera off</span>
+      </button>
+      <button class="call-ctl" id="call-screen" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/><path d="M12 12.5V8m0 0-2 2m2-2 2 2"/></svg>
+        <span id="call-screen-label">Share screen</span>
+      </button>
+      <button class="call-ctl" id="call-hand" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6a1.5 1.5 0 0 1 3 0v4"/><path d="M10 10V4.5a1.5 1.5 0 0 1 3 0V10"/><path d="M13 10V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M16 11V8a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L3 14.2a1.6 1.6 0 0 1 2.5-2L7 14"/></svg>
+        <span id="call-hand-label">Raise hand</span>
+      </button>
+      <button class="call-ctl" id="call-deafen" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M12 20h3a2 2 0 0 0 2-2"/></svg>
+        <span id="call-deafen-label">Deafen</span>
       </button>
       <button class="call-ctl leave" id="call-end" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.5c5-4 13-4 18 0"/><path d="M6.5 13.6 4 17.2l3 2.3 2-2.2M17.5 13.6 20 17.2l-3 2.3-2-2.2"/></svg>
@@ -2193,6 +2250,16 @@
     if (i >= 0) pins.splice(i, 1); else pins.push(room);
     localStorage.setItem("ab-pins", JSON.stringify(pins));
   }
+  function archivedRooms() {
+    try { return JSON.parse(localStorage.getItem("ab-arch")) || []; } catch (e) { return []; }
+  }
+  function toggleArchive(room) {
+    var a = archivedRooms();
+    var i = a.indexOf(room);
+    if (i >= 0) a.splice(i, 1); else a.push(room);
+    localStorage.setItem("ab-arch", JSON.stringify(a));
+  }
+  var showArchived = false;
   var lastConvs = [];
   var pendingFwd = null;
   function appMsg(text) {
@@ -2204,7 +2271,10 @@
   async function loadConversations() {
     if (!session || !session.token) return;
     var data = await api("/api/conversations");
-    var unread = data.conversations.filter(function (c) { return c.unread; }).length;
+    var arch = archivedRooms();
+    var active = data.conversations.filter(function (c) { return arch.indexOf(c.room) < 0; });
+    var archived = data.conversations.filter(function (c) { return arch.indexOf(c.room) >= 0; });
+    var unread = active.filter(function (c) { return c.unread; }).length;
     var railBadge = $("rail-unread");
     if (railBadge) {
       railBadge.hidden = !unread;
@@ -2215,18 +2285,16 @@
     var list = $("conv-list");
     list.textContent = "";
     if (!data.conversations.length) {
-      var li = document.createElement("li");
-      li.className = "empty-list";
-      li.textContent = "No chats yet. Enter a friend's code above, or join a group.";
-      list.appendChild(li);
+      var li0 = document.createElement("li");
+      li0.className = "empty-list";
+      li0.textContent = "No chats yet. Enter a friend's code above, or join a group.";
+      list.appendChild(li0);
       return;
     }
     var pins = pinnedRooms();
-    data.conversations.slice().sort(function (a, b) {
-      return (pins.indexOf(b.room) >= 0) - (pins.indexOf(a.room) >= 0);
-    }).forEach(function (c) {
+    function convRow(c, isArch) {
       var li = document.createElement("li");
-      li.className = "conv" + (activeRoom === c.room ? " active" : "");
+      li.className = "conv" + (activeRoom === c.room ? " active" : "") + (isArch ? " archived" : "");
       li.tabIndex = 0;
       li.setAttribute("role", "button");
       li.appendChild(c.type === "dm" ? avatarWithDot(c.avatar, 40, c.online, c.username) : avatarWithDot(c.avatar, 40, undefined, c.username));
@@ -2250,25 +2318,45 @@
         time.textContent = new Date(c.lastAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         right.appendChild(time);
       }
-      if (c.unread) {
+      if (c.unread && !isArch) {
         var badge = document.createElement("span");
         badge.className = "badge";
         badge.textContent = "new";
         right.appendChild(badge);
       }
-      var isPinned = pins.indexOf(c.room) >= 0;
-      var pinBtn = document.createElement("button");
-      pinBtn.type = "button";
-      pinBtn.className = "pin-btn" + (isPinned ? " on" : "");
-      pinBtn.setAttribute("aria-label", isPinned ? "Unpin chat" : "Pin chat");
-      pinBtn.title = isPinned ? "Unpin chat" : "Pin chat";
-      pinBtn.textContent = "📌";
-      pinBtn.addEventListener("click", function (ev) {
+      var actions = document.createElement("div");
+      actions.className = "conv-actions";
+      if (!isArch) {
+        var isPinned = pins.indexOf(c.room) >= 0;
+        var pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "pin-btn" + (isPinned ? " on" : "");
+        pinBtn.setAttribute("aria-label", isPinned ? "Unpin chat" : "Pin chat");
+        pinBtn.title = isPinned ? "Unpin chat" : "Pin chat";
+        pinBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l2.2 2.2H6.8z"/></svg>';
+        pinBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          togglePin(c.room);
+          loadConversations();
+        });
+        actions.appendChild(pinBtn);
+      }
+      var archBtn = document.createElement("button");
+      archBtn.type = "button";
+      archBtn.className = "pin-btn arch-btn" + (isArch ? " on" : "");
+      archBtn.setAttribute("aria-label", isArch ? "Restore chat from archive" : "Archive chat");
+      archBtn.title = isArch ? "Restore from archive" : "Archive chat (hide from the list)";
+      archBtn.innerHTML = isArch
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>';
+      archBtn.addEventListener("click", function (ev) {
         ev.stopPropagation();
-        togglePin(c.room);
+        toggleArchive(c.room);
+        if (!isArch) showArchived = false;
         loadConversations();
       });
-      right.appendChild(pinBtn);
+      actions.appendChild(archBtn);
+      right.appendChild(actions);
       li.appendChild(meta);
       li.appendChild(right);
       function open() {
@@ -2277,8 +2365,30 @@
       }
       li.addEventListener("click", open);
       li.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
-      list.appendChild(li);
-    });
+      return li;
+    }
+    active.slice().sort(function (a, b) {
+      return (pins.indexOf(b.room) >= 0) - (pins.indexOf(a.room) >= 0);
+    }).forEach(function (c) { list.appendChild(convRow(c, false)); });
+    if (!active.length) {
+      var li1 = document.createElement("li");
+      li1.className = "empty-list";
+      li1.textContent = "No active chats. Restore one from your archive below.";
+      list.appendChild(li1);
+    }
+    if (archived.length) {
+      var toggle = document.createElement("li");
+      toggle.className = "arch-toggle";
+      var tb = document.createElement("button");
+      tb.type = "button";
+      tb.className = "ghost";
+      tb.setAttribute("aria-expanded", showArchived ? "true" : "false");
+      tb.textContent = (showArchived ? "Hide archived" : "Archived") + " (" + archived.length + ")";
+      tb.addEventListener("click", function () { showArchived = !showArchived; loadConversations(); });
+      toggle.appendChild(tb);
+      list.appendChild(toggle);
+      if (showArchived) archived.forEach(function (c) { list.appendChild(convRow(c, true)); });
+    }
     filterConversations();
   }
 
@@ -2446,6 +2556,14 @@
       }
     } else if (ev.type === "denied") {
       showToast({ title: "Request declined", text: (ev.username || "They") + " declined your chat request." });
+      loadConversations().catch(function () {});
+    } else if (ev.type === "group-added") {
+      notifySound();
+      showToast({
+        title: "Added to a group",
+        text: (ev.by || "Someone") + " added you to group " + fmtCode(ev.group || "") + ". Open it from your chats.",
+        ttl: 12000
+      });
       loadConversations().catch(function () {});
     }
   }
@@ -2906,14 +3024,78 @@
     s.add(id);
     localStorage.setItem("ab-hidden-" + roomSpec.room, JSON.stringify([...s]));
   }
+  function roomPins() {
+    try { return JSON.parse(localStorage.getItem("ab-mpins-" + (roomSpec && roomSpec.room))) || []; } catch (e) { return []; }
+  }
+  function setRoomPins(list) {
+    if (!roomSpec) return;
+    localStorage.setItem("ab-mpins-" + roomSpec.room, JSON.stringify(list.slice(0, 20)));
+    applyPinnedMarks();
+  }
+  function isMsgPinned(id) {
+    return !!id && roomPins().some(function (p) { return p.id === id; });
+  }
+  function pinMessage(m, bubble, pin) {
+    if (!roomSpec || !m.id) return;
+    var list = roomPins();
+    if (pin) {
+      if (!list.some(function (p) { return p.id === m.id; })) {
+        list.unshift({ id: m.id, plain: (bubble.dataset.plain || "").slice(0, 140), name: m.code === me.code ? "You" : (m.name || "?") });
+      }
+    } else {
+      list = list.filter(function (p) { return p.id !== m.id; });
+    }
+    setRoomPins(list);
+  }
+  function applyPinnedMarks() {
+    var list = roomPins();
+    var byId = {};
+    list.forEach(function (p) { byId[p.id] = p; });
+    document.querySelectorAll("#log .bubble").forEach(function (b) {
+      var on = !!(b.dataset.id && byId[b.dataset.id]);
+      b.classList.toggle("pinned-msg", on);
+      if (on) b.dataset.pinned = "true"; else delete b.dataset.pinned;
+    });
+    var bar = $("pin-msg-bar"), text = $("pin-msg-text");
+    if (!bar || !text) return;
+    if (!list.length) { bar.hidden = true; text.textContent = ""; return; }
+    var top = list[0];
+    text.textContent = "📌 " + top.name + ": " + (top.plain || "Pinned message");
+    text.dataset.pinId = top.id;
+    bar.hidden = false;
+  }
+  (function wirePinBar() {
+    var text = $("pin-msg-text"), clear = $("pin-msg-clear");
+    if (!text || !clear) return;
+    function jump() {
+      var id = text.dataset.pinId;
+      if (!id) return;
+      var hit = null;
+      document.querySelectorAll("#log .bubble").forEach(function (b) { if (b.dataset.id === id) hit = b; });
+      if (!hit) { addSystem("That pinned message is no longer in this chat."); return; }
+      hit.scrollIntoView({ behavior: "smooth", block: "center" });
+      hit.classList.remove("flash-pin");
+      void hit.offsetWidth;
+      hit.classList.add("flash-pin");
+    }
+    text.addEventListener("click", jump);
+    text.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump(); } });
+    clear.addEventListener("click", function () {
+      var list = roomPins();
+      if (!list.length) return;
+      list.shift();
+      setRoomPins(list);
+    });
+  })();
   function closeMsgMenu() {
     var old = document.getElementById("msg-menu-pop");
     if (old) old.remove();
   }
   function openMsgMenu(bubble, m) {
-    var already = bubble.querySelector(".msg-menu-pop");
+    var oldPop = document.getElementById("msg-menu-pop");
+    var wasThis = !!(oldPop && oldPop._trigger === bubble);
     closeMsgMenu();
-    if (already) return;
+    if (wasThis) return;
     var menu = document.createElement("div");
     menu.className = "msg-menu-pop";
     menu.id = "msg-menu-pop";
@@ -2965,6 +3147,17 @@
       showForwardPicker(bubble.dataset.plain || "");
     });
     menu.appendChild(fwdBtn);
+    if (m.id) {
+      var pinnedNow = isMsgPinned(m.id);
+      var pinMsgBtn = document.createElement("button");
+      pinMsgBtn.type = "button";
+      pinMsgBtn.textContent = pinnedNow ? "Unpin message" : "Pin message";
+      pinMsgBtn.addEventListener("click", function () {
+        pinMessage(m, bubble, !pinnedNow);
+        closeMsgMenu();
+      });
+      menu.appendChild(pinMsgBtn);
+    }
     var reactRow = document.createElement("div");
     reactRow.className = "react-row";
     ["👍", "❤️", "😂", "😮", "😢", "🔥"].forEach(function (emoji) {
@@ -2995,8 +3188,30 @@
       });
       menu.appendChild(delAll);
     }
-    bubble.appendChild(menu);
-    setTimeout(function () { if (menu.parentNode) menu.remove(); }, 5000);
+    menu._trigger = bubble;
+    document.body.appendChild(menu);
+    var br = bubble.getBoundingClientRect();
+    var mr = menu.getBoundingClientRect();
+    var left = Math.max(8, Math.min(br.right - mr.width, window.innerWidth - mr.width - 8));
+    var top = br.top - mr.height - 6;
+    if (top < 8) top = Math.min(window.innerHeight - mr.height - 8, br.bottom + 6);
+    else if (top + mr.height > window.innerHeight - 8) top = window.innerHeight - mr.height - 8;
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(Math.max(8, top)) + "px";
+    if (!openMsgMenu._wired) {
+      openMsgMenu._wired = true;
+      document.addEventListener("click", function (e) {
+        var pop = document.getElementById("msg-menu-pop");
+        if (!pop) return;
+        if (pop.contains(e.target)) return;
+        if (pop._trigger && pop._trigger.contains(e.target)) return;
+        closeMsgMenu();
+      });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMsgMenu(); });
+      window.addEventListener("scroll", function () { if (document.getElementById("msg-menu-pop")) closeMsgMenu(); }, true);
+      window.addEventListener("resize", function () { if (document.getElementById("msg-menu-pop")) closeMsgMenu(); });
+    }
+    setTimeout(function () { if (menu.parentNode) menu.remove(); }, 8000);
   }
 
   function fmtDur(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -3231,6 +3446,7 @@
     }
     log.appendChild(el);
     log.scrollTop = log.scrollHeight;
+    if (m.id && roomPins().length) applyPinnedMarks();
     pruneOldMessages();
   }
 
@@ -3457,7 +3673,10 @@
   };
   var call = {
     id: null, kind: "voice", state: "idle", role: "caller", room: null,
-    self: { stream: null, mic: true, cam: true, hasCam: false, tile: null, video: null, _speak: null },
+    self: {
+      stream: null, mic: true, cam: true, hasCam: false, tile: null, video: null, _speak: null,
+      hand: false, deaf: false, screenOn: false, screenStream: null, screenTrack: null, _shownScreen: false
+    },
     peers: {}, declined: {}, startedAt: 0, connectedOnce: false, accepting: false,
     stageBuilt: false, minimized: false, timerInt: null, ringTimer: null, speakRaf: 0,
     audioCtx: null, toastTimer: null
@@ -3582,7 +3801,10 @@
     tile.dataset.code = code;
     var v = document.createElement("video");
     v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.muted = !!isSelf;
+    if (!isSelf) v.volume = 1;
     tile.appendChild(v);
+    var hand = document.createElement("div"); hand.className = "tile-hand"; hand.hidden = true; hand.title = "Hand raised"; hand.textContent = "✋";
+    tile.appendChild(hand);
     var fb = document.createElement("div"); fb.className = "tile-fallback";
     fb.appendChild(avatar(avatarId, 76, label));
     tile.appendChild(fb);
@@ -3590,7 +3812,7 @@
     var sp = document.createElement("span"); sp.textContent = label; nm.appendChild(sp); tile.appendChild(nm);
     var flag = document.createElement("div"); flag.className = "tile-flag"; flag.hidden = true; tile.appendChild(flag);
     var st = document.createElement("div"); st.className = "tile-state"; st.hidden = true; tile.appendChild(st);
-    return { tile: tile, video: v, flag: flag, state: st };
+    return { tile: tile, video: v, flag: flag, state: st, hand: hand };
   }
   function layoutGrid() {
     var g = $("call-grid"), n = g.children.length;
@@ -3600,11 +3822,21 @@
   function refreshSelfFlags() {
     var t = call.self.tile;
     if (!t) return;
-    t.classList.toggle("has-video", !!(call.kind === "video" && call.self.hasCam && call.self.cam));
+    var sharing = !!(call.self.screenOn && call.self.screenStream);
+    var v = call.self.video;
+    if (v && call.self._shownScreen !== sharing) {
+      call.self._shownScreen = sharing;
+      v.srcObject = sharing ? call.self.screenStream : (call.self.stream || null);
+      if (v.srcObject) playVideo(v);
+    }
+    t.classList.toggle("screen", sharing);
+    t.classList.toggle("has-video", !!(sharing || (call.kind === "video" && call.self.hasCam && call.self.cam)));
     var f = t.querySelector(".tile-flag");
     if (call.self.mic === false) { f.hidden = false; f.innerHTML = CALL_ICONS.micOff; }
-    else if (call.kind === "video" && call.self.hasCam && call.self.cam === false) { f.hidden = false; f.innerHTML = CALL_ICONS.camOff; }
+    else if (!sharing && call.kind === "video" && call.self.hasCam && call.self.cam === false) { f.hidden = false; f.innerHTML = CALL_ICONS.camOff; }
     else { f.hidden = true; f.textContent = ""; }
+    var hb = t.querySelector(".tile-hand");
+    if (hb) hb.hidden = !call.self.hand;
   }
   function addSelfTile() {
     var t = buildTile("self", "You", (me && me.avatar) || "", true);
@@ -3633,11 +3865,27 @@
     var text = p.state === "ringing" ? "Ringing…" : p.state === "connecting" ? "Connecting…"
       : p.state === "reconnecting" ? "Reconnecting…" : p.state === "failed" ? "Couldn't connect" : "";
     st.textContent = text; st.hidden = !text;
+    var showingScreen = !!(p.screenOn && p.screenStream);
     var flag = p.tile.querySelector(".tile-flag");
     if (p.mic === false) { flag.hidden = false; flag.innerHTML = CALL_ICONS.micOff; }
-    else if (call.kind === "video" && p.cam === false) { flag.hidden = false; flag.innerHTML = CALL_ICONS.camOff; }
+    else if (!showingScreen && call.kind === "video" && p.cam === false) { flag.hidden = false; flag.innerHTML = CALL_ICONS.camOff; }
     else { flag.hidden = true; flag.textContent = ""; }
-    p.tile.classList.toggle("has-video", !!(call.kind === "video" && p.hasVideo && p.cam !== false));
+    var hb = p.tile.querySelector(".tile-hand");
+    if (hb) hb.hidden = !p.hand;
+    p.tile.classList.toggle("screen", showingScreen);
+    var showVid = !!(showingScreen || (call.kind === "video" && p.hasVideo && p.cam !== false));
+    p.tile.classList.toggle("has-video", showVid);
+    if (p.video) {
+      if (p._shownScreen !== showingScreen) {
+        p._shownScreen = showingScreen;
+        p.video.srcObject = showingScreen ? p.screenStream : (p.stream || null);
+        if (showVid) playVideo(p.video);
+      } else if (!p.video.srcObject && (p.stream || p.screenStream)) {
+        p.video.srcObject = showingScreen ? p.screenStream : p.stream;
+        if (showVid) playVideo(p.video);
+      }
+      p.video.muted = !!call.self.deaf;
+    }
   }
 
   /* --- active speaker highlight (Web Audio level meter) --- */
@@ -3701,6 +3949,24 @@
     c.classList.toggle("off", !camOn);
     c.setAttribute("aria-pressed", camOn ? "false" : "true");
     $("call-cam-label").textContent = camOn ? "Camera off" : "Camera on";
+    var sc = $("call-screen");
+    if (sc) {
+      sc.classList.toggle("on", !!call.self.screenOn);
+      sc.setAttribute("aria-pressed", call.self.screenOn ? "true" : "false");
+      $("call-screen-label").textContent = call.self.screenOn ? "Stop sharing" : "Share screen";
+    }
+    var hd = $("call-hand");
+    if (hd) {
+      hd.classList.toggle("on", !!call.self.hand);
+      hd.setAttribute("aria-pressed", call.self.hand ? "true" : "false");
+      $("call-hand-label").textContent = call.self.hand ? "Lower hand" : "Raise hand";
+    }
+    var df = $("call-deafen");
+    if (df) {
+      df.classList.toggle("off", !!call.self.deaf);
+      df.setAttribute("aria-pressed", call.self.deaf ? "true" : "false");
+      $("call-deafen-label").textContent = call.self.deaf ? "Undeafen" : "Deafen";
+    }
   }
   function fmtDur(s) {
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -3772,7 +4038,8 @@
     p = {
       code: code, name: info.name || "Someone", avatar: info.avatar || "", state: "ringing",
       pc: null, stream: null, pendingCandidates: [], tile: null, video: null,
-      mic: true, cam: true, hasVideo: false, _speak: null, _queue: null
+      mic: true, cam: true, hasVideo: false, _speak: null, _queue: null,
+      hand: false, screenOn: false, screenStream: null, screenSender: null, _shownScreen: false
     };
     call.peers[code] = p;
     if (call.stageBuilt) ensurePeerTile(p);
@@ -3785,6 +4052,11 @@
     p.pc = pc;
     var stream = call.self.stream;
     if (stream) stream.getTracks().forEach(function (t) { try { pc.addTrack(t, stream); } catch (e) {} });
+    pc.onnegotiationneeded = function () {
+      if (p.pc !== pc || !pc.remoteDescription) return;
+      if (pc.signalingState !== "stable") return;
+      renegotiate(p);
+    };
     pc.onicecandidate = function (ev) {
       if (ev.candidate && p.pc === pc) {
         var c = ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
@@ -3793,6 +4065,13 @@
     };
     pc.ontrack = function (ev) {
       if (p.pc !== pc) return;
+      if (ev.streams && ev.streams[0] && p.stream && ev.streams[0] !== p.stream) {
+        // A second incoming media stream is the peer's shared screen.
+        p.screenStream = ev.streams[0];
+        p.screenOn = true;
+        refreshPeerTile(p);
+        return;
+      }
       if (ev.streams && ev.streams[0]) p.stream = ev.streams[0];
       else if (ev.track) {
         if (!p.stream) p.stream = new MediaStream();
@@ -3814,6 +4093,7 @@
       if (cs === "connected") {
         p.state = "connected";
         startTimer();
+        if (call.self.screenOn && call.self.screenTrack) renegotiate(p);
       } else if (cs === "failed") {
         p.state = "failed";
         if (p.stream) p.hasVideo = false;
@@ -3829,6 +4109,18 @@
   async function flushCandidates(p) {
     var list = p.pendingCandidates.splice(0);
     for (var i = 0; i < list.length; i++) { try { await p.pc.addIceCandidate(list[i]); } catch (e) { /* stale candidate */ } }
+  }
+  function renegotiate(p) {
+    if (!p || !p.pc || !call.id || p.pc.signalingState !== "stable" || !p.pc.remoteDescription) return;
+    p._reneg = (p._reneg || Promise.resolve()).then(async function () {
+      if (!call.id || !p.pc || p.pc.signalingState !== "stable") return;
+      var pc = p.pc;
+      try {
+        var offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        if (p.pc === pc && call.id) callSend("offer", { to: p.code, sdp: offer.sdp });
+      } catch (e) { /* renegotiation is best-effort */ }
+    }).catch(function () {});
   }
   async function offerTo(p) {
     var pc = makePc(p);
@@ -3874,12 +4166,16 @@
     });
     if (call.self._speak) { try { call.self._speak.src.disconnect(); } catch (e) {} }
     stopStream(call.self.stream);
+    stopStream(call.self.screenStream);
     if (call.audioCtx) { try { call.audioCtx.close(); } catch (e) {} }
     call.id = null; call.state = "idle"; call.role = "caller"; call.kind = "voice"; call.room = null;
     call.peers = {}; call.declined = {}; call.startedAt = 0; call.connectedOnce = false;
     call.accepting = false; call.stageBuilt = false; call.minimized = false;
     call.audioCtx = null; call.speakRaf = 0;
-    call.self = { stream: null, mic: true, cam: true, hasCam: false, tile: null, video: null, _speak: null };
+    call.self = {
+      stream: null, mic: true, cam: true, hasCam: false, tile: null, video: null, _speak: null,
+      hand: false, deaf: false, screenOn: false, screenStream: null, screenTrack: null, _shownScreen: false
+    };
     var grid = $("call-grid"); if (grid) grid.textContent = "";
     var layer = $("call-layer"); if (layer) layer.hidden = true;
     var ring = $("call-ring"); if (ring) ring.hidden = true;
@@ -3970,7 +4266,8 @@
     call.peers[info.code] = {
       code: info.code, name: info.name || "Someone", avatar: info.avatar || "", state: "ringing",
       pc: null, stream: null, pendingCandidates: [], tile: null, video: null,
-      mic: true, cam: true, hasVideo: false, _speak: null, _queue: null
+      mic: true, cam: true, hasVideo: false, _speak: null, _queue: null,
+      hand: false, screenOn: false, screenStream: null, screenSender: null, _shownScreen: false
     };
     $("ring-avatar").textContent = "";
     $("ring-avatar").appendChild(avatar(info.avatar, 104, info.name));
@@ -4069,10 +4366,15 @@
     if (action === "offer") {
       if (call.state !== "active" || !call.self.stream || typeof data.sdp !== "string") return;
       var po = ensurePeer(info);
-      if (!po || po.pc) return;
-      po.state = "connecting";
-      refreshPeerTile(po);
-      updateCallStatus();
+      if (!po) return;
+      if (po.pc && po.pc.signalingState !== "stable") return;
+      if (po.pc && po.pc.connectionState === "connected") {
+        // Renegotiation (e.g. the peer started sharing their screen).
+      } else {
+        po.state = "connecting";
+        refreshPeerTile(po);
+        updateCallStatus();
+      }
       po._queue = (po._queue || Promise.resolve()).then(async function () {
         if (call.id !== callId) return;
         var pc = makePc(po);
@@ -4112,6 +4414,21 @@
       p.mic = data.mic !== false;
       p.cam = data.cam !== false;
       refreshPeerTile(p);
+      return;
+    }
+    if (action === "hand") {
+      if (!p) return;
+      p.hand = data.up === true;
+      refreshPeerTile(p);
+      if (p.hand) callToast((p.name || "Someone") + " raised a hand ✋");
+      return;
+    }
+    if (action === "screen") {
+      if (!p) return;
+      p.screenOn = data.on === true;
+      if (!p.screenOn) p.screenStream = null;
+      refreshPeerTile(p);
+      if (p.screenOn) callToast((p.name || "Someone") + " started sharing their screen");
       return;
     }
     if (action === "decline" || action === "busy") {
@@ -4155,6 +4472,77 @@
     refreshSelfFlags();
     callSend("media", { mic: call.self.mic, cam: call.self.cam });
   }
+  function toggleHand() {
+    if (call.state !== "active") return;
+    call.self.hand = !call.self.hand;
+    updateMuteUI();
+    refreshSelfFlags();
+    callSend("hand", { up: call.self.hand });
+    callToast(call.self.hand ? "You raised your hand ✋" : "You lowered your hand");
+  }
+  function toggleDeafen() {
+    if (call.state !== "active") return;
+    call.self.deaf = !call.self.deaf;
+    if (call.self.deaf && call.self.mic) {
+      call.self.mic = false;
+      if (call.self.stream) call.self.stream.getAudioTracks().forEach(function (t) { t.enabled = false; });
+      if (call.self.tile) call.self.tile.classList.remove("speaking");
+      callSend("media", { mic: false, cam: call.self.cam });
+      refreshSelfFlags();
+    }
+    Object.keys(call.peers).forEach(function (c) {
+      var p = call.peers[c];
+      if (p.video) p.video.muted = call.self.deaf;
+    });
+    updateMuteUI();
+    callToast(call.self.deaf ? "Deafened - you can't hear the call" : "Undeafened");
+  }
+  async function toggleScreen() {
+    if (call.state !== "active") return;
+    if (call.self.screenOn) { stopScreenShare(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      callToast("Screen sharing isn't supported in this browser.");
+      return;
+    }
+    var st;
+    try {
+      st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15 } }, audio: false });
+    } catch (e) {
+      if (!e || (e.name !== "NotAllowedError" && e.name !== "AbortError")) callToast("Could not start screen sharing.");
+      return;
+    }
+    if (call.state !== "active" || !call.id) { stopStream(st); return; }
+    call.self.screenStream = st;
+    call.self.screenOn = true;
+    call.self.screenTrack = st.getVideoTracks()[0] || null;
+    Object.keys(call.peers).forEach(function (c) {
+      var p = call.peers[c];
+      if (!p.pc || !call.self.screenTrack) return;
+      try { p.screenSender = p.pc.addTrack(call.self.screenTrack, st); } catch (e) { /* ignore */ }
+    });
+    if (call.self.screenTrack) call.self.screenTrack.onended = function () { if (call.self.screenOn) stopScreenShare(); };
+    refreshSelfFlags();
+    updateMuteUI();
+    callSend("screen", { on: true });
+    callToast("Sharing your screen");
+  }
+  function stopScreenShare() {
+    if (!call.self.screenOn) return;
+    call.self.screenOn = false;
+    var st = call.self.screenStream;
+    call.self.screenStream = null;
+    call.self.screenTrack = null;
+    Object.keys(call.peers).forEach(function (c) {
+      var p = call.peers[c];
+      if (p.pc && p.screenSender) { try { p.pc.removeTrack(p.screenSender); } catch (e) { /* ignore */ } }
+      p.screenSender = null;
+    });
+    if (st) stopStream(st);
+    refreshSelfFlags();
+    updateMuteUI();
+    callSend("screen", { on: false });
+    callToast("Screen sharing stopped");
+  }
   function syncCallUI() {
     if (!call.id) return;
     $("call-layer").hidden = call.minimized;
@@ -4167,6 +4555,9 @@
   $("ring-decline").addEventListener("click", function () { declineIncoming(); });
   $("call-mute").addEventListener("click", toggleMute);
   $("call-cam").addEventListener("click", toggleCam);
+  $("call-screen").addEventListener("click", toggleScreen);
+  $("call-hand").addEventListener("click", toggleHand);
+  $("call-deafen").addEventListener("click", toggleDeafen);
   $("call-end").addEventListener("click", leaveCall);
   $("call-pill-end").addEventListener("click", leaveCall);
   $("call-minimize").addEventListener("click", function () { if (call.id) { call.minimized = true; syncCallUI(); } });
@@ -4197,6 +4588,7 @@
     $("reply-bar").hidden = true;
     lastDay = null;
     log.textContent = "";
+    applyPinnedMarks();
     count.textContent = "";
     $("pane-empty").hidden = true;
     $("room").hidden = false;
@@ -4577,6 +4969,57 @@
       }
       panel.appendChild(row);
     });
+    if (info.isOwner) {
+      var addForm = document.createElement("form");
+      addForm.className = "member-add";
+      var addInput = document.createElement("input");
+      addInput.type = "text";
+      addInput.placeholder = "Add member by code";
+      addInput.maxLength = 8;
+      addInput.setAttribute("aria-label", "Add member by code");
+      var addBtn = document.createElement("button");
+      addBtn.type = "submit";
+      addBtn.className = "primary";
+      addBtn.textContent = "Add";
+      addForm.appendChild(addInput);
+      addForm.appendChild(addBtn);
+      var addNote = document.createElement("p");
+      addNote.className = "member-add-note";
+      addNote.setAttribute("role", "status");
+      addForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var groupCode = roomSpec && roomSpec.group;
+        if (!groupCode) return;
+        var newCode = normCode(addInput.value);
+        if (newCode.length !== 6) { addNote.textContent = "Enter a 6-character code."; addInput.focus(); return; }
+        if (newCode === me.code) { addNote.textContent = "That's you."; return; }
+        addBtn.disabled = true;
+        addNote.textContent = "Adding…";
+        try {
+          var res = await api("/api/group/add", { method: "POST", body: { group: groupCode, member: newCode } });
+          var label = "Added " + ((res.member && res.member.username) || newCode) + ".";
+          if (roomSpec && roomSpec.group === groupCode) {
+            var fresh = await api("/api/group?code=" + encodeURIComponent(groupCode));
+            groupMembers = (fresh.members || []).map(function (x) { return x.code; }).filter(Boolean);
+            updateTicks();
+            renderMembers(fresh);
+            var newNote = document.querySelector("#members-panel .member-add-note");
+            if (newNote) newNote.textContent = label;
+            var newInput = document.querySelector("#members-panel .member-add input");
+            if (newInput) newInput.focus();
+            if (call.id && call.state === "active" && call.room && call.room.group === groupCode) {
+              callSend("ring", { kind: call.kind, to: newCode });
+              callToast("Invited " + ((res.member && res.member.username) || newCode) + " to the call");
+            }
+          }
+        } catch (err) {
+          addBtn.disabled = false;
+          addNote.textContent = err.message || "Could not add member.";
+        }
+      });
+      panel.appendChild(addForm);
+      panel.appendChild(addNote);
+    }
   }
 
   $("members-btn").addEventListener("click", async function () {

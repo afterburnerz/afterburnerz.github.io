@@ -19,7 +19,7 @@ const MSG_RATE_WINDOW = 10000;
 // than chat messages because ICE candidates arrive in bursts.
 const CALL_RATE_COUNT = 400;
 const CALL_RATE_WINDOW = 10000;
-const CALL_ACTIONS = new Set(["ring", "accept", "decline", "busy", "offer", "answer", "ice", "media", "leave", "end"]);
+const CALL_ACTIONS = new Set(["ring", "accept", "decline", "busy", "offer", "answer", "ice", "media", "leave", "end", "hand", "screen"]);
 const MAX_ATTEMPTS = 10;
 const ATTEMPT_WINDOW_MS = 60000;
 const ONLINE_WINDOW_MS = 75000;
@@ -412,6 +412,32 @@ async function handleKick(request, env) {
   return json({ ok: true });
 }
 
+async function handleAddMember(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const group = normalizeCode(body && body.group);
+  const member = normalizeCode(body && body.member);
+  if (group.length !== 6 || member.length !== 6) return json({ error: "Invalid code." }, 400);
+  if (member === me.code) return json({ error: "You're already in this group." }, 400);
+  const g = await callRegistry(env, "getGroup", { code: group });
+  if (!g.group) return json({ error: "No such group." }, 404);
+  if (g.group.owner !== me.code) return json({ error: "Only the group admin can add members." }, 403);
+  const found = await callRegistry(env, "getUserByCode", { code: member });
+  if (!found || !found.code) return json({ error: "No user with that code." }, 404);
+  await callRegistry(env, "addMember", { group, code: member });
+  try {
+    await registry(env).fetch("https://registry/op", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op: "notifyInbox", code: member, payload: { type: "group-added", group, by: me.username || "Someone" } }),
+    });
+  } catch {
+    // the add already succeeded; the notification is best-effort
+  }
+  return json({ ok: true, member: { code: found.code, username: found.username, avatar: found.avatar || "" } });
+}
+
 async function handleUserLookup(request, env) {
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
@@ -692,6 +718,10 @@ export default {
         const res = await handleKick(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/group/add" && request.method === "POST") {
+        const res = await handleAddMember(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/api/user" && request.method === "GET") {
         const res = await handleUserLookup(request, env);
         return addCors(res, cors);
@@ -906,6 +936,11 @@ export class Registry {
         case "listMembers": return json(await this.listMembers(data));
         case "removeMember": return json(await this.removeMember(data));
         case "isRemoved": return json(await this.isRemoved(data));
+        case "getUserByCode": {
+          const u = await this.getUserByCode(data.code);
+          return json(u ? { code: u.code, username: u.username, avatar: u.avatar || "" } : {});
+        }
+        case "notifyInbox": this.notifyInbox(String(data.code || ""), data.payload || {}); return json({ ok: true });
         case "isApprovedContact": return json({ approved: await this.isApprovedContact(data.a, data.b) });
         case "getMe": return json(await this.getMe(data));
         case "getPublicProfile": return json(await this.getPublicProfile(data));
@@ -1396,6 +1431,11 @@ export class Registry {
 
   async addMember({ group, code }) {
     const key = "member:" + group + ":" + code;
+    const removed = await this.ctx.storage.get("removed:" + group + ":" + code);
+    if (removed) {
+      // Re-adding a previously removed member clears the ban marker.
+      await this.ctx.storage.delete("removed:" + group + ":" + code);
+    }
     const existing = await this.ctx.storage.get(key);
     if (existing) return { at: existing.at };
     const at = Date.now();
@@ -1809,6 +1849,8 @@ export class ChatRoom {
         out.mic = msg.mic !== false;
         out.cam = msg.cam !== false;
       }
+      if (action === "hand") out.up = msg.up === true;
+      if (action === "screen") out.on = msg.on === true;
       const data = JSON.stringify(out);
       if (to) {
         for (const sock of this.ctx.getWebSockets()) {

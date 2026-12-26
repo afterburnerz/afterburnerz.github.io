@@ -60,16 +60,38 @@
     --line: #d8d2c4;
     --text: #1c2434;
     --muted: #55648a;
-    --dim: #66738f;
+    --dim: #5b6882;
+    --accent-text: #1d5ea8;
+    --flame-text: #b4460f;
+    --ok: #0f7a52;
   }
   html.light body { background: radial-gradient(1100px 560px at 75% -12%, #7cc0ff24, transparent), var(--ink); }
   html.light body::after { opacity: .035; }
+  html.light a:focus-visible, html.light button:focus-visible { outline-color: var(--accent-text); }
   html.light a.pill { color: #2b3a5c; }
-  html.light p.tag { color: #44546e; text-shadow: none; }
-  html.light p.tag em { color: #2b3a5c; }
+  html.light a.pill:hover { color: #12203a; border-color: var(--accent-text); box-shadow: 0 6px 18px #1d5ea81f; }
+  html.light a.pill.cta, html.light a.pill.cta:hover { color: #0b0f1a; border-color: transparent; }
+  html.light h1, html.light .wordmark { background-image: linear-gradient(90deg, var(--accent-text), var(--flame-text)); }
+  /* soft paper-light pool behind the hero copy so the title stays legible over the jet */
+  html.light .intro::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse 56% 42% at 50% 50%, #f4f1eae6 0%, #f4f1eac2 48%, transparent 80%);
+  }
+  html.light p.tag { color: #2b3a5c; text-shadow: 0 1px 16px #f4f1eacc; }
+  html.light p.tag em { color: #1c2434; }
   html.light .cue { color: #55648a; }
-  html.light .vignette { display: none; }
+  html.light .backdrop::before { background: radial-gradient(closest-side, #7cc0ff2e, #f4f1ea00 70%); }
+  html.light .backdrop img {
+    opacity: calc(var(--fade, 1) * .24);
+    mix-blend-mode: multiply;
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 98%);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 98%);
+  }
+  html.light .vignette { background: radial-gradient(ellipse 60% 55% at 50% 55%, transparent 30%, #f4f1ea 78%); }
+  html.light .feat-ic { color: var(--accent-text); }
   html.light .card { color: #44546e; }
+  html.light .card a { color: var(--accent-text); }
+  html.light .theme-name { color: color-mix(in oklab, var(--ta, #7cc0ff) 42%, #0d1728); }
   html.light footer { color: #55648a; }
   html.light .streaks { opacity: .1 !important; }
   html.light .aurora { opacity: .45; }
@@ -102,7 +124,7 @@
     transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
   }
   .top-in {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center;
     gap: 16px; flex-wrap: wrap; max-width: 1240px; margin: 0 auto;
   }
   body.scrolled .top {
@@ -113,7 +135,7 @@
     box-shadow: 0 18px 44px -32px #000;
   }
   html.light body.scrolled .top { background: color-mix(in srgb, #f4f1ea 82%, transparent); box-shadow: 0 18px 44px -34px #22305066; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+  .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none; color: var(--text); }
   .brand img { height: 34px; width: auto; display: block; transition: transform .45s var(--ease-out); }
   .brand:hover img { transform: translateX(5px) rotate(-5deg); }
   .brand span { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: .01em; }
@@ -133,7 +155,7 @@
 
   /* ---------- the zoom stage (the one scroll moment) ---------- */
   .stage { position: relative; }
-  html.js .stage { height: 140svh; }
+  html.js .stage { height: 170svh; }
   .stage__pin {
     position: sticky; top: 0; height: 100svh;
     overflow: hidden;
@@ -176,8 +198,13 @@
     background: radial-gradient(closest-side, #2c4c8f4d, #0b0f1a00 70%);
   }
   .backdrop img {
-    width: min(900px, 122vw); height: auto; opacity: .5;
+    width: min(900px, 122vw); height: auto;
+    --fade: 1;
+    opacity: calc(var(--fade) * .5);
     transform-origin: 50% 55%;
+    /* feather the art's black border into the page instead of showing a hard rectangle */
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 90%, transparent 100%);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 90%, transparent 100%);
   }
   .vignette {
     position: absolute; inset: 0; pointer-events: none; opacity: 0;
@@ -222,7 +249,7 @@
   .eyebrow i { width: 26px; height: 1px; background: linear-gradient(90deg, var(--accent), var(--flame)); }
   .chat-feature {
     max-width: 1120px; margin: 0 auto; padding: 76px 24px 8px;
-    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
     gap: 56px; align-items: center; scroll-margin-top: 90px;
   }
   .chat-feature h2 {
@@ -273,7 +300,7 @@
 
   /* chat theme sampler - a live preview of the real chat themes */
   .theme-card {
-    position: relative; justify-self: end; width: min(100%, 330px);
+    position: relative; justify-self: stretch; width: 100%; max-width: 430px;
     border: 1px solid var(--line); border-radius: 22px; padding: 18px;
     background: linear-gradient(160deg, var(--panel), transparent 80%);
     overflow: hidden;
@@ -292,7 +319,7 @@
   }
   .theme-card:hover::after, .theme-card:focus-within::after { opacity: 1; }
   .theme-top { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .theme-label { font-family: Consolas, ui-monospace, monospace; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .theme-label { font-family: Consolas, ui-monospace, monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
   .theme-name { font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ta, var(--accent)); transition: color .5s; }
   .theme-specimen { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 22px 0 20px; }
   .theme-typing {
@@ -321,7 +348,7 @@
   @keyframes bubbleSwap { from { transform: translateY(8px) scale(.94); opacity: .35; } }
   .theme-dots { position: relative; display: flex; gap: 10px; }
   .theme-dots button {
-    width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer;
+    width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer;
     border: 2px solid transparent; background: var(--c, #7cc0ff);
     transition: transform .25s var(--ease-out), border-color .2s;
   }
@@ -342,7 +369,7 @@
     position: relative; display: flex; align-items: flex-start; gap: 12px;
     padding: 16px 16px 17px; border: 1px solid var(--line); border-radius: 18px;
     background: linear-gradient(160deg, #ffffff0a, #ffffff02 70%);
-    transition: transform .35s var(--ease-out), border-color .25s, box-shadow .35s, background .25s;
+    transition: translate .3s var(--ease-out), border-color .25s, box-shadow .35s, background .25s;
     overflow: hidden;
   }
   .feat-grid li::after {
@@ -350,8 +377,9 @@
     background: radial-gradient(220px circle at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
     transition: opacity .35s;
   }
-  .feat-grid li:hover { transform: translateY(-4px); border-color: #7cc0ff66; box-shadow: 0 20px 40px -22px #000000b3; }
+  .feat-grid li:hover { translate: 0 -4px; border-color: #7cc0ff66; box-shadow: 0 20px 40px -22px #000000b3; }
   .feat-grid li:hover::after { opacity: 1; }
+  .feat-grid li:active { translate: 0 -1px; scale: .99; }
   .feat-ic {
     flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px;
     color: var(--accent);
@@ -361,18 +389,20 @@
   }
   .feat-ic svg { width: 18px; height: 18px; }
   .feat-text { min-width: 0; }
-  .feat-text strong { display: block; font-size: 14px; font-weight: 650; color: var(--text); letter-spacing: -.005em; }
-  .feat-text span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+  .feat-text strong { display: block; font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--text); letter-spacing: -.005em; }
+  .feat-text span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.45; color: var(--dim); }
   html.js .feat-grid li {
     opacity: 0; transform: translateY(14px);
-    transition: opacity .55s var(--ease-out), transform .55s var(--ease-out), border-color .25s, box-shadow .35s;
-    transition-delay: calc(var(--i, 0) * 45ms), calc(var(--i, 0) * 45ms), 0s, 0s;
+    transition: opacity .55s var(--ease-out), transform .55s var(--ease-out), translate .3s var(--ease-out), border-color .25s, box-shadow .35s, background .25s;
+    transition-delay: calc(var(--i, 0) * 45ms), calc(var(--i, 0) * 45ms), 0s, 0s, 0s, 0s;
   }
   html.js .feat-grid.in li { opacity: 1; transform: none; }
-  html.js .feat-grid.in li:hover { transform: translateY(-4px); }
+  html.js .feat-grid.in li:hover { translate: 0 -4px; }
+  html.js .feat-grid.in li:active { translate: 0 -1px; scale: .99; }
   html.light .feat-grid li { background: linear-gradient(160deg, #ffffffc2, #ffffff5c 70%); }
   html.light .feat-grid li:hover { box-shadow: 0 20px 40px -26px #22305059; }
   @media (max-width: 960px) { .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 420px) { .feat-grid li { flex-direction: column; gap: 10px; } }
 
   /* ---------- section 03: more from the hangar ---------- */
   .projects { max-width: 1120px; margin: 0 auto; padding: 88px 24px 8px; }
@@ -384,9 +414,10 @@
     background: linear-gradient(160deg, #ffffff08, transparent 72%);
     color: var(--muted); font-size: 15px; line-height: 1.65;
     display: flex; align-items: center; gap: 20px; justify-content: space-between;
-    transition: border-color .25s, background .25s, transform .35s var(--ease-out), box-shadow .35s;
+    transition: border-color .25s, background .25s, transform .35s var(--ease-out), box-shadow .35s, scale .18s var(--ease-out);
   }
   .card:hover { border-color: #7cc0ff66; transform: translateY(-3px); box-shadow: 0 24px 48px -26px #000000b3; }
+  .card:active { scale: .992; }
   .card h3 { font-family: var(--display); font-size: 19px; letter-spacing: -.01em; color: var(--text); margin-bottom: 6px; display: flex; align-items: center; gap: 9px; }
   .card p { margin: 0; max-width: 40ch; }
   .card a { color: var(--accent); text-underline-offset: 3px; }
@@ -394,10 +425,12 @@
   .card .card-link:hover { text-decoration: underline; }
   .live-tag {
     display: inline-flex; align-items: center; gap: 6px; font-family: Consolas, ui-monospace, monospace;
-    font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #34d399;
-    border: 1px solid #34d39955; background: #34d39914; border-radius: 999px; padding: 3px 8px 3px 7px;
+    font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ok, #34d399);
+    border: 1px solid color-mix(in srgb, var(--ok, #34d399) 38%, transparent);
+    background: color-mix(in srgb, var(--ok, #34d399) 9%, transparent);
+    border-radius: 999px; padding: 3px 8px 3px 7px;
   }
-  .live-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; animation: dotPulse 2.4s ease-in-out infinite; }
+  .live-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok, #34d399); box-shadow: 0 0 8px var(--ok, #34d399); animation: dotPulse 2.4s ease-in-out infinite; }
   @keyframes dotPulse { 50% { box-shadow: 0 0 8px #34d399, 0 0 0 4px #34d39933; } }
   html.light .card { background: linear-gradient(160deg, #ffffffc7, #ffffff42 72%); color: #44546e; }
   html.light .card:hover { box-shadow: 0 24px 46px -28px #2230504d; }
@@ -437,13 +470,13 @@
     font-weight: 700; letter-spacing: -.04em; line-height: .95; white-space: nowrap;
     background: linear-gradient(90deg, var(--accent), var(--flame));
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    user-select: none; display: block;
+    user-select: none; display: block; width: max-content;
   }
   html.js .wordmark { transform: translateY(105%); transition: transform 1.1s var(--ease-out); }
   html.js .wordmark.in { transform: none; }
   html.light .wordmark { opacity: .9; }
   .close nav {
-    margin-top: 26px; display: flex; gap: 8px 22px; flex-wrap: wrap; padding: 0 24px;
+    margin: 26px auto 0; display: flex; gap: 8px 22px; flex-wrap: wrap; padding: 0 24px; max-width: 1120px;
   }
   .close nav a { color: var(--muted); text-decoration: none; font-size: 14px; transition: color .2s; }
   .close nav a:hover { color: var(--text); }
@@ -462,6 +495,14 @@
   /* reveals - only hidden once JS is on */
   html.js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease-out), transform .7s var(--ease-out); }
   html.js .reveal.in { opacity: 1; transform: none; }
+  html.no-io .reveal { opacity: 1; transform: none; }
+
+  /* off-screen loops rest until they scroll back into view */
+  .stage.motion-paused .aurora i,
+  .stage.motion-paused .streak,
+  .theme-card.motion-paused .theme-typing i,
+  .radar.motion-paused i,
+  .radar.motion-paused b { animation-play-state: paused; }
 
   @media (max-width: 820px) {
     .top { padding: 12px 16px; }
@@ -471,12 +512,19 @@
     .projects { padding-top: 72px; }
   }
   @media (max-width: 700px) {
-    html.js .stage { height: 100svh; }
-    .stage__pin { height: 100svh; }
-    .top { position: static; }
-    .top-in { gap: 10px; }
-    nav.row { gap: 7px; }
-    a.pill { padding: 7px 12px; font-size: 13px; }
+    html.js .stage { height: 140svh; }
+    .top { padding: 10px 16px; }
+    .top-in { gap: 8px; }
+    .brand img { height: 28px; }
+    .brand span { font-size: 16px; }
+    .theme-toggle { order: 2; width: 34px; height: 34px; }
+    nav.row {
+      order: 3; flex: 0 0 100%; max-width: 100%; flex-wrap: nowrap;
+      gap: 7px; overflow-x: auto; overscroll-behavior-x: contain;
+      padding: 2px 0 4px; scrollbar-width: none;
+    }
+    nav.row::-webkit-scrollbar { display: none; }
+    a.pill { padding: 7px 12px; font-size: 13px; flex: none; }
     .eyebrow { margin-bottom: 14px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -485,11 +533,13 @@
     html.js h1 .lt, html.js p.tag, html.js .cue { animation: none !important; }
     .theme-card.swap .theme-bubble { animation: none !important; }
     .chat-cta, .chat-cta::after, .chat-cta span, .wordmark { transition: none !important; }
+    .brand img, .theme-toggle, .theme-toggle svg, a.pill, .theme-dots button { transition: none !important; }
+    .brand:hover img, .theme-toggle:hover svg, .theme-toggle:active, a.pill:hover, a.pill:active, .theme-dots button:hover { transform: none; }
     html.js .feat-grid li { opacity: 1; transform: none; transition: none; }
-    .feat-grid li:hover, html.js .feat-grid.in li:hover { transform: none; }
+    .feat-grid li:hover, .feat-grid li:active, html.js .feat-grid.in li:hover, html.js .feat-grid.in li:active { translate: none; scale: none; transform: none; }
     .feat-grid li::after { display: none; }
     .card { transition: none; }
-    .card:hover { transform: none; box-shadow: none; }
+    .card:hover, .card:active { transform: none; box-shadow: none; scale: none; }
     .top { transition: none; }
     .theme-card::after { display: none; }
     html.js .chat-cta { opacity: 1; transform: none; transition: none; }
@@ -515,8 +565,8 @@
       <a class="pill" href="help.html">Help</a>
       <a class="pill" href="report.html">Report bug</a>
       <a class="pill" href="suggestion.html">Suggestion</a>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode"></button>
     </nav>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode"></button>
   </div>
 </header>
 
@@ -740,7 +790,7 @@
     b.style.background = "linear-gradient(135deg," + t.a + "," + t.b + ")";
     b.setAttribute("aria-label", "Preview " + t.name + " theme");
     b.setAttribute("aria-pressed", "false");
-    b.addEventListener("click", function () { applyTheme(i, true); });
+    b.addEventListener("click", function () { themeManual = true; applyTheme(i, true); syncTimer(); });
     themeDots.appendChild(b);
     themeButtons.push(b);
   });
@@ -748,8 +798,9 @@
   var themeTimer = null;
   var themeInView = false;
   var themeHovered = false;
+  var themeManual = false;
   function syncTimer() {
-    var want = themeInView && !themeHovered && !reduce && !document.hidden;
+    var want = themeInView && !themeHovered && !themeManual && !reduce && !document.hidden;
     if (want && !themeTimer) {
       themeTimer = setInterval(function () { applyTheme(themeAt + 1, true); }, 3200);
     } else if (!want && themeTimer) {
@@ -821,18 +872,6 @@
     }
   });
 
-  function driveLinear(el, render) {
-    var last = -1;
-    onFrame(function () {
-      var rect = el.getBoundingClientRect();
-      if (rect.bottom < 0 || rect.top > window.innerHeight) return;
-      var p = clamp(-rect.top / Math.max(1, rect.height));
-      if (Math.abs(p - last) < 0.00005) return;
-      last = p;
-      render(p);
-    });
-  }
-
   /* --- zoom stage --- */
   var stage = document.getElementById("flight");
   var intro = document.getElementById("intro");
@@ -841,25 +880,25 @@
   var aurora = document.getElementById("aurora");
   var heroMid = (letters.length - 1) / 2;
 
-  driveLinear(stage, function (p) {
-    /* beats: 0.01-0.12 the title lifts away | 0.04-0.52 a gentle push into the jet | 0.70-0.90 it flies past and dissolves */
-    var introOut = easeOutCubic(range(p, 0.01, 0.12));
+  drive(stage, function (p) {
+    /* beats: 0.02-0.30 the title lifts away | 0.08-0.82 a gentle push into the jet | 0.80-0.98 it flies past and dissolves */
+    var introOut = easeOutCubic(range(p, 0.02, 0.30));
     intro.style.opacity = String(1 - introOut);
     intro.style.pointerEvents = introOut > 0.5 ? "none" : "";
     if (!reduce) {
       intro.style.transform = "translate3d(0," + (introOut * -3).toFixed(2) + "vh,0) scale(" + (1 - introOut * 0.05).toFixed(3) + ")";
     }
 
-    var z = reduce ? 0 : easeInOutCubic(range(p, 0.04, 0.52));
-    var fade = reduce ? 1 : 1 - range(p, 0.7, 0.9);
+    var z = reduce ? 0 : easeInOutCubic(range(p, 0.08, 0.82));
+    var fade = reduce ? 1 : 1 - range(p, 0.80, 0.98);
     fade = fade * fade * (3 - 2 * fade);
-    backdropImg.style.transform = "translate3d(0," + (z * -2).toFixed(2) + "vh,0) scale(" + (1 + z * 0.34) + ")";
-    backdropImg.style.opacity = String(0.5 * fade);
+    backdropImg.style.setProperty("--fade", String(fade));
     vignette.style.opacity = String(z * 0.9);
-    streaksBox.style.transform = "scaleX(" + (1 + z * 1.4) + ")";
     streaksBox.style.opacity = String((0.3 + z * 0.55) * fade);
-    aurora.style.transform = "translate3d(0," + (z * -6) + "vh,0) scale(" + (1 + z * 0.2) + ")";
     if (!reduce) {
+      backdropImg.style.transform = "translate3d(0," + (z * -2).toFixed(2) + "vh,0) scale(" + (1 + z * 0.34) + ")";
+      streaksBox.style.transform = "scaleX(" + (1 + z * 1.4) + ")";
+      aurora.style.transform = "translate3d(0," + (z * -6) + "vh,0) scale(" + (1 + z * 0.2) + ")";
       for (var i = 0; i < letters.length; i++) {
         var d = i - heroMid;
         letters[i].style.transform = "translate3d(" + (d * z * 42).toFixed(1) + "px," + (-z * 9).toFixed(1) + "vh,0)";
@@ -887,6 +926,7 @@
     themeToggle.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
     if (themeMeta) themeMeta.setAttribute("content", light ? "#f4f1ea" : "#070a13");
     localStorage.setItem("ab-site-theme", t);
+    paintTitle();
   }
   setTheme(localStorage.getItem("ab-site-theme") || "dark");
   themeToggle.addEventListener("click", function () {
@@ -931,8 +971,15 @@
       syncTimer();
     }, { threshold: 0.3 });
     themeIo.observe(themeCard);
+
+    /* pause ambient loops while their section is off screen */
+    var motionIo = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) { entry.target.classList.toggle("motion-paused", !entry.isIntersecting); });
+    }, { rootMargin: "80px" });
+    document.querySelectorAll(".stage, .radar, .theme-card").forEach(function (el) { motionIo.observe(el); });
   } else {
     wordmark.classList.add("in");
+    document.documentElement.classList.add("no-io");
   }
 })();
 </script>

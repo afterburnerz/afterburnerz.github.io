@@ -270,7 +270,7 @@
   .chat-row { margin-top: 28px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   .chat-ghost {
     color: var(--muted); font-size: 14px; text-decoration: none; border-bottom: 1px dashed var(--line);
-    padding-bottom: 2px; transition: color .2s, border-color .2s;
+    padding: 4px 0 2px; transition: color .2s, border-color .2s;
   }
   .chat-ghost:hover { color: var(--text); border-color: var(--accent); }
   .chat-cta {
@@ -421,7 +421,7 @@
   .card h3 { font-family: var(--display); font-size: 19px; letter-spacing: -.01em; color: var(--text); margin-bottom: 6px; display: flex; align-items: center; gap: 9px; }
   .card p { margin: 0; max-width: 40ch; }
   .card a { color: var(--accent); text-underline-offset: 3px; }
-  .card .card-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-weight: 600; text-decoration: none; font-size: 14px; }
+  .card .card-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; padding: 5px 0; font-weight: 600; text-decoration: none; font-size: 14px; }
   .card .card-link:hover { text-decoration: underline; }
   .live-tag {
     display: inline-flex; align-items: center; gap: 6px; font-family: Consolas, ui-monospace, monospace;
@@ -478,7 +478,7 @@
   .close nav {
     margin: 26px auto 0; display: flex; gap: 8px 22px; flex-wrap: wrap; padding: 0 24px; max-width: 1120px;
   }
-  .close nav a { color: var(--muted); text-decoration: none; font-size: 14px; transition: color .2s; }
+  .close nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 5px 0; transition: color .2s; }
   .close nav a:hover { color: var(--text); }
   footer {
     margin-top: 40px; padding: 0 24px; font-size: 13px; color: var(--muted);
@@ -604,7 +604,7 @@
         <span>Free to use</span>
       </p>
     </div>
-    <div class="theme-card" id="theme-card" data-reveal aria-label="Chat theme preview">
+    <div class="theme-card" id="theme-card" data-reveal role="group" aria-label="Chat theme preview">
       <div class="theme-top">
         <span class="theme-label">Chat theme</span>
         <span class="theme-name" id="theme-name">Afterburner</span>

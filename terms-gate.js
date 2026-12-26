@@ -306,7 +306,7 @@
       read.href = "terms.html";
       read.target = "_blank";
       read.rel = "noopener noreferrer";
-      read.setAttribute("aria-label", "Read the full Terms and Conditions (opens in a new tab)");
+      read.setAttribute("aria-label", "Read full Terms and Conditions (opens in a new tab)");
       actions.appendChild(read);
     }
 

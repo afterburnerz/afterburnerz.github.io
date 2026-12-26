@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var API_BASE = "https://afterburner-chat.afterburnerz.workers.dev";
-  var TURNSTILE_SITE_KEY = "0x4AAAAAAHCpLjvEKmDEYZCn";
+  var TURNSTILE_SITE_KEY = "0x4AAAAAAHCqdlt1t7AYuafR";
   var RECAPTCHA_SITE_KEY = "";
   var STORE_KEY = "ab-feedback-receipts";
   var MAX_STORED = 20;
@@ -13,7 +13,7 @@
   var captchaToken = "";
   var captchaWaiter = null;
 
-  /* ---------- invisible Turnstile (same widget as the chat page) ---------- */
+  /* ---------- managed Turnstile (same widget as the chat page) ---------- */
   var mount = document.getElementById("captcha");
   if (!mount) {
     mount = document.createElement("div");
@@ -34,14 +34,14 @@
     window.abTurnstile = function () {
       try {
         captchaWidget = window.turnstile.render("#captcha", {
-          sitekey: TURNSTILE_SITE_KEY, theme: "dark", execution: "execute",
+          sitekey: TURNSTILE_SITE_KEY, theme: "dark", appearance: "interaction-only",
           callback: function (t) {
             captchaToken = t;
             finishCaptchaWait();
           },
           "expired-callback": function () { captchaToken = ""; },
-          "error-callback": function () { captchaToken = ""; },
-          "timeout-callback": function () { captchaToken = ""; }
+          "error-callback": function () { captchaToken = ""; finishCaptchaWait(); },
+          "timeout-callback": function () { captchaToken = ""; finishCaptchaWait(); }
         });
       } catch (e) { captchaWidget = null; }
     };
@@ -83,12 +83,12 @@
           var finish = function () { if (done) return; done = true; clearTimeout(timer); resolve(takeToken()); };
           captchaWaiter = finish;
           var timer = setTimeout(finish, 12000);
-          try {
-            var maybe = provider === "turnstile"
-              ? window.turnstile.execute(captchaWidget)
-              : window.grecaptcha.execute(captchaWidget);
-            if (maybe && typeof maybe.then === "function") maybe.then(function (t) { if (t) captchaToken = t; finish(); }, finish);
-          } catch (err) { captchaWaiter = null; finish(); }
+          if (provider === "recaptcha") {
+            try {
+              var maybe = window.grecaptcha.execute(captchaWidget);
+              if (maybe && typeof maybe.then === "function") maybe.then(function (t) { if (t) captchaToken = t; finish(); }, finish);
+            } catch (err) { captchaWaiter = null; finish(); }
+          }
           return;
         }
         if (Date.now() - started > 12000) { resolve(""); return; }

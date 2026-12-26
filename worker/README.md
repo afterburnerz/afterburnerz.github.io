@@ -141,6 +141,56 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   - New owner notifications: `jarvis-action` inbox events summarize what
     Jarvis did (ban, auto-reply, held, manual) and open the relevant dev
     panel tab.
+- Afterburner Main Bot (admin-only supervisor of Jarvis): deterministic
+  supervisor and learning loop in the `Registry` Durable Object; never calls
+  an external model or leaves the Worker/DO. Controlled from the dev panel's
+  "Main bot" tab and `/api/admin/main` (`requireDev`).
+  - Live switches stored under `main:config`: `enabled`, `autoFix`, `learn`,
+    `monitor`, `bans`, `suggestions`, `bugs`. Every switch change is written
+    to the `main:log` activity log (capped at 200 entries).
+  - Ban log: every bot ban is recorded under `main:banlog` (capped at 300
+    entries) with target, category, action, reason, confidence, the short
+    report evidence summary/excerpts Jarvis was given, and any follow-up
+    fixes. The owner grades each case in the dev panel's "Ban log" tab (`It
+    did right` / `It did wrong` / `Something else` plus an instruction).
+    `right` teaches/confirms the rule for that category; `wrong` lifts the
+    ban when it is still active and teaches a "hand to owner" rule; `else`
+    parses the instruction (unban/dismiss, hand to owner, timed ban in
+    days/weeks/months, permanent ban, optional keyword and category) into a
+    learned rule and applies it to that case when auto-fix is on. Learned
+    rules live under `main:rules` (capped at 60) and are consulted by Jarvis
+    before it acts (`mainRuleMatch`).
+  - Hourly monitor: the Registry alarm calls `mainRunCheck` (also run after
+    each review and from "Run check now"). Two `wrong` grades in a category
+    with no manual rule teach a manual rule; two `right` grades confirm the
+    category rule; bans created after a manual/dismiss rule are lifted while
+    auto-fix is on. Monitor runs only while `enabled` and `monitor` are on.
+  - `GET /api/admin/main` returns `{config, stats, rules, log, bans, bots,
+    state}`; `POST /api/admin/main` accepts switch booleans, `{check:true}`,
+    `{review:{id,verdict,text}}` (`right`/`wrong`/`else`) or `{ruleDelete:id}`.
+    `main-action` inbox events tell the owner when a review triggered a fix.
+  - Bot chat: `/api/admin/botchat` (`GET ?bot=jarvis|main`, `POST {bot,
+    message}`) stores the owner-only thread under `botchat:<bot>` (last 60
+    messages). Replies are built from the live configuration, ban log,
+    learned rules and activity logs. The Main Bot can be taught a rule in
+    chat (same parser as `else` instructions) and understands "status",
+    "run check" and short summaries such as "what are people suggesting?",
+    "summarize bug reports", "show chat reports" or "what are the latest
+    bans?". Jarvis answers the same summary questions from the same data.
+  - Privacy: the ban log and bot chat are stored in the `Registry` DO and
+    only readable through dev-only endpoints. They never contain tokens,
+    password hashes, IP addresses or device hashes; report evidence excerpts
+    appear only because the reporter explicitly submitted them to the owner.
+- Feedback spam guard: bug and suggestion submissions (not help questions,
+  not the dev account) are checked for random-character / keyboard-mash text
+  before saving. Suspected garbage is refused with an explanation and never
+  stored. Strikes are tracked per signed-in account (`fbguard:code:XXXXXX`)
+  or per one-way IP hash for anonymous visitors (`fbguard:ip:<hash>`) and
+  lapse after 30 days. The first strike is only a warning; repeat strikes
+  climb a ban ladder (1-2 days, 7, 20, 45, 90, 180, 365, then permanent) and
+  the warning says how long the next ban will be. Bans use the normal ban
+  store (`ban:code:...` / `ban:ip:...`), so banned senders are blocked on all
+  feedback forms and the ban shows up in the dev panel "Banned" tab.
 - `admin` also has private temporary file storage in the `Registry` Durable
   Object: up to 4 GB per file and 4 GB total, 30-day automatic expiry
   (unfinished uploads are pruned after 1 day). Chunks are stored base64

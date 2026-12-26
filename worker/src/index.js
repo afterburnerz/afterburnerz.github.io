@@ -145,6 +145,178 @@ const JARVIS_CATEGORIES = {
 };
 const JARVIS_CATEGORY_KEYS = new Set(Object.keys(JARVIS_CATEGORIES));
 
+// ---- Afterburner Main Bot: watches Afterburner Jarvis (and future bots) ----
+// Deterministic supervisor + learning loop in the Registry Durable Object.
+// It reads the owner's ban reviews and Jarvis's activity, turns owner
+// instructions into learned rules Jarvis consults before acting, removes
+// bans the owner says were wrong, and runs an hourly check from the Durable
+// Object alarm so it keeps working while the owner is offline. Nothing here
+// calls an external model or leaves the Worker/DO.
+const MAIN_DEFAULT_CONFIG = { enabled: true, autoFix: true, learn: true, monitor: true, bans: true, suggestions: true, bugs: true };
+const MAIN_LOG_MAX = 200;
+const MAIN_RULE_MAX = 60;
+const MAIN_BANLOG_MAX = 300;
+const MAIN_RULES_KEY = "main:rules";
+const MAIN_BOT_REGISTRY = [
+  { id: "jarvis", name: "Afterburner Jarvis", role: "Moderation, suggested-message replies and bug replies", areas: ["bans", "suggestions", "bugs"] },
+];
+// Words that name a report category inside an owner's free-text instruction.
+// When several match, the one mentioned last wins (e.g. "not spam, it is
+// harassment" -> harassment).
+const MAIN_CATEGORY_WORDS = [
+  ["illegal", /\b(?:illegal|drugs?|cocaine|meth|heroin|weapons?|stolen goods?|fake id)\b/i],
+  ["threats", /\b(?:threat\w*|death threat\w*|violence|violent|kill(?:ing|ed)?|murder\w*)\b/i],
+  ["hate", /\b(?:hate speech|racis\w*|racism|slurs?|bigot\w*|xenophob\w*)\b/i],
+  ["sexual", /\b(?:sexual\w*|nudes?|nsfw|porn\w*|underage|minors?)\b/i],
+  ["malware", /\b(?:malware|ransomware|virus|hacking|hacker|phishing kit)\b/i],
+  ["fraud", /\b(?:scam\w*|fraud\w*|phish\w*|con ?artist)\b/i],
+  ["harassment", /\b(?:harass\w*|bully\w*|bullying|insults?|abusive|abuse|toxic)\b/i],
+  ["doxxing", /\b(?:doxx\w*|doxing|swatting|private info\w*|personal info\w*)\b/i],
+  ["impersonation", /\b(?:impersonat\w*|pretend\w*|fake account|posing as)\b/i],
+  ["spam", /\b(?:spam\w*|advertis\w*|promo\w*|ads?)\b/i],
+];
+
+// Parse the owner's free-text instruction into a deterministic rule action.
+function mainInstructionCategory(text, fallback) {
+  const s = String(text || "");
+  let best = fallback || "other";
+  let bestAt = -1;
+  for (const [cat, re] of MAIN_CATEGORY_WORDS) {
+    const m = re.exec(s);
+    if (m && m.index > bestAt) { bestAt = m.index; best = cat; }
+  }
+  return JARVIS_CATEGORY_KEYS.has(best) ? best : "other";
+}
+
+function mainExtractKeyword(raw) {
+  const text = String(raw || "");
+  let m = text.match(/\b(?:say|says|saying|use|uses|using|write|writes|writing|post|posts|posting|send|sends|sending|mention|mentions|mentioning)\s+["']([^"']{2,40})["']/i);
+  if (!m) m = text.match(/\b(?:keyword|phrase|word)\s*[:\-]?\s*["']?([a-z0-9][a-z0-9 _-]{1,30})["']?/i);
+  if (!m) m = text.match(/\b(?:who|people who|anyone who|someone who|users? who|accounts? that|if (?:someone|they|a user))\s+(?:say|says|use|uses|write|writes|post|posts|send|sends|mention|mentions)\s+["']?([a-z0-9][a-z0-9 _-]{1,30})["']?/i);
+  if (!m) return "";
+  let k = m[1].trim().replace(/\s+/g, " ").slice(0, 40);
+  k = k.split(/\b(?:then|they|should|so|to ban)\b/i)[0].trim();
+  if (k.length < 2) return "";
+  return k.toLowerCase();
+}
+
+// Returns {action, days, keyword, category} or null when nothing actionable
+// can be understood (the caller then refuses the instruction).
+function mainParseInstruction(raw, fallbackCategory) {
+  const text = String(raw || "").trim();
+  if (text.length < 3) return null;
+  const lower = text.toLowerCase();
+  const category = mainInstructionCategory(text, fallbackCategory);
+  const keyword = mainExtractKeyword(text);
+  const out = (action, days) => ({ action, days: days || 0, keyword, category });
+
+  if (/\b(?:unban|lift (?:the )?ban|remove (?:the )?ban)\b/.test(lower)) return out("dismiss");
+  if (/\b(?:manual(?:ly)?|hand (?:it |them )?(?:to|over to) me|ask me|check with me|let me decide|review (?:it|them|first)|flag (?:it|them)|don'?t act|do nothing|just tell me|tell me only|warn only|note only|don'?t (?:auto-?)?ban|do not (?:auto-?)?ban|no auto-?ban)\b/.test(lower)) return out("manual");
+  if (/\b(?:dismiss|close (?:it|the report)?|ignore (?:it|them|this)|no action|not (?:a )?(?:violation|problem|spam|abuse|that bad)|did nothing wrong|innocent|false report|it'?s fine|leave (?:them|him|her|it) alone)\b/.test(lower)) return out("dismiss");
+  if (/\b(?:permanent(?:ly)?|forever|for good|perma(?:nent)?|hard ban)\b/.test(lower)) return out("permanent");
+  const dayM = lower.match(/\b(\d{1,3})\s*(?:days?|d)\b/);
+  if (dayM) return out("timed", Math.min(365, Math.max(1, Number(dayM[1]))));
+  const weekM = lower.match(/\b(\d{1,2})\s*weeks?\b/);
+  if (weekM) return out("timed", Math.min(365, Math.max(1, Number(weekM[1]) * 7)));
+  const monthM = lower.match(/\b(\d{1,2})\s*months?\b/);
+  if (monthM) return out("timed", Math.min(365, Math.max(1, Number(monthM[1]) * 30)));
+  if (/\b(?:a|one) week\b/.test(lower)) return out("timed", 7);
+  if (/\b(?:a|one) month\b/.test(lower)) return out("timed", 30);
+  if (/\b(?:ban|block|remove (?:this|them|him|her|these people))\b/.test(lower)) return out("permanent");
+  return null;
+}
+
+// ---- Garbage/spam guard for suggestion and bug forms ----
+// Random-letter mashing or spam in the feedback forms is refused. The first
+// offence is always only a warning; repeat offences climb a ban ladder
+// (1-2 days -> 7 -> 20 -> 45 -> 90 -> 180 -> 365 -> permanent) and every
+// notice tells the sender how long the next ban will be.
+function looksLikeGarbage(text) {
+  const raw = String(text || "");
+  const cleaned = raw.toLowerCase().replace(/https?:\/\/\S+|www\.\S+/g, " ").replace(/[^a-z\s']/g, " ");
+  const tokens = cleaned.split(/\s+/).filter((w) => w.length >= 2);
+  if (!tokens.length) return { garbage: true, severe: true, tokens: 0 };
+  let bad = 0, badChars = 0, mash = 0, totalChars = 0;
+  for (const t of tokens) {
+    totalChars += t.length;
+    if (t.length < 4) continue;
+    const letters = (t.match(/[a-z]/g) || []).length;
+    const vowels = (t.match(/[aeiouy]/g) || []).length;
+    const consRun = /[bcdfghjklmnpqrstvwxz]{5,}/.test(t);
+    const repeated = /(.)\1{3,}/.test(t) || /(.{2,3})\1{2,}/.test(t);
+    const keyboard = /(?:asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert|erty|rtyu|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm)/.test(t);
+    const uniq = new Set(t.replace(/[^a-z]/g, "").split("")).size;
+    const lowDiv = letters >= 7 && uniq / letters < 0.4;
+    const noVowel = letters >= 4 && vowels / letters < 0.18;
+    if (consRun || repeated || keyboard || lowDiv || noVowel) {
+      bad++; badChars += t.length;
+      if (noVowel || lowDiv || keyboard || repeated) mash++;
+    }
+  }
+  const ratio = badChars / Math.max(1, totalChars);
+  const garbage = tokens.length <= 3
+    ? (bad >= 1 && ratio >= 0.45)
+    : (bad >= 2 && ratio >= 0.4 && bad / tokens.length >= 0.4);
+  const severe = garbage && (mash >= 2 || tokens.length <= 2 || ratio >= 0.75);
+  return { garbage, severe, tokens: tokens.length };
+}
+
+function garbageLadderDays(strike, severe) {
+  const n = Math.max(0, Math.floor(Number(strike) || 0));
+  if (n <= 1) return 0;
+  if (n === 2) return severe ? 2 : 1;
+  if (n === 3) return 7;
+  if (n === 4) return 20;
+  if (n === 5) return 45;
+  if (n === 6) return 90;
+  if (n === 7) return 180;
+  if (n === 8) return 365;
+  return 0;
+}
+
+function garbageNextSentence(strike, severe) {
+  const d = garbageLadderDays((Number(strike) || 0) + 1, severe);
+  return d > 0
+    ? "Next time you will be banned for " + d + " day" + (d === 1 ? "" : "s") + "."
+    : "Next time you will be banned permanently.";
+}
+
+function agoShort(now, at) {
+  const s = Math.max(0, Math.round((now - (Number(at) || 0)) / 1000));
+  if (s < 60) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return m + "m ago";
+  const h = Math.round(m / 60);
+  if (h < 24) return h + "h ago";
+  return Math.round(h / 24) + "d ago";
+}
+
+function shortSnippet(s, n) {
+  const t = String(s || "").replace(/\s+/g, " ").trim();
+  return t.length > n ? t.slice(0, Math.max(1, n - 1)) + "…" : t;
+}
+
+function mainRuleActionLabel(rule) {
+  const r = rule || {};
+  const cat = JARVIS_CATEGORIES[r.category] ? JARVIS_CATEGORIES[r.category].label : "Other";
+  if (r.action === "manual") return "Hand " + cat + " to owner";
+  if (r.action === "dismiss") return "Dismiss " + cat;
+  if (r.action === "timed") return "Timed ban (" + (Number(r.days) > 0 ? r.days + " day" + (r.days === 1 ? "" : "s") : "current spam length") + ") for " + cat;
+  return "Permanent ban for " + cat;
+}
+
+async function mainConfig(env) {
+  try {
+    const r = await callRegistry(env, "mainSnapshot", {});
+    if (r && r.config) return r.config;
+  } catch { /* fall back to defaults */ }
+  return { ...MAIN_DEFAULT_CONFIG, updatedAt: 0 };
+}
+
+async function mainLogAdd(env, entry) {
+  try { await callRegistry(env, "mainLogAdd", { entry }); } catch { /* log is best effort */ }
+}
+
 // Evidence patterns. They only look at the reported person's messages (the
 // plaintext excerpts the reporter chose to send). A hit is evidence, not a
 // verdict by itself: the chosen category, the reporter's explanation, repeats
@@ -527,11 +699,11 @@ async function jarvisNotify(env, payload) {
   } catch { /* notification is optional */ }
 }
 
-function jarvisBanReason(record, analysis, permanent, days) {
-  const what = analysis.evidenceSummary || (analysis.category === "spam" ? "spam signals" : "messages violating our Terms and Conditions");
+function jarvisBanReason(record, analysis, permanent, days, rule) {
+  const what = analysis.evidenceSummary || (rule && rule.keyword ? "messages matched \"" + rule.keyword + "\"" : (analysis.category === "spam" ? "spam signals" : "messages violating our Terms and Conditions"));
   const label = analysis.categoryLabel || JARVIS_CATEGORIES[analysis.category].label;
   const lead = permanent ? "Permanent ban" : "Timed ban (" + days + " day" + (days === 1 ? "" : "s") + ")";
-  return (lead + " — " + label + ": " + what + ". Reported and checked automatically by Afterburner Jarvis (report " + record.id + "). If you think this is a mistake, use the Help page to appeal.").slice(0, 200);
+  return (lead + " — " + label + ": " + what + (rule ? " (owner-taught rule)" : "") + ". Reported and checked automatically by Afterburner Jarvis (report " + record.id + "). If you think this is a mistake, use the Help page to appeal.").slice(0, 200);
 }
 
 // Analyze one chat report and act when allowed. Never throws outward: a
@@ -546,8 +718,51 @@ async function jarvisRunReport(env, record) {
   let status = record.status || "open";
   let targetLabel = "";
   let note = analysis.note || "";
-  const wantsBan = analysis.verdict === "true" &&
+  // Main Bot learning: a learned rule can override how Jarvis handles this
+  // category (or a keyword inside it). The owner's live bans switch still
+  // gates every auto-ban.
+  let rule = null;
+  try {
+    const sample = (record.messages || []).map((m) => (m && m.text) || "").join("\n") + "\n" + (record.explanation || "");
+    const rr = await callRegistry(env, "mainRuleMatch", { category: analysis.category, sample });
+    rule = rr && rr.rule ? rr.rule : null;
+  } catch { rule = null; }
+  let ruleMode = "";
+  let ruleNote = "";
+  if (rule) {
+    if (rule.action === "manual") {
+      ruleMode = "manual";
+      ruleNote = "Learned rule: hand " + analysis.categoryLabel + " reports to you.";
+    } else if (rule.action === "dismiss") {
+      if (analysis.verdict === "true") {
+        ruleMode = "manual";
+        ruleNote = "A learned rule says dismiss " + analysis.categoryLabel + ", but the messages look like a real violation - handed to you.";
+      } else {
+        ruleMode = "dismiss";
+        ruleNote = "Closed by a learned rule (" + (rule.note || "owner feedback") + ").";
+      }
+    } else if (rule.action === "permanent") {
+      if (analysis.verdict === "true" || (rule.keyword && analysis.verdict !== "false")) {
+        ruleMode = "permanent";
+        ruleNote = "Learned rule" + (rule.keyword ? " for \"" + rule.keyword + "\"" : "") + ": permanent ban.";
+      } else {
+        ruleMode = "manual";
+        ruleNote = "A learned rule suggests a permanent ban, but the messages don't confirm it - handed to you.";
+      }
+    } else if (rule.action === "timed") {
+      if (analysis.verdict === "true" || (rule.keyword && analysis.verdict !== "false")) {
+        ruleMode = "timed";
+        ruleNote = "Learned rule" + (rule.keyword ? " for \"" + rule.keyword + "\"" : "") + ": timed ban.";
+      } else {
+        ruleMode = "manual";
+        ruleNote = "A learned rule suggests a timed ban, but the messages don't confirm it - handed to you.";
+      }
+    }
+  }
+  const wantsBan = !ruleMode && analysis.verdict === "true" &&
     (analysis.suggestedAction === "permanent" || analysis.suggestedAction === "timed") &&
+    analysis.confidence >= JARVIS_AUTO_CONFIDENCE;
+  const autoDismiss = !ruleMode && analysis.verdict === "false" && analysis.suggestedAction === "dismiss" &&
     analysis.confidence >= JARVIS_AUTO_CONFIDENCE;
   if (record.kind === "dm") {
     try {
@@ -555,27 +770,31 @@ async function jarvisRunReport(env, record) {
       if (u && u.username) targetLabel = (u.username || "user") + " (" + record.peer + ")";
     } catch { /* label is cosmetic */ }
   }
-  if (analysis.verdict === "false" && analysis.suggestedAction === "dismiss" && analysis.confidence >= JARVIS_AUTO_CONFIDENCE) {
+  if (autoDismiss || ruleMode === "dismiss") {
     action = "dismissed";
     status = "dismissed";
-    note = "No rule-breaking signals found; report closed without action.";
-  } else if (wantsBan && record.kind !== "dm") {
+    note = ruleMode === "dismiss" ? ruleNote : "No rule-breaking signals found; report closed without action.";
+  } else if (ruleMode === "manual") {
     action = "manual";
-    note = "Group reports can't auto-ban a single account — handed to you.";
-  } else if (wantsBan && !cfg.bans) {
-    action = "manual";
-    note = "Auto-ban is switched off, so this was handed to you (" +
-      (analysis.suggestedAction === "permanent" ? "suggested: permanent ban" : "suggested: " + cfg.spamDays + "-day ban") + ").";
-  } else if (wantsBan && record.kind === "dm") {
-    if (!targetLabel) {
+    note = ruleNote;
+  } else if (wantsBan || ruleMode === "permanent" || ruleMode === "timed") {
+    const suggested = ruleMode || analysis.suggestedAction;
+    if (record.kind !== "dm") {
       action = "manual";
-      note = "The reported account could not be found — handed to you.";
+      note = "Group reports can't auto-ban a single account - handed to you.";
+    } else if (!cfg.bans) {
+      action = "manual";
+      note = "Auto-ban is switched off, so this was handed to you (" +
+        (suggested === "permanent" ? "suggested: permanent ban" : "suggested: " + cfg.spamDays + "-day ban") + ").";
+    } else if (!targetLabel) {
+      action = "manual";
+      note = "The reported account could not be found - handed to you.";
     } else {
-      const permanent = analysis.suggestedAction === "permanent";
-      const days = permanent ? 0 : cfg.spamDays;
+      const permanent = suggested === "permanent";
+      const days = permanent ? 0 : (ruleMode === "timed" && Number(rule.days) > 0 ? Math.min(365, Math.max(1, Number(rule.days))) : cfg.spamDays);
       until = permanent ? 0 : now + days * 86400 * 1000;
       banKey = "code:" + record.peer;
-      const reason = jarvisBanReason(record, analysis, permanent, days);
+      const reason = jarvisBanReason(record, analysis, permanent, days, rule);
       let ok = false;
       try {
         const br = await callRegistry(env, "banAdd", { ban: { key: banKey, label: targetLabel, reason, at: now, until } });
@@ -584,16 +803,30 @@ async function jarvisRunReport(env, record) {
       if (ok) {
         action = permanent ? "banned_permanent" : "banned_timed";
         status = "resolved";
-        note = permanent
+        note = (permanent
           ? "Jarvis banned the account permanently."
-          : "Jarvis banned the account for " + days + " day" + (days === 1 ? "" : "s") + ".";
+          : "Jarvis banned the account for " + days + " day" + (days === 1 ? "" : "s") + ".") +
+          (rule ? " " + ruleNote : "");
+        try {
+          await callRegistry(env, "mainBanLogAdd", { entry: {
+            at: now, reportId: record.id, banKey, banAt: now, targetLabel,
+            category: analysis.category, categoryLabel: analysis.categoryLabel,
+            bot: "jarvis", source: "jarvis", action, until, days: permanent ? 0 : days,
+            verdict: analysis.verdict, confidence: analysis.confidence,
+            reason, evidenceSummary: analysis.evidenceSummary || "",
+            evidence: analysis.evidence.slice(0, 6),
+            note: rule ? ruleNote : note, ruleId: rule ? rule.id : "",
+            reporter: jarvisReporterName(record),
+          } });
+        } catch { /* the ban itself is saved; the ban list is best effort */ }
+        if (rule) {
+          try { await callRegistry(env, "mainRuleHit", { id: rule.id }); } catch { /* hit count is cosmetic */ }
+        }
       } else {
         action = "manual";
-        note = "Jarvis tried to ban the account but the ban could not be saved — handed to you.";
+        note = "Jarvis tried to ban the account but the ban could not be saved - handed to you.";
       }
     }
-  } else if (wantsBan) {
-    action = "manual";
   }
   const label = jarvisReporterName(record);
   const jarvis = {
@@ -612,6 +845,7 @@ async function jarvisRunReport(env, record) {
     until,
     needsReview: action === "manual",
     targetLabel,
+    ruleId: rule ? rule.id : "",
   };
   try {
     await callRegistry(env, "reportJarvisSet", { id: record.id, jarvis, status, category: analysis.category });
@@ -624,6 +858,7 @@ async function jarvisRunReport(env, record) {
     target: targetLabel || (record.kind === "group" ? "Group " + record.group : record.peer || label),
     verdict: analysis.verdict, category: analysis.category, categoryLabel: analysis.categoryLabel,
     confidence: analysis.confidence, until, summary: summary.slice(0, 240),
+    ruleId: rule ? rule.id : "",
   });
   if (action !== "dismissed") {
     await jarvisNotify(env, {
@@ -1588,6 +1823,20 @@ async function handleFeedbackSubmit(request, env) {
   }
   const ts = await verifyCaptcha(request, env, body.captchaToken);
   if (!ts.ok) return json({ error: ts.error }, 403);
+  // Garbage/spam guard on the bug and suggestion forms: random-letter mashing
+  // is refused with a warning first, then a ban ladder. Best effort - a real
+  // message is never lost because the guard failed.
+  if ((type === "bug" || type === "suggestion") && !(me && isDevUser(me))) {
+    try {
+      const guard = await callRegistry(env, "feedbackGuard", {
+        code: me ? me.code : "", ipHash, text: message,
+        label: me ? (me.username || "user") + " (" + me.code + ")" : "Anonymous visitor",
+      });
+      if (guard && guard.garbage) {
+        return json({ error: guard.message, banned: !!guard.banned, until: guard.until || 0 }, guard.banned ? 403 : 400);
+      }
+    } catch { /* guard is optional */ }
+  }
 
   const receipt = randomHex(24);
   const record = {
@@ -1967,6 +2216,114 @@ async function handleAdminJarvis(request, env) {
     await jarvisLogAdd(env, { at: Date.now(), area: "config", action: "config", target: "Control panel", summary: changed.join(", ") });
   }
   return json({ ok: true, config });
+}
+
+// ---- admin (dev only): Afterburner Main Bot control panel + ban list ----
+// GET returns {config, stats, rules, log, bans, state, bots} from the Registry
+// Durable Object. POST accepts live switches (enabled / autoFix / learn /
+// monitor), {check:true} to run the monitor now, {review:{id, verdict,
+// text}} to grade a Jarvis ban ("right" / "wrong" / "else") and teach the
+// bots, or {ruleDelete:id} to forget a learned rule.
+async function handleAdminMain(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  if (request.method === "GET") {
+    try {
+      const snap = await callRegistry(env, "mainSnapshot", {});
+      if (!snap || snap.error) return json({ error: "Couldn't load Afterburner Main Bot." }, 500);
+      return json(snap);
+    } catch {
+      return json({ error: "Couldn't load Afterburner Main Bot." }, 500);
+    }
+  }
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  if (body.review && typeof body.review === "object") {
+    const rv = body.review;
+    const r = await callRegistry(env, "mainReviewBan", {
+      id: String(rv.id || ""), verdict: String(rv.verdict || ""), text: String(rv.text || ""),
+    });
+    if (r && r.error) return json({ error: r.error }, 400);
+    return json({ ok: true, review: r, snapshot: await callRegistry(env, "mainSnapshot", {}) });
+  }
+  if (body.check === true) {
+    const r = await callRegistry(env, "mainRunCheck", { trigger: "manual" });
+    if (r && r.skipped) return json({ error: "Main bot is switched off. Turn it on first." }, 400);
+    return json({ ok: true, check: r, snapshot: await callRegistry(env, "mainSnapshot", {}) });
+  }
+  if (body.ruleDelete !== undefined) {
+    const id = String(body.ruleDelete || "");
+    if (!/^rule[0-9a-f]{12}$/.test(id)) return json({ error: "Invalid rule id." }, 400);
+    await callRegistry(env, "mainRuleDelete", { id });
+    await mainLogAdd(env, { at: Date.now(), action: "rule_forget", target: id, summary: "Owner forgot a learned rule." });
+    return json({ ok: true, snapshot: await callRegistry(env, "mainSnapshot", {}) });
+  }
+  const patch = {};
+  for (const k of ["enabled", "autoFix", "learn", "monitor", "bans", "suggestions", "bugs"]) {
+    if (body[k] !== undefined) {
+      if (typeof body[k] !== "boolean") return json({ error: "Switch must be on or off." }, 400);
+      patch[k] = body[k];
+    }
+  }
+  if (!Object.keys(patch).length) return json({ error: "Nothing to change." }, 400);
+  let cur = {};
+  try {
+    cur = await callRegistry(env, "mainConfig", {});
+  } catch {
+    return json({ error: "Couldn't save the switch." }, 500);
+  }
+  const merged = { ...cur, ...patch };
+  let saved;
+  try {
+    saved = await callRegistry(env, "mainSetConfig", { config: merged });
+  } catch {
+    return json({ error: "Couldn't save the switch." }, 500);
+  }
+  if (!saved || saved.error || !saved.config) return json({ error: "Couldn't save the switch." }, 500);
+  const names = { enabled: "Main bot", autoFix: "Auto-fix", learn: "Learn from reviews", monitor: "Hourly monitor", bans: "Watch bans", suggestions: "Watch suggestions", bugs: "Watch bugs" };
+  const changed = [];
+  for (const k of ["enabled", "autoFix", "learn", "monitor", "bans", "suggestions", "bugs"]) {
+    if (patch[k] !== undefined && patch[k] !== cur[k]) changed.push(names[k] + (patch[k] ? " ON" : " OFF"));
+  }
+  if (changed.length) {
+    await mainLogAdd(env, { at: Date.now(), action: "config", target: "Control panel", summary: changed.join(", ") });
+  }
+  let snapshot = null;
+  try { snapshot = await callRegistry(env, "mainSnapshot", {}); } catch { snapshot = null; }
+  return json({ ok: true, config: saved.config, snapshot });
+}
+
+// ---- admin (dev only): chat with Afterburner Jarvis / Main Bot ----
+// Private owner-only chat. GET ?bot=jarvis|main returns the saved thread;
+// POST {bot, message} stores the owner's message and returns the bot's
+// reply, built from the live feedback inbox, ban log, learned rules and
+// activity logs. The Main Bot can also be taught a rule in chat.
+async function handleAdminBotChat(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  const url = new URL(request.url);
+  const pickBot = (v) => (String(v || "") === "jarvis" ? "jarvis" : "main");
+  if (request.method === "GET") {
+    const bot = pickBot(url.searchParams.get("bot"));
+    try {
+      const r = await callRegistry(env, "botChatList", { bot });
+      return json({ bot, messages: r && Array.isArray(r.messages) ? r.messages : [] });
+    } catch {
+      return json({ error: "Couldn't load the bot chat." }, 500);
+    }
+  }
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const bot = pickBot(body.bot);
+  const message = cleanText(body.message, 500);
+  if (message.length < 2) return json({ error: "Type a message first." }, 400);
+  try {
+    const r = await callRegistry(env, "mainBotChat", { bot, message });
+    if (r && r.error) return json({ error: r.error }, 400);
+    return json({ bot, reply: r.reply, messages: r.messages || [] });
+  } catch {
+    return json({ error: "The bot couldn't answer just now. Try again." }, 500);
+  }
 }
 
 // ---- admin (dev only): private temporary file storage ----
@@ -2358,6 +2715,14 @@ export default {
         const res = await handleAdminJarvis(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/admin/main" && (request.method === "GET" || request.method === "POST")) {
+        const res = await handleAdminMain(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/admin/botchat" && (request.method === "GET" || request.method === "POST")) {
+        const res = await handleAdminBotChat(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/api/admin/bans" && (request.method === "GET" || request.method === "POST")) {
         const res = await handleAdminBans(request, env);
         return addCors(res, cors);
@@ -2540,6 +2905,23 @@ export class Registry {
         case "jarvisSetConfig": return json(await this.jarvisSetConfig(data));
         case "jarvisLogAdd": return json(await this.jarvisLogAdd(data));
         case "jarvisLogList": return json(await this.jarvisLogList());
+        case "mainConfig": return json(await this.mainConfig());
+        case "mainSetConfig": return json(await this.mainSetConfig(data));
+        case "mainLogAdd": return json(await this.mainLogAdd(data));
+        case "mainLogList": return json(await this.mainLogList());
+        case "mainRulesList": return json(await this.mainRulesList());
+        case "mainRuleUpsert": return json(await this.mainRuleUpsert(data));
+        case "mainRuleDelete": return json(await this.mainRuleDelete(data));
+        case "mainRuleMatch": return json(await this.mainRuleMatch(data));
+        case "mainRuleHit": return json(await this.mainRuleHit(data));
+        case "mainBanLogAdd": return json(await this.mainBanLogAdd(data));
+        case "mainBanLogList": return json(await this.mainBanLogList());
+        case "mainReviewBan": return json(await this.mainReviewBan(data));
+        case "mainRunCheck": return json(await this.mainRunCheck(data));
+        case "mainSnapshot": return json(await this.mainSnapshot());
+        case "botChatList": return json(await this.botChatList(data));
+        case "mainBotChat": return json(await this.mainBotChat(data));
+        case "feedbackGuard": return json(await this.feedbackGuard(data));
         case "fileBegin": return json(await this.fileBegin(data));
         case "fileMeta": return json(await this.fileMeta(data));
         case "fileChunk": return json(await this.fileChunk(data));
@@ -2751,6 +3133,7 @@ export class Registry {
         try { await this.deleteFile(meta.id); }
         catch { /* one stuck file must not stop the rest of the sweep */ }
       }
+      try { await this.mainRunCheck({ trigger: "alarm" }); } catch { /* a failed check must not stop the hourly sweep */ }
     } finally {
       // Always re-arm, even if something above failed.
       await this.ctx.storage.setAlarm(now + 3600 * 1000);
@@ -3657,6 +4040,577 @@ export class Registry {
   async jarvisLogList() {
     const log = await this.ctx.storage.get("jarvis:log");
     return { log: Array.isArray(log) ? log : [] };
+  }
+
+  // ---- Afterburner Main Bot: supervisor of Jarvis and future bots ----
+  async mainConfig() {
+    const c = await this.ctx.storage.get("main:config");
+    return {
+      config: {
+        enabled: c ? c.enabled !== false : MAIN_DEFAULT_CONFIG.enabled,
+        autoFix: c ? c.autoFix !== false : MAIN_DEFAULT_CONFIG.autoFix,
+        learn: c ? c.learn !== false : MAIN_DEFAULT_CONFIG.learn,
+        monitor: c ? c.monitor !== false : MAIN_DEFAULT_CONFIG.monitor,
+        bans: c ? c.bans !== false : MAIN_DEFAULT_CONFIG.bans,
+        suggestions: c ? c.suggestions !== false : MAIN_DEFAULT_CONFIG.suggestions,
+        bugs: c ? c.bugs !== false : MAIN_DEFAULT_CONFIG.bugs,
+        updatedAt: c && c.updatedAt ? c.updatedAt : 0,
+      },
+    };
+  }
+  async mainSetConfig({ config }) {
+    const prev = (await this.mainConfig()).config;
+    const c = config && typeof config === "object" ? config : {};
+    const out = {
+      enabled: typeof c.enabled === "boolean" ? c.enabled : prev.enabled,
+      autoFix: typeof c.autoFix === "boolean" ? c.autoFix : prev.autoFix,
+      learn: typeof c.learn === "boolean" ? c.learn : prev.learn,
+      monitor: typeof c.monitor === "boolean" ? c.monitor : prev.monitor,
+      bans: typeof c.bans === "boolean" ? c.bans : prev.bans,
+      suggestions: typeof c.suggestions === "boolean" ? c.suggestions : prev.suggestions,
+      bugs: typeof c.bugs === "boolean" ? c.bugs : prev.bugs,
+      updatedAt: Date.now(),
+    };
+    await this.ctx.storage.put("main:config", out);
+    return { config: out };
+  }
+  async mainLogList() {
+    const log = await this.ctx.storage.get("main:log");
+    return Array.isArray(log) ? log : [];
+  }
+  async mainLogAdd({ entry }) {
+    if (!entry || typeof entry !== "object") return { error: "bad entry" };
+    const list = await this.mainLogList();
+    const out = {
+      at: Number(entry.at) || Date.now(),
+      action: cleanText(entry.action, 24) || "note",
+      summary: cleanText(entry.summary, 240),
+    };
+    for (const k of ["target", "trigger", "bot", "topic"]) {
+      if (entry[k] !== undefined && entry[k] !== null && entry[k] !== "") out[k] = cleanText(entry[k], 100);
+    }
+    list.unshift(out);
+    await this.ctx.storage.put("main:log", list.slice(0, MAIN_LOG_MAX));
+    return { ok: true };
+  }
+  async mainRulesRaw() {
+    const r = await this.ctx.storage.get(MAIN_RULES_KEY);
+    return Array.isArray(r) ? r : [];
+  }
+  async mainRulesList() {
+    return this.mainRulesRaw();
+  }
+  // Add or replace the learned rule for one (category, keyword) pair. A newer
+  // instruction on the same pair replaces the action instead of piling up
+  // contradictory rules.
+  async mainRuleUpsert({ rule }) {
+    const src = rule && typeof rule === "object" ? rule : {};
+    const category = JARVIS_CATEGORY_KEYS.has(src.category) ? src.category : "other";
+    const keyword = String(src.keyword || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 40);
+    const action = ["permanent", "timed", "manual", "dismiss"].includes(src.action) ? src.action : "manual";
+    const days = action === "timed" ? Math.min(365, Math.max(1, Math.round(Number(src.days) || 7))) : 0;
+    const note = cleanText(src.note, 160);
+    const source = ["owner", "owner-wrong", "owner-right", "owner-else", "main"].includes(src.source) ? src.source : "owner";
+    const bot = cleanText(src.bot, 20) || "jarvis";
+    const list = await this.mainRulesRaw();
+    const now = Date.now();
+    let found = null;
+    for (const r of list) {
+      if (r && r.category === category && (r.keyword || "") === keyword && (r.bot || "jarvis") === bot) { found = r; break; }
+    }
+    if (found) {
+      found.action = action; found.days = days; found.note = note; found.source = source;
+      found.at = now; found.active = true;
+    } else {
+      found = { id: "rule" + randomHex(6), at: now, bot, category, keyword, action, days, note, source, active: true, hits: 0, lastHitAt: 0 };
+      list.unshift(found);
+    }
+    list.sort((a, b) => (b.at || 0) - (a.at || 0));
+    await this.ctx.storage.put(MAIN_RULES_KEY, list.slice(0, MAIN_RULE_MAX));
+    return { rule: found };
+  }
+  async mainRuleDelete({ id }) {
+    const rid = String(id || "");
+    const list = await this.mainRulesRaw();
+    const next = list.filter((r) => r && r.id !== rid);
+    if (next.length === list.length) return { error: "No such rule." };
+    await this.ctx.storage.put(MAIN_RULES_KEY, next);
+    return { ok: true };
+  }
+  // Pick the learned rule Jarvis should consult for a report: the newest
+  // active keyword rule whose keyword appears in the text, else the newest
+  // active category-wide rule. Returns null when nothing is learned yet.
+  async mainRuleMatch({ category, sample }) {
+    const list = await this.mainRulesRaw();
+    const text = String(sample || "").toLowerCase();
+    let kw = null;
+    for (const r of list) {
+      if (!r || r.active === false || r.category !== category || !r.keyword) continue;
+      if (text.includes(r.keyword) && (!kw || r.keyword.length > kw.keyword.length)) kw = r;
+    }
+    if (kw) return { rule: kw };
+    for (const r of list) {
+      if (!r || r.active === false || r.category !== category || r.keyword) continue;
+      return { rule: r };
+    }
+    return { rule: null };
+  }
+  async mainRuleHit({ id }) {
+    const list = await this.mainRulesRaw();
+    const r = list.find((x) => x && x.id === id);
+    if (!r) return { error: "No such rule." };
+    r.hits = (Number(r.hits) || 0) + 1;
+    r.lastHitAt = Date.now();
+    await this.ctx.storage.put(MAIN_RULES_KEY, list);
+    return { ok: true };
+  }
+  async mainBanLogRaw() {
+    const l = await this.ctx.storage.get("main:banlog");
+    return Array.isArray(l) ? l : [];
+  }
+  async mainBanLogAdd({ entry }) {
+    if (!entry || typeof entry !== "object") return { error: "bad entry" };
+    const list = await this.mainBanLogRaw();
+    const str = (v, n) => cleanText(v, n);
+    const out = {
+      id: "ban" + randomHex(6),
+      at: Number(entry.at) || Date.now(),
+      banAt: Number(entry.banAt) || Number(entry.at) || Date.now(),
+      reportId: str(entry.reportId, 40),
+      banKey: str(entry.banKey, 80),
+      targetLabel: str(entry.targetLabel, 100),
+      category: JARVIS_CATEGORY_KEYS.has(entry.category) ? entry.category : "other",
+      categoryLabel: str(entry.categoryLabel, 60) || "Other",
+      bot: str(entry.bot, 20) || "jarvis",
+      source: str(entry.source, 20) || "jarvis",
+      action: ["banned_permanent", "banned_timed"].includes(entry.action) ? entry.action : "banned_timed",
+      permanent: entry.action === "banned_permanent",
+      until: Number(entry.until) || 0,
+      days: Number(entry.days) || 0,
+      verdict: str(entry.verdict, 10),
+      confidence: typeof entry.confidence === "number" ? Math.round(entry.confidence * 100) / 100 : 0,
+      reason: str(entry.reason, 200),
+      evidenceSummary: str(entry.evidenceSummary, 300),
+      evidence: Array.isArray(entry.evidence) ? entry.evidence.slice(0, 6).map((x) => str(x, 160)) : [],
+      note: str(entry.note, 240),
+      ruleId: str(entry.ruleId, 30),
+      reporter: str(entry.reporter, 60),
+      review: null,
+      fixes: [],
+    };
+    list.unshift(out);
+    await this.ctx.storage.put("main:banlog", list.slice(0, MAIN_BANLOG_MAX));
+    return { entry: out };
+  }
+  async mainBanLogList() {
+    return { bans: await this.mainBanLogRaw() };
+  }
+  // The owner grades one bot ban: "It did right", "It did wrong", or
+  // "Something else" plus a free-text instruction. The Main Bot applies the
+  // instruction (unban, make permanent, shorten to N days), teaches Jarvis a
+  // rule for next time, and records the fix on the ban card.
+  async mainReviewBan({ id, verdict, text }) {
+    if (!["right", "wrong", "else"].includes(verdict)) return { error: "Say whether the bot was right, wrong, or something else." };
+    const list = await this.mainBanLogRaw();
+    const rec = list.find((r) => r && r.id === String(id || ""));
+    if (!rec) return { error: "No such ban record." };
+    const cfg = (await this.mainConfig()).config;
+    const note = cleanText(text, 200);
+    if (verdict === "else" && note.length < 2) return { error: "Tell the Main Bot what it should do instead." };
+    const now = Date.now();
+    const fixes = [];
+    rec.review = { verdict, text: verdict === "else" ? note : "", at: now };
+    rec.updatedAt = now;
+    const logFix = (f) => {
+      fixes.push(f);
+      try { this.notifyInbox(DEV_CODE, { type: "main-action", at: f.at, action: f.action, target: rec.targetLabel || rec.id, summary: f.summary, banId: rec.id }); } catch { /* optional */ }
+    };
+    const banActive = async () => {
+      if (!rec.banKey) return false;
+      const b = await this.ctx.storage.get("ban:" + rec.banKey);
+      return !!(b && (b.at || 0) === rec.banAt && (!b.until || b.until > now));
+    };
+
+    if (verdict === "right") {
+      if (cfg.learn) {
+        const r = await this.mainRuleUpsert({ rule: {
+          category: rec.category, keyword: "", bot: rec.bot || "jarvis",
+          action: rec.action === "banned_permanent" ? "permanent" : "timed",
+          days: rec.action === "banned_timed" ? (rec.days || 0) : 0,
+          note: "Confirmed after review", source: "owner-right",
+        } });
+        logFix({ action: "learn_rule", at: now, summary: "Learned: " + mainRuleActionLabel(r.rule) + "." });
+      }
+    } else if (verdict === "wrong") {
+      if (await banActive()) {
+        await this.ctx.storage.delete("ban:" + rec.banKey);
+        logFix({ action: "unban", at: now, summary: "Lifted the ban on " + (rec.targetLabel || rec.banKey) + "." });
+      }
+      if (cfg.learn) {
+        const r = await this.mainRuleUpsert({ rule: {
+          category: rec.category, keyword: "", bot: rec.bot || "jarvis",
+          action: "manual", days: 0, note: "Owner said the bot was wrong", source: "owner-wrong",
+        } });
+        logFix({ action: "learn_rule", at: now, summary: "Learned: " + mainRuleActionLabel(r.rule) + "." });
+      }
+    } else {
+      const inst = mainParseInstruction(note, rec.category);
+      if (!inst) return { error: "Couldn't tell what to change. Try e.g. \"make these people permanently banned\" or \"unban them, it was fine\"." };
+      const cat = inst.category;
+      const r = await this.mainRuleUpsert({ rule: {
+        category: cat, keyword: inst.keyword, bot: rec.bot || "jarvis",
+        action: inst.action, days: inst.days, note, source: "owner-else",
+      } });
+      logFix({ action: "learn_rule", at: now, summary: "Learned: " + mainRuleActionLabel(r.rule) + (inst.keyword ? " when messages mention \"" + inst.keyword + "\"" : "") + "." });
+
+      const recText = [rec.evidenceSummary || "", (rec.evidence || []).join(" "), rec.reason || ""].join(" ").toLowerCase();
+      const kwHit = inst.keyword ? recText.includes(inst.keyword) : true;
+      const applies = kwHit && (cat === rec.category || (inst.keyword && kwHit));
+      if (applies) {
+        if (inst.action === "dismiss" || inst.action === "manual") {
+          if (await banActive()) {
+            await this.ctx.storage.delete("ban:" + rec.banKey);
+            logFix({ action: "unban", at: now, summary: "Lifted the ban on " + (rec.targetLabel || rec.banKey) + "." });
+          }
+          rec.banAt = 0; rec.until = 0; rec.permanent = false;
+          rec.action = inst.action === "dismiss" ? "unbanned" : "manual";
+        } else if (inst.action === "permanent") {
+          if (rec.action !== "banned_permanent" || !(await banActive())) {
+            const why = ("Owner instruction: " + note + " (report " + (rec.reportId || rec.id) + ").").slice(0, 200);
+            const br = await this.banAdd({ ban: { key: rec.banKey, label: rec.targetLabel, reason: why, at: now, until: 0 } });
+            if (br && br.ok) {
+              rec.action = "banned_permanent"; rec.permanent = true; rec.until = 0; rec.days = 0; rec.banAt = now; rec.reason = why;
+              logFix({ action: "ban_permanent", at: now, summary: "Permanently banned " + (rec.targetLabel || rec.banKey) + "." });
+            }
+          }
+        } else if (inst.action === "timed") {
+          const days = Number(inst.days) > 0 ? Math.min(365, Number(inst.days)) : 7;
+          const until = now + days * 86400000;
+          if (rec.action !== "banned_timed" || rec.days !== days || !(await banActive())) {
+            const why = ("Owner instruction: " + note + " (report " + (rec.reportId || rec.id) + ").").slice(0, 200);
+            const br = await this.banAdd({ ban: { key: rec.banKey, label: rec.targetLabel, reason: why, at: now, until } });
+            if (br && br.ok) {
+              rec.action = "banned_timed"; rec.permanent = false; rec.until = until; rec.days = days; rec.banAt = now; rec.reason = why;
+              logFix({ action: "ban_timed", at: now, summary: "Banned " + (rec.targetLabel || rec.banKey) + " for " + days + " day" + (days === 1 ? "" : "s") + "." });
+            }
+          }
+        }
+      }
+    }
+    rec.fixes = Array.isArray(rec.fixes) ? rec.fixes : [];
+    for (const f of fixes) rec.fixes.push(f);
+    await this.ctx.storage.put("main:banlog", list);
+    try { await this.mainRunCheck({ trigger: "review" }); } catch { /* monitor is best effort here */ }
+    return { review: rec, fixes };
+  }
+  // Main Bot monitor: runs hourly from alarm(), after each owner review and on
+  // demand. (1) two "wrong" grades in a category with no manual rule teach a
+  // manual rule; (2) bans created after a manual/dismiss rule are lifted when
+  // auto-fix is on; (3) two "right" grades confirm a category rule. Every fix
+  // is written to the Main Bot activity log. Returns {skipped} when switched off.
+  async mainRunCheck({ trigger } = {}) {
+    const cfg = (await this.mainConfig()).config;
+    if (!cfg.enabled) return { skipped: true };
+    if (trigger === "alarm" && !cfg.monitor) return { skipped: true };
+    const now = Date.now();
+    const since = now - 30 * 86400000;
+    const list = await this.mainBanLogRaw();
+    const fixes = [];
+    const logFix = (f) => {
+      fixes.push(f);
+      try { this.notifyInbox(DEV_CODE, { type: "main-action", at: f.at, action: f.action, target: f.target || "Main Bot", summary: f.summary, banId: f.banId || "" }); } catch { /* optional */ }
+    };
+    const hasRule = (rules, category, keyword, actions) => rules.some((r) => r && r.active !== false && r.category === category && (r.keyword || "") === (keyword || "") && (!actions || actions.includes(r.action)));
+
+    if (cfg.learn) {
+      // (1) repeated "wrong" grades -> hand that category to the owner.
+      const wrong = {};
+      for (const r of list) {
+        if (r && r.review && r.review.verdict === "wrong" && r.review.at >= since) wrong[r.category] = (wrong[r.category] || 0) + 1;
+      }
+      let rules = await this.mainRulesRaw();
+      for (const cat of Object.keys(wrong)) {
+        if (wrong[cat] < 2 || hasRule(rules, cat, "", ["manual", "dismiss"])) continue;
+        const rr = await this.mainRuleUpsert({ rule: {
+          category: cat, keyword: "", bot: "jarvis", action: "manual", days: 0,
+          note: "Auto-learned: owner marked " + wrong[cat] + " bans wrong", source: "main",
+        } });
+        logFix({ action: "learn_rule", at: now, target: "Jarvis", summary: "Auto-learned: " + mainRuleActionLabel(rr.rule) + " after " + wrong[cat] + " wrong reviews." });
+        rules = await this.mainRulesRaw();
+      }
+      // (3) repeated "right" grades -> confirm a category rule.
+      const right = {};
+      for (const r of list) {
+        if (r && r.review && r.review.verdict === "right" && r.review.at >= since) {
+          const k = r.category + "|" + (r.action === "banned_permanent" ? "permanent" : "timed");
+          right[k] = (right[k] || 0) + 1;
+        }
+      }
+      for (const k of Object.keys(right)) {
+        const [cat, act] = k.split("|");
+        if (right[k] < 2 || hasRule(rules, cat, "", [act])) continue;
+        const rr = await this.mainRuleUpsert({ rule: {
+          category: cat, keyword: "", bot: "jarvis", action: act, days: 0,
+          note: "Auto-learned: owner confirmed " + right[k] + " bans", source: "main",
+        } });
+        logFix({ action: "learn_rule", at: now, target: "Jarvis", summary: "Auto-learned: " + mainRuleActionLabel(rr.rule) + " after " + right[k] + " confirmed reviews." });
+        rules = await this.mainRulesRaw();
+      }
+    }
+
+    // (2) sweep bans made after a manual/dismiss rule and lift them.
+    const rules = await this.mainRulesRaw();
+    let changed = false;
+    for (const rule of (cfg.bans === false ? [] : rules)) {
+      if (!rule || rule.active === false || rule.keyword) continue;
+      if (rule.action !== "manual" && rule.action !== "dismiss") continue;
+      for (const rec of list) {
+        if (!rec || rec.category !== rule.category) continue;
+        if ((rec.at || rec.banAt || 0) <= (rule.at || 0)) continue;
+        if (rec.review && rec.review.at) continue;
+        if (rec.autoFixed) continue;
+        if (rec.action !== "banned_permanent" && rec.action !== "banned_timed") continue;
+        const ban = rec.banKey ? await this.ctx.storage.get("ban:" + rec.banKey) : null;
+        const active = !!(ban && (ban.at || 0) === rec.banAt && (!ban.until || ban.until > now));
+        if (!active) continue;
+        if (!cfg.autoFix) continue;
+        await this.ctx.storage.delete("ban:" + rec.banKey);
+        rec.autoFixed = { at: now, ruleId: rule.id, action: "unban" };
+        rec.action = "unbanned";
+        rec.fixes = Array.isArray(rec.fixes) ? rec.fixes : [];
+        rec.fixes.push({ action: "auto_unban", at: now, summary: "Main Bot auto-lifted this ban under the owner-taught " + (rule.action === "manual" ? "hand-to-owner" : "dismiss") + " rule for " + (rec.categoryLabel || rec.category) + "." });
+        logFix({ action: "fix_unban", at: now, target: rec.targetLabel || rec.banKey || rec.id, banId: rec.id, summary: "Auto-lifted " + (rec.targetLabel || rec.banKey) + "'s " + (rec.categoryLabel || rec.category) + " ban (taught rule said " + (rule.action === "manual" ? "ask the owner" : "dismiss") + ")." });
+        changed = true;
+      }
+    }
+    if (changed) await this.ctx.storage.put("main:banlog", list);
+    await this.ctx.storage.put("main:lastRun", { at: now, trigger: cleanText(trigger, 20) || "manual", fixes: fixes.length });
+    await this.ctx.storage.put("main:area", { bans: cfg.bans !== false, suggestions: cfg.suggestions !== false, bugs: cfg.bugs !== false, at: now });
+    for (const f of fixes) {
+      await this.mainLogAdd({ entry: { at: f.at, action: f.action, target: f.target || "Jarvis", summary: f.summary, trigger: cleanText(trigger, 20) || "manual", bot: "main" } });
+    }
+    return { ranAt: now, trigger: cleanText(trigger, 20) || "manual", fixes };
+  }
+  async mainSnapshot() {
+    const config = (await this.mainConfig()).config;
+    const log = await this.mainLogList();
+    const rules = await this.mainRulesRaw();
+    const bans = await this.mainBanLogRaw();
+    const jarvisLog = await this.ctx.storage.get("jarvis:log");
+    const lastRun = (await this.ctx.storage.get("main:lastRun")) || null;
+    const right = bans.filter((b) => b.review && b.review.verdict === "right").length;
+    const wrong = bans.filter((b) => b.review && b.review.verdict === "wrong").length;
+    const other = bans.filter((b) => b.review && b.review.verdict === "else").length;
+    const stats = {
+      bans: bans.length,
+      bannedPermanent: bans.filter((b) => b.action === "banned_permanent").length,
+      bannedTimed: bans.filter((b) => b.action === "banned_timed").length,
+      reviewed: right + wrong + other,
+      right, wrong, other,
+      accuracy: right + wrong > 0 ? Math.round((right / (right + wrong)) * 100) : null,
+      rules: rules.filter((r) => r && r.active !== false).length,
+      autoFixed: bans.filter((b) => b.autoFixed).length,
+      fixes: bans.reduce((n, b) => n + (Array.isArray(b.fixes) ? b.fixes.length : 0), 0),
+      monitoredBots: MAIN_BOT_REGISTRY.length,
+      jarvisEvents: Array.isArray(jarvisLog) ? jarvisLog.length : 0,
+    };
+    const bots = MAIN_BOT_REGISTRY.map((b) => {
+      const mine = bans.filter((x) => (x.bot || "jarvis") === b.id);
+      const jl = (Array.isArray(jarvisLog) ? jarvisLog : []).filter((e) => e && e.bot === b.id);
+      return {
+        ...b,
+        bans: mine.length,
+        right: mine.filter((x) => x.review && x.review.verdict === "right").length,
+        wrong: mine.filter((x) => x.review && x.review.verdict === "wrong").length,
+        other: mine.filter((x) => x.review && x.review.verdict === "else").length,
+        events: b.id === "jarvis" ? stats.jarvisEvents : jl.length,
+        lastActiveAt: (jl[0] && jl[0].at) || lastRun && lastRun.at || 0,
+        status: b.id === "jarvis" ? "supervised" : "planned",
+      };
+    });
+    return { config, stats, rules, log, bans, bots, state: { lastRun, monitored: MAIN_BOT_REGISTRY.length } };
+  }
+  // ---- Garbage/spam guard for the bug and suggestion forms ----
+  // Strikes are tracked per signed-in code, or per one-way IP hash for
+  // anonymous visitors, and lapse after 30 days. The first hit is only a
+  // warning; repeat hits climb the ban ladder (garbageLadderDays).
+  async feedbackGuard({ code, ipHash, text, label }) {
+    const res = looksLikeGarbage(text);
+    if (!res.garbage) return { garbage: false };
+    const c = String(code || "");
+    const h = HASH_RE.test(String(ipHash || "")) ? String(ipHash) : "";
+    const key = /^[A-Z0-9]{6}$/.test(c) ? "code:" + c : (h ? "ip:" + h : "");
+    if (!BAN_KEY_RE.test(key)) return { garbage: false };
+    const now = Date.now();
+    const who = cleanText(label, 80) || "visitor";
+    const storeKey = "fbguard:" + key;
+    const prev = await this.ctx.storage.get(storeKey);
+    const fresh = prev && (now - (prev.at || 0)) < 30 * 86400000;
+    const strike = (fresh ? (Number(prev.strike) || 0) : 0) + 1;
+    await this.ctx.storage.put(storeKey, { strike, at: now, label: who });
+    const days = garbageLadderDays(strike, res.severe);
+    const what = "It looks like random characters rather than a real bug or suggestion, so it wasn't sent.";
+    if (strike <= 1) {
+      await this.mainLogAdd({ entry: {
+        at: now, action: "warn", target: who, bot: "main", trigger: "guard",
+        summary: "Warned for random characters in a feedback form (strike 1).",
+      } });
+      return {
+        garbage: true, banned: false, strike, days: 0,
+        message: what + " This is a warning only. " + garbageNextSentence(strike, res.severe) + " Please write a real bug report or suggestion.",
+      };
+    }
+    const permanent = days <= 0;
+    const until = permanent ? 0 : now + days * 86400000;
+    const reason = "Posting spam or random characters in the bug and suggestion forms (repeat offence " + strike + ").";
+    const br = await this.banAdd({ ban: { key, label: who, reason, at: now, until, ipHash: key.startsWith("ip:") ? h : "" } });
+    if (br && br.ok) {
+      await this.mainLogAdd({ entry: {
+        at: now, action: permanent ? "ban_permanent" : "ban_timed", target: who, bot: "main", trigger: "guard",
+        summary: (permanent ? "Permanently banned " : "Banned for " + days + " day" + (days === 1 ? "" : "s") + " ") +
+          "for repeated random-character feedback (strike " + strike + ").",
+      } });
+    }
+    return {
+      garbage: true, banned: !!(br && br.ok), strike, days: permanent ? 0 : days, until,
+      message: br && br.ok ? banMessage({ reason, until }) : what + " " + garbageNextSentence(strike, res.severe),
+    };
+  }
+  // ---- Owner-only chat with the bots ----
+  // Conversation history is kept per bot in the Registry, capped, owner only.
+  async botChatList({ bot } = {}) {
+    const b = String(bot || "") === "jarvis" ? "jarvis" : "main";
+    const raw = await this.ctx.storage.get("botchat:" + b);
+    return { bot: b, messages: Array.isArray(raw) ? raw : [] };
+  }
+  async mainChatSummary(topics) {
+    const now = Date.now();
+    const parts = [];
+    if (topics.has("suggestions") || topics.has("bugs")) {
+      const rows = await this.ctx.storage.list({ prefix: "feedback:" });
+      const fb = [];
+      for (const [, f] of rows) if (f && f.id && f.message) fb.push(f);
+      fb.sort((a, b) => (b.at || 0) - (a.at || 0));
+      for (const [kind, type] of [["suggestions", "suggestion"], ["bugs", "bug"]]) {
+        if (!topics.has(kind)) continue;
+        const all = fb.filter((f) => f.type === type);
+        if (!all.length) { parts.push("No " + kind + " yet."); continue; }
+        const open = all.filter((f) => (f.status || "open") === "open");
+        const lines = all.slice(0, 4).map((f, i) => (i + 1) + ") " + cleanText(f.message, 110) + (f.status && f.status !== "open" ? " [" + f.status + "]" : ""));
+        parts.push(kind.charAt(0).toUpperCase() + kind.slice(1) + ": " + all.length + " total, " + open.length + " open. Most recent: " + lines.join(" "));
+      }
+    }
+    if (topics.has("bans")) {
+      const snap = await this.mainSnapshot();
+      const bans = snap.bans || [];
+      if (!bans.length) {
+        parts.push("No bot bans in the log yet.");
+      } else {
+        const active = bans.filter((b) => b.action === "banned_permanent" || (b.action === "banned_timed" && (!b.until || b.until > now)));
+        const catLabel = (cat) => (JARVIS_CATEGORIES[cat] ? JARVIS_CATEGORIES[cat].label : "Other");
+        const lines = bans.slice(0, 4).map((b) => {
+          const act = b.action === "banned_permanent" ? "permanent ban"
+            : b.action === "banned_timed" ? (Number(b.days) || 0) + "-day ban"
+            : b.action === "unbanned" ? "ban lifted" : b.action === "manual" ? "handed to you" : (b.action || "ban");
+          return (b.targetLabel || b.banKey || "unknown") + " (" + catLabel(b.category) + ", " + act + ")";
+        });
+        parts.push("Bot bans: " + bans.length + " logged, " + active.length + " active. Latest: " + lines.join("; ") + ".");
+      }
+    }
+    if (topics.has("reports")) {
+      const rows = await this.ctx.storage.list({ prefix: "report:" });
+      const reports = [];
+      for (const [, r] of rows) if (r && r.id) reports.push(this.reportOut(r));
+      reports.sort((a, b) => (b.at || 0) - (a.at || 0));
+      if (!reports.length) {
+        parts.push("No chat reports yet.");
+      } else {
+        const open = reports.filter((r) => (r.status || "open") === "open");
+        const lines = reports.slice(0, 4).map((r, i) => (i + 1) + ") " + (r.kind === "group" ? "group" : "direct") + " " + cleanText(r.category || "other", 20) +
+          (r.explanation ? ": " + cleanText(r.explanation, 90) : "") + " [" + (r.status || "open") + "]");
+        parts.push("Chat reports: " + reports.length + " total, " + open.length + " open. Most recent: " + lines.join(" "));
+      }
+    }
+    return parts.join(" ") || "Nothing to summarize yet.";
+  }
+
+  async mainBotChat({ bot, message }) {
+    const b = String(bot || "") === "jarvis" ? "jarvis" : "main";
+    const text = cleanText(message, 500);
+    if (text.length < 2) return { error: "Type a message first." };
+    const raw = await this.ctx.storage.get("botchat:" + b);
+    const msgs = Array.isArray(raw) ? raw : [];
+    const now = Date.now();
+    msgs.push({ id: "msg" + randomHex(6), from: "you", text, at: now });
+    let reply = "";
+    const snap = await this.mainSnapshot();
+    const cfg = snap.config || {};
+    const stats = snap.stats || {};
+    const lower = text.toLowerCase();
+    const catLabel = (cat) => (JARVIS_CATEGORIES[cat] ? JARVIS_CATEGORIES[cat].label : "Other");
+
+    const topics = new Set();
+    if (/\bsuggest(?:ion|ions|ing|ed|s)?\b/.test(lower)) topics.add("suggestions");
+    if (/\bbugs?\b/.test(lower)) topics.add("bugs");
+    if (/\bbans?\b|\bbanned\b|\bban\s+(?:log|list)\b/.test(lower)) topics.add("bans");
+    if (/\breports?\b/.test(lower) && !topics.has("bugs")) topics.add("reports");
+    const wantsSummary = /\b(?:summar\w*|digest|overview|show|list|what(?:'s| is| are| was| were)?|how many|any|recent|latest|tell me|give me|read)\b/.test(lower);
+    const asks = /\b(?:what|which|who|when|where|why|how|any|show|list|tell|give|summar\w*|digest|overview|recent|latest)\b/.test(lower);
+    const inst = mainParseInstruction(text, "other");
+    const ruleish = !!inst && !asks;
+    const doSummary = topics.size > 0 && wantsSummary;
+
+    if (b === "jarvis" && doSummary) {
+      reply = await this.mainChatSummary(topics);
+    } else if (b === "jarvis") {
+      const jc = (await this.jarvisConfig()).config || {};
+      const on = (k) => (jc[k] === false ? "off" : "on");
+      reply = "Jarvis here. My switches: bans " + on("bans") + ", suggestions " + on("suggestions") + ", bugs " + on("bugs") +
+        ". Bans I issued so far: " + (stats.bans || 0) + ", reviewed by the owner: " + (stats.reviewed || 0) +
+        " (right " + (stats.right || 0) + ", wrong " + (stats.wrong || 0) + ")." +
+        (cfg.enabled ? " Afterburner Main Bot supervises me: auto-fix " + (cfg.autoFix !== false ? "on" : "off") +
+          ", learning " + (cfg.learn !== false ? "on" : "off") + "." : " Afterburner Main Bot is switched off right now.") +
+        " I only act on reports through my switches; I never see private chats beyond what is reported to me.";
+    } else if (/\b(?:run|do|start)\s+(?:a\s+|the\s+)?check\b|\bcheck\s+now\b/.test(lower)) {
+      if (!cfg.enabled) {
+        reply = "I'm switched off right now, so I didn't run a check. Turn me on in the Main bot tab first.";
+      } else {
+        const r = await this.mainRunCheck({ trigger: "manual" });
+        const n = r && Array.isArray(r.fixes) ? r.fixes.length : 0;
+        await this.mainLogAdd({ entry: { at: now, action: "chat_check", bot: "main", trigger: "chat", summary: "Owner asked for a check from chat: " + n + " change" + (n === 1 ? "" : "s") + "." } });
+        reply = "Check done. " + (n ? "I made " + n + " change" + (n === 1 ? "" : "s") + ": " + r.fixes.map((f) => f.summary).join(" ") : "Nothing needed fixing.");
+      }
+    } else if (/\b(?:status|report|summary|how are you|accuracy|stats?)\b/.test(lower) && mainParseInstruction(text, "") === null) {
+      reply = "Status: I'm " + (cfg.enabled ? "on" : "off") + ". Bans in the log: " + (stats.bans || 0) +
+        " (permanent " + (stats.bannedPermanent || 0) + ", timed " + (stats.bannedTimed || 0) + "). Reviewed: " + (stats.reviewed || 0) +
+        " - right " + (stats.right || 0) + ", wrong " + (stats.wrong || 0) + ", something else " + (stats.other || 0) +
+        (stats.accuracy != null ? " (accuracy " + stats.accuracy + "%)" : "") +
+        ". Learned rules: " + (stats.rules || 0) + ". Auto-fixed after review: " + (stats.autoFixed || 0) + ".";
+    } else if (doSummary && !ruleish) {
+      reply = await this.mainChatSummary(topics);
+    } else {
+      if (!inst) {
+        reply = "I'm Afterburner Main Bot, the supervisor of Jarvis. Tell me what to do and I'll save it as a rule, e.g. " +
+          "\"ban people who say 'free nitro' permanently\", \"manual review for spam\", \"ignore links\" or \"dismiss scams\". " +
+          "You can also ask for \"status\", say \"run check\", or ask me to summarize suggestions, bug reports, chat reports or bans.";
+      } else if (!cfg.enabled) {
+        reply = "I'm switched off right now, so I won't change rules. Turn me on in the Main bot tab first.";
+      } else {
+        const r = await this.mainRuleUpsert({ rule: {
+          category: inst.category, keyword: inst.keyword, bot: "jarvis",
+          action: inst.action, days: inst.days, note: "From chat: " + text.slice(0, 160), source: "main",
+        } });
+        const scope = inst.keyword
+          ? " when a message mentions \"" + inst.keyword + "\""
+          : (inst.category === "other" && r.rule.category === "other" && r.rule.keyword ? " when a message mentions \"" + r.rule.keyword + "\"" : " for " + catLabel(inst.category));
+        reply = "Learned: " + mainRuleActionLabel(r.rule) + scope + ". Jarvis will follow this rule from now on; every ban still goes to the Ban log for your review.";
+        await this.mainLogAdd({ entry: { at: now, action: "learn_rule", bot: "main", trigger: "chat", summary: "Learned from chat: " + mainRuleActionLabel(r.rule) + scope + "." } });
+      }
+    }
+    msgs.push({ id: "msg" + randomHex(6), from: "bot", text: reply, at: now + 1 });
+    const trimmed = msgs.slice(-60);
+    await this.ctx.storage.put("botchat:" + b, trimmed);
+    return { reply, messages: trimmed };
   }
   async reportCreate({ record }) {
     if (!record || !REPORT_ID_RE.test(String(record.id || ""))) return { error: "bad id" };

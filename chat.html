@@ -1322,6 +1322,53 @@
   .dev-pill.jv-true { color: #8fe3b0; border-color: #2f7d5b; }
   .dev-pill.jv-false { color: #ffb3b3; border-color: #ff6b8188; }
   .dev-pill.jv-uncertain { color: #ffd6a8; border-color: #ff9a4d88; }
+  .ban-card { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .ban-thumb { width: 58px; height: 58px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 800; line-height: 1; color: #0b0f1a; background: linear-gradient(140deg, var(--c1, #9aa3b5), var(--c2, #5c6475)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+  .ban-thumb b { font-size: 13px; letter-spacing: .03em; }
+  .ban-thumb span { font-size: 8.5px; text-transform: uppercase; letter-spacing: .05em; opacity: .78; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ban-cat-spam { --c1: #ffd27a; --c2: #ff8a3d; }
+  .ban-cat-threats { --c1: #ff9a8a; --c2: #d9364a; }
+  .ban-cat-hate { --c1: #ff9ac4; --c2: #c2255c; }
+  .ban-cat-sexual { --c1: #e0a6ff; --c2: #8e44ad; }
+  .ban-cat-illegal { --c1: #ffe07a; --c2: #c99700; }
+  .ban-cat-malware { --c1: #8ff0d0; --c2: #1f9d7a; }
+  .ban-cat-fraud { --c1: #9ac8ff; --c2: #2f6fd6; }
+  .ban-cat-harassment { --c1: #c3b1ff; --c2: #6a4cd6; }
+  .ban-cat-doxxing { --c1: #8fe6f5; --c2: #1d8fa8; }
+  .ban-cat-impersonation { --c1: #d6b8ff; --c2: #7a45c9; }
+  .ban-cat-other { --c1: #c5cbd8; --c2: #6b7385; }
+  .ban-main { min-width: 0; display: grid; gap: 4px; }
+  .ban-target { font-size: 14px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .ban-evidence { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: var(--dim); display: grid; gap: 3px; overflow-wrap: anywhere; }
+  .ban-evidence q { color: var(--muted); }
+  .ban-review { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .ban-review .ghost, .ban-review .primary { padding: 6px 12px; font-size: 12.5px; }
+  .ban-review .ghost[data-rv="right"]:hover { border-color: #2f7d5b; color: #8fe3b0; }
+  .ban-review .ghost[data-rv="wrong"]:hover { border-color: #ff6b81; color: #ffb3b3; }
+  .ban-else { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .ban-else input { flex: 1 1 240px; min-width: 0; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
+  .ban-else input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .ban-else .primary { padding: 7px 14px; font-size: 12.5px; }
+  .ban-stamp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--dim); }
+  .ban-fixes { margin: 6px 0 0; padding: 8px 10px 8px 26px; border-left: 2px solid var(--line-2); border-radius: 8px; background: var(--panel); font-size: 12.5px; line-height: 1.55; color: var(--muted); display: grid; gap: 3px; }
+  .main-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .main-rule .dev-when { margin-left: auto; }
+  .botchat { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); margin-bottom: 8px; }
+  .botchat:empty { display: none; }
+  .botchat-msg { max-width: 86%; padding: 8px 11px; border-radius: 12px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .botchat-msg.from-you { justify-self: end; background: color-mix(in srgb, var(--accent1) 20%, transparent); color: var(--text); }
+  .botchat-msg.from-bot { justify-self: start; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+  .botchat-msg small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--dim); }
+  .botchat-form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .botchat-form input { flex: 1 1 240px; min-width: 0; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
+  .botchat-form input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .botchat-form .primary { padding: 7px 14px; font-size: 12.5px; }
+  @media (max-width: 560px) {
+    .ban-card { grid-template-columns: 46px minmax(0, 1fr); gap: 10px; }
+    .ban-thumb { width: 46px; height: 46px; border-radius: 12px; }
+    .ban-thumb b { font-size: 11px; }
+    .ban-thumb span { max-width: 40px; }
+  }
   @media (prefers-reduced-motion: reduce) { .jarvis-track, .jarvis-track::after { transition: none; } }
   .dev-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .dev-toolbar .ghost, .dev-toolbar .primary { padding: 6px 12px; font-size: 12.5px; }
@@ -1771,6 +1818,8 @@
       <button type="button" class="dev-tab active" id="dev-tab-fb" role="tab" aria-selected="true" aria-controls="dev-pane-fb">Inbox <span class="dev-count" id="dev-fb-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-reports" role="tab" aria-selected="false" aria-controls="dev-pane-reports">Reports <span class="dev-count" id="dev-reports-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-jarvis" role="tab" aria-selected="false" aria-controls="dev-pane-jarvis">Jarvis <span class="dev-count" id="dev-jarvis-count" hidden>!</span></button>
+      <button type="button" class="dev-tab" id="dev-tab-banlog" role="tab" aria-selected="false" aria-controls="dev-pane-banlog">Ban log <span class="dev-count" id="dev-banlog-count" hidden>0</span></button>
+      <button type="button" class="dev-tab" id="dev-tab-main" role="tab" aria-selected="false" aria-controls="dev-pane-main">Main bot <span class="dev-count" id="dev-main-count" hidden>!</span></button>
       <button type="button" class="dev-tab" id="dev-tab-bans" role="tab" aria-selected="false" aria-controls="dev-pane-bans">Banned <span class="dev-count" id="dev-bans-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-files" role="tab" aria-selected="false" aria-controls="dev-pane-files">File storage</button>
       <button type="button" class="dev-tab" id="dev-tab-logs" role="tab" aria-selected="false" aria-controls="dev-pane-logs">Login logs</button>
@@ -1820,6 +1869,64 @@
         <div class="dev-section">
           <h3>Recent Jarvis activity</h3>
           <div id="dev-jarvis-log" class="dev-list" aria-live="polite"></div>
+        </div>
+        <div class="dev-section">
+          <h3>Chat with Afterburner Jarvis</h3>
+          <div id="dev-jarvis-chat" class="botchat" aria-live="polite"></div>
+          <form id="dev-jarvis-chat-form" class="botchat-form">
+            <input id="dev-jarvis-chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans, rules - or &quot;what are people suggesting?&quot;" aria-label="Message to Afterburner Jarvis" />
+            <button class="primary" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+      <section id="dev-pane-banlog" role="tabpanel" aria-labelledby="dev-tab-banlog" hidden>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-banlog-refresh" type="button">Refresh</button>
+          <span class="sp"></span>
+          <span class="dev-note">Every ban a bot makes is listed here with what it saw and why. Grade each one - <strong>It did right</strong>, <strong>It did wrong</strong> or <strong>Something else</strong> - and the Main Bot turns your answer into a rule the bot follows next time.</span>
+        </div>
+        <div class="dev-filter" id="dev-banlog-filter" role="group" aria-label="Filter bans">
+          <button type="button" data-f="all" class="active">All</button>
+          <button type="button" data-f="todo">Needs review</button>
+          <button type="button" data-f="right">It did right</button>
+          <button type="button" data-f="wrong">It did wrong</button>
+          <button type="button" data-f="else">Something else</button>
+        </div>
+        <p class="msg err" id="dev-banlog-msg" role="alert"></p>
+        <div id="dev-banlog-list" class="dev-list" aria-live="polite"></div>
+      </section>
+      <section id="dev-pane-main" role="tabpanel" aria-labelledby="dev-tab-main" hidden>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-main-refresh" type="button">Refresh</button>
+          <button class="primary" id="dev-main-check" type="button">Run check now</button>
+          <span class="sp"></span>
+          <span class="dev-note">Afterburner Main Bot watches Jarvis (and future bots). It reads your grades in the Ban log, removes bans you said were wrong, teaches rules Jarvis checks before acting, and runs its monitor from the server every hour - even while you are offline.</span>
+        </div>
+        <p class="msg err" id="dev-main-msg" role="alert"></p>
+        <div class="dev-stats" id="dev-main-stats" aria-live="polite"></div>
+        <div class="dev-section">
+          <h3>Live switches</h3>
+          <div class="jarvis-grid" id="dev-main-switches"></div>
+        </div>
+        <div class="dev-section">
+          <h3>Bots it watches</h3>
+          <div id="dev-main-bots" class="dev-list" aria-live="polite"></div>
+        </div>
+        <div class="dev-section">
+          <h3>Learned rules</h3>
+          <div id="dev-main-rules" class="dev-list" aria-live="polite"></div>
+        </div>
+        <div class="dev-section">
+          <h3>Main Bot activity</h3>
+          <div id="dev-main-log" class="dev-list" aria-live="polite"></div>
+        </div>
+        <div class="dev-section">
+          <h3>Chat with Afterburner Main Bot</h3>
+          <div id="dev-main-chat" class="botchat" aria-live="polite"></div>
+          <form id="dev-main-chat-form" class="botchat-form">
+            <input id="dev-main-chat-input" type="text" maxlength="500" autocomplete="off" placeholder="e.g. ban people who say &quot;free nitro&quot; permanently - or ask for status" aria-label="Message to Afterburner Main Bot" />
+            <button class="primary" type="submit">Send</button>
+          </form>
         </div>
       </section>
       <section id="dev-pane-bans" role="tabpanel" aria-labelledby="dev-tab-bans" hidden>
@@ -3253,7 +3360,8 @@
   var devTab = "fb", devFilter = "open", devFeedback = [], devFiles = [], devUploading = false;
   var devLogs = [], devLogCurrent = "", devLogFilter = "all";
   var devReports = [], devBans = [], devJarvis = null;
-  var DEV_TABS = ["fb", "reports", "jarvis", "bans", "files", "logs", "tools"];
+  var devMain = null, devBanlogFilter = "all";
+  var DEV_TABS = ["fb", "reports", "jarvis", "banlog", "main", "bans", "files", "logs", "tools"];
 
   function openDevPanel(tab) {
     if (!isDev()) return;
@@ -3273,6 +3381,8 @@
   $("dev-tab-fb").addEventListener("click", function () { setDevTab("fb"); });
   $("dev-tab-reports").addEventListener("click", function () { setDevTab("reports"); });
   $("dev-tab-jarvis").addEventListener("click", function () { setDevTab("jarvis"); });
+  $("dev-tab-banlog").addEventListener("click", function () { setDevTab("banlog"); });
+  $("dev-tab-main").addEventListener("click", function () { setDevTab("main"); });
   $("dev-tab-bans").addEventListener("click", function () { setDevTab("bans"); });
   $("dev-tab-files").addEventListener("click", function () { setDevTab("files"); });
   $("dev-tab-logs").addEventListener("click", function () { setDevTab("logs"); });
@@ -3289,6 +3399,8 @@
     if (tab === "fb") loadDevFeedback();
     else if (tab === "reports") loadDevReports();
     else if (tab === "jarvis") loadDevJarvis();
+    else if (tab === "banlog") loadDevBanlog();
+    else if (tab === "main") loadDevMain();
     else if (tab === "bans") loadDevBans();
     else if (tab === "files") loadDevFiles();
     else if (tab === "logs") loadDevLogs();
@@ -3790,6 +3902,7 @@
     try {
       devJarvis = await api("/api/admin/jarvis");
       renderDevJarvis();
+      loadBotChat("jarvis");
     } catch (err) {
       $("dev-jarvis-log").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load Afterburner Jarvis."));
     }
@@ -3902,6 +4015,429 @@
       msg.textContent = err.message || "Couldn't save the spam ban length.";
     } finally { btn.disabled = false; }
   });
+
+  /* ----- Afterburner Main Bot + Ban log + bot chat (owner-only) ----- */
+  var MAIN_CATEGORY_LABEL = {
+    illegal: "Illegal activity", threats: "Threats or violence", hate: "Hate speech",
+    sexual: "Sexual content or minors", malware: "Malware or hacking", fraud: "Scam, phishing or fraud",
+    harassment: "Harassment or bullying", doxxing: "Sharing private information",
+    impersonation: "Impersonation", spam: "Spam", other: "Something else"
+  };
+  var MAIN_SWITCHES = [
+    { key: "enabled", name: "Main Bot on", desc: "Master switch. Off = no supervision, no learning, no monitor." },
+    { key: "autoFix", name: "Auto-fix", desc: "Lift bans you graded wrong and apply a learned rule to that case right away." },
+    { key: "learn", name: "Learn from reviews", desc: "Turn your grades and instructions into rules Jarvis checks before it acts." },
+    { key: "monitor", name: "Hourly monitor", desc: "Runs a check from the server every hour, even while you are offline." },
+    { key: "bans", name: "Watch bans", desc: "Supervise bans Jarvis makes from chat reports." },
+    { key: "suggestions", name: "Watch suggestions", desc: "Supervise Jarvis replies to suggestion messages." },
+    { key: "bugs", name: "Watch bug reports", desc: "Supervise Jarvis replies to bug reports." }
+  ];
+  var MAIN_BAN_ACTION = { banned_permanent: "Banned permanently", banned_timed: "Timed ban", unbanned: "Ban lifted", manual: "Handed to you" };
+  var MAIN_VERDICT = { right: "It did right", wrong: "It did wrong", "else": "Something else" };
+  var MAIN_RULE_ACTION = { permanent: "Ban permanently", timed: "Ban for a time", manual: "Hand to you", dismiss: "Ignore" };
+  var MAIN_BOT_NAME = { jarvis: "Afterburner Jarvis", main: "Afterburner Main Bot" };
+  var MAIN_LOG_ACTION = {
+    config: "Switch changed", learn_rule: "Rule learned", rule_forget: "Rule forgotten", unban: "Ban lifted",
+    ban_timed: "Timed ban", ban_permanent: "Permanent ban", warn: "Warning", chat_check: "Check from chat",
+    check: "Hourly check", review: "Review applied", fix: "Auto-fix"
+  };
+  var MAIN_CHAT = { jarvis: [], main: [] };
+
+  function mainCatLabel(cat) { return MAIN_CATEGORY_LABEL[cat] || "Something else"; }
+  function mainBanActionText(b) {
+    if (b.action === "banned_timed") {
+      var d = Number(b.days) || 0;
+      return d ? "Banned for " + d + " day" + (d === 1 ? "" : "s") : "Timed ban";
+    }
+    return MAIN_BAN_ACTION[b.action] || b.action || "Ban";
+  }
+  function mainRuleText(r) {
+    var act = MAIN_RULE_ACTION[r.action] || r.action || "Rule";
+    if (r.action === "timed") {
+      var d = Number(r.days) || 0;
+      act += " (" + (d ? d + " day" + (d === 1 ? "" : "s") : "default spam length") + ")";
+    }
+    return act + (r.category === "other" && r.keyword ? " \u00b7 when messages mention \"" + r.keyword + "\"" : " \u00b7 " + mainCatLabel(r.category) + (r.keyword ? " when messages mention \"" + r.keyword + "\"" : ""));
+  }
+
+  function mainApplySnapshot(data) {
+    if (!data || typeof data !== "object") return;
+    devMain = data;
+    var bans = data.bans || [];
+    var todo = bans.filter(function (b) { return !b.review; }).length;
+    var badge = $("dev-banlog-count");
+    badge.hidden = todo === 0;
+    badge.textContent = todo > 99 ? "99+" : String(todo);
+  }
+
+  async function mainPost(body, errEl, busyBtn, busyText) {
+    if (errEl) errEl.textContent = "";
+    if (busyBtn) { busyBtn.disabled = true; busyBtn.textContent = busyText || "Saving\u2026"; }
+    try {
+      var data = await api("/api/admin/main", { method: "POST", body: body });
+      mainApplySnapshot(data.snapshot);
+      renderDevBanlog();
+      renderDevMain();
+      return data;
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message || "That didn't work. Try again.";
+      if (busyBtn) busyBtn.disabled = false;
+      return null;
+    }
+  }
+
+  async function loadDevBanlog() {
+    if (!isDev()) return;
+    $("dev-banlog-msg").textContent = "";
+    try {
+      mainApplySnapshot(await api("/api/admin/main"));
+      renderDevBanlog();
+    } catch (err) {
+      $("dev-banlog-list").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load the ban log."));
+    }
+  }
+
+  function renderDevBanlog() {
+    var host = $("dev-banlog-list");
+    if (!host) return;
+    host.replaceChildren();
+    var all = (devMain && devMain.bans) || [];
+    if (!all.length) {
+      host.appendChild(devEl("div", "dev-empty", "No bot bans yet. When Jarvis or another bot bans someone, the case appears here with what it saw and why."));
+      return;
+    }
+    var list = all.filter(function (b) {
+      if (devBanlogFilter === "all") return true;
+      if (devBanlogFilter === "todo") return !b.review;
+      return !!(b.review && b.review.verdict === devBanlogFilter);
+    });
+    if (!list.length) { host.appendChild(devEl("div", "dev-empty", "No cases with this filter.")); return; }
+    list.forEach(function (b) { host.appendChild(banlogCard(b)); });
+  }
+
+  function banlogCard(b) {
+    var card = devEl("article", "dev-card ban-card");
+    var cat = MAIN_CATEGORY_LABEL[b.category] ? b.category : "other";
+    var thumb = devEl("div", "ban-thumb ban-cat-" + cat);
+    var badgeTxt = b.action === "banned_permanent" ? "PERM"
+      : b.action === "banned_timed" ? (Number(b.days) || 0) + "D"
+      : b.action === "unbanned" ? "LIFT" : "MANUAL";
+    thumb.appendChild(devEl("b", "", badgeTxt));
+    thumb.appendChild(devEl("span", "", mainCatLabel(cat)));
+    thumb.setAttribute("aria-hidden", "true");
+    card.appendChild(thumb);
+
+    var main = devEl("div", "ban-main");
+    main.appendChild(devEl("div", "ban-target", b.targetLabel || b.banKey || "Unknown account"));
+    var meta = [mainCatLabel(cat), mainBanActionText(b)];
+    if (b.bot) meta.push(MAIN_BOT_NAME[b.bot] || b.bot);
+    if (b.source) meta.push("via " + b.source);
+    if (b.at) meta.push(fmtWhen(b.at));
+    main.appendChild(devEl("div", "dev-meta", meta.join(" \u00b7 ")));
+
+    var ev = b.evidence || [];
+    if (b.evidenceSummary || b.reason || ev.length) {
+      var box = devEl("div", "ban-evidence");
+      if (b.evidenceSummary) box.appendChild(devEl("div", "", "Bot saw: " + b.evidenceSummary));
+      ev.slice(0, 6).forEach(function (line) { box.appendChild(devEl("q", "", line)); });
+      if (b.reason) box.appendChild(devEl("div", "", "Why: " + b.reason));
+      if (b.verdict) box.appendChild(devEl("div", "", "Jarvis verdict: " + b.verdict + (b.confidence ? " (" + Math.round(b.confidence * 100) + "% sure)" : "")));
+      main.appendChild(box);
+    }
+
+    var status = devEl("div", "dev-card-msg");
+    status.setAttribute("role", "status");
+    var topMsg = $("dev-banlog-msg");
+
+    if (b.review) {
+      var stamp = devEl("div", "ban-stamp");
+      var pillCls = b.review.verdict === "right" ? "ok" : b.review.verdict === "wrong" ? "fail" : "warn";
+      stamp.appendChild(devEl("span", "dev-pill " + pillCls, "You said: " + (MAIN_VERDICT[b.review.verdict] || b.review.verdict)));
+      if (b.review.text) stamp.appendChild(devEl("span", "", "\"" + b.review.text + "\""));
+      if (b.review.at) stamp.appendChild(devEl("span", "dev-when", fmtWhen(b.review.at)));
+      main.appendChild(stamp);
+    } else {
+      var row = devEl("div", "ban-review");
+      [["right", "It did right", "primary"], ["wrong", "It did wrong", "ghost"], ["else", "Something else", "ghost"]].forEach(function (v) {
+        var btn = devEl("button", v[2], v[1]);
+        btn.type = "button";
+        btn.setAttribute("data-rv", v[0]);
+        btn.addEventListener("click", function () {
+          if (v[0] === "else") {
+            elseRow.hidden = !elseRow.hidden;
+            if (!elseRow.hidden) input.focus();
+            return;
+          }
+          mainPost({ review: { id: b.id, verdict: v[0], text: "" } }, topMsg, btn, "Saving\u2026");
+        });
+        row.appendChild(btn);
+      });
+      main.appendChild(row);
+      var elseRow = devEl("div", "ban-else");
+      elseRow.hidden = true;
+      var input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 240;
+      input.placeholder = "Tell the Main Bot what to do: e.g. unban them - it was fine, or make these people permanently banned";
+      input.setAttribute("aria-label", "What should the bot do instead?");
+      var apply = devEl("button", "primary", "Apply");
+      apply.type = "button";
+      apply.addEventListener("click", function () {
+        var text = input.value.trim();
+        if (text.length < 2) { status.textContent = "Tell the Main Bot what it should do instead."; input.focus(); return; }
+        mainPost({ review: { id: b.id, verdict: "else", text: text } }, topMsg, apply, "Applying\u2026");
+      });
+      elseRow.appendChild(input);
+      elseRow.appendChild(apply);
+      main.appendChild(elseRow);
+    }
+
+    var fixes = b.fixes || [];
+    if (fixes.length) {
+      var ul = devEl("ul", "ban-fixes");
+      fixes.forEach(function (f) {
+        ul.appendChild(devEl("li", "", (f.summary || f.action || "Fixed") + (f.at ? " \u00b7 " + fmtWhen(f.at) : "")));
+      });
+      main.appendChild(ul);
+    }
+    main.appendChild(status);
+    card.appendChild(main);
+    return card;
+  }
+
+  async function loadDevMain() {
+    if (!isDev()) return;
+    $("dev-main-msg").textContent = "";
+    try {
+      mainApplySnapshot(await api("/api/admin/main"));
+      renderDevMain();
+      loadBotChat("main");
+    } catch (err) {
+      $("dev-main-msg").textContent = err.message || "Couldn't load Afterburner Main Bot.";
+      $("dev-main-log").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load Afterburner Main Bot."));
+    }
+  }
+
+  function setMainMsg(text, isErr) {
+    var msg = $("dev-main-msg");
+    if (!msg) return;
+    msg.textContent = text || "";
+    msg.classList.toggle("err", !!isErr);
+  }
+
+  function renderDevMain() {
+    if (!devMain) return;
+    var cfg = devMain.config || {};
+    var stats = devMain.stats || {};
+    var state = devMain.state || {};
+    var statHost = $("dev-main-stats");
+    if (!statHost) return;
+    statHost.replaceChildren();
+    [
+      ["Bans logged", stats.bans || 0],
+      ["Reviewed", stats.reviewed || 0],
+      ["It did right", stats.right || 0],
+      ["It did wrong", stats.wrong || 0],
+      ["Accuracy", stats.accuracy == null ? "\u2013" : stats.accuracy + "%"],
+      ["Learned rules", stats.rules || 0],
+      ["Auto-fixed", stats.autoFixed || 0],
+      ["Last check", state.lastRun && state.lastRun.at ? fmtWhen(state.lastRun.at) : "never"]
+    ].forEach(function (s) {
+      var d = devEl("div", "dev-stat");
+      d.appendChild(devEl("b", "", String(s[1])));
+      d.appendChild(devEl("span", "", s[0]));
+      statHost.appendChild(d);
+    });
+
+    var swHost = $("dev-main-switches");
+    swHost.replaceChildren();
+    MAIN_SWITCHES.forEach(function (sw) {
+      var on = cfg[sw.key] !== false;
+      var label = devEl("label", "jarvis-switch" + (on ? " is-on" : ""));
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = on;
+      input.setAttribute("role", "switch");
+      input.setAttribute("aria-label", sw.name);
+      input.id = "dev-main-sw-" + sw.key;
+      var track = devEl("span", "jarvis-track");
+      track.setAttribute("aria-hidden", "true");
+      var txt = devEl("span", "jarvis-switch-txt");
+      txt.appendChild(devEl("span", "jarvis-switch-name", sw.name));
+      var stateEl = devEl("span", "jarvis-switch-state", on ? "On \u00b7 live" : "Off");
+      txt.appendChild(stateEl);
+      txt.appendChild(devEl("span", "jarvis-switch-desc", sw.desc));
+      label.appendChild(input); label.appendChild(track); label.appendChild(txt);
+      input.addEventListener("change", async function () {
+        var want = input.checked;
+        input.disabled = true;
+        stateEl.textContent = "Saving\u2026";
+        setMainMsg("");
+        var body = {};
+        body[sw.key] = want;
+        try {
+          var data = await api("/api/admin/main", { method: "POST", body: body });
+          mainApplySnapshot(data.snapshot);
+          renderDevMain();
+          renderDevBanlog();
+        } catch (err) {
+          input.checked = !want;
+          input.disabled = false;
+          stateEl.textContent = on ? "On \u00b7 live" : "Off";
+          setMainMsg(err.message || "Couldn't change the switch.", true);
+        }
+      });
+      swHost.appendChild(label);
+    });
+
+    var botsHost = $("dev-main-bots");
+    botsHost.replaceChildren();
+    var bots = devMain.bots || [];
+    if (!bots.length) botsHost.appendChild(devEl("div", "dev-empty", "No bots registered."));
+    bots.forEach(function (b) {
+      var card = devEl("article", "dev-card");
+      var top = devEl("div", "dev-card-top");
+      top.appendChild(devEl("span", "dev-pill ok", b.name || b.id));
+      top.appendChild(devEl("span", "dev-pill", b.status === "supervised" ? "Supervised" : (b.status || "Planned")));
+      if (b.lastActiveAt) top.appendChild(devEl("span", "dev-when", "Last active " + fmtWhen(b.lastActiveAt)));
+      card.appendChild(top);
+      if (b.role) card.appendChild(devEl("div", "dev-meta", b.role + ((b.areas || []).length ? " \u00b7 " + b.areas.join(", ") : "")));
+      card.appendChild(devEl("div", "dev-meta", "Bans " + (b.bans || 0) + " \u00b7 right " + (b.right || 0) + " \u00b7 wrong " + (b.wrong || 0) + " \u00b7 other " + (b.other || 0) + " \u00b7 events " + (b.events || 0)));
+      botsHost.appendChild(card);
+    });
+
+    var rulesHost = $("dev-main-rules");
+    rulesHost.replaceChildren();
+    var rules = devMain.rules || [];
+    if (!rules.length) {
+      rulesHost.appendChild(devEl("div", "dev-empty", "No learned rules yet. Grade a ban in the Ban log or tell the Main Bot a rule in chat."));
+    }
+    rules.forEach(function (r) {
+      var card = devEl("article", "dev-card main-rule");
+      var pillCls = r.action === "dismiss" ? "" : r.action === "manual" ? "warn" : "fail";
+      card.appendChild(devEl("span", "dev-pill " + pillCls, mainRuleText(r)));
+      var bits = [MAIN_BOT_NAME[r.bot] || r.bot || "Jarvis"];
+      bits.push(r.hits ? "used " + r.hits + " time" + (r.hits === 1 ? "" : "s") : "not used yet");
+      if (r.source) bits.push("from " + r.source);
+      if (r.note) bits.push("\"" + r.note + "\"");
+      card.appendChild(devEl("span", "dev-meta", bits.join(" \u00b7 ")));
+      var del = devEl("button", "ghost danger", "Forget");
+      del.type = "button";
+      del.addEventListener("click", function () {
+        if (!window.confirm("Forget this rule? The bot will stop following it.")) return;
+        mainPost({ ruleDelete: r.id }, $("dev-main-msg"), del, "Forgetting\u2026");
+      });
+      card.appendChild(del);
+      card.appendChild(devEl("span", "dev-when", fmtWhen(r.lastHitAt || r.at)));
+      rulesHost.appendChild(card);
+    });
+
+    var logHost = $("dev-main-log");
+    logHost.replaceChildren();
+    var log = devMain.log || [];
+    if (!log.length) {
+      logHost.appendChild(devEl("div", "dev-empty", "Nothing yet. The Main Bot logs every rule, review fix, check and switch change here."));
+      return;
+    }
+    log.forEach(function (e) {
+      var card = devEl("article", "dev-card");
+      var top = devEl("div", "dev-card-top");
+      top.appendChild(devEl("span", "dev-pill", MAIN_LOG_ACTION[e.action] || e.action || "Note"));
+      if (e.bot) top.appendChild(devEl("span", "dev-pill", MAIN_BOT_NAME[e.bot] || e.bot));
+      if (e.target) top.appendChild(devEl("span", "dev-pill", e.target));
+      top.appendChild(devEl("span", "dev-when", fmtWhen(e.at)));
+      card.appendChild(top);
+      if (e.summary) card.appendChild(devEl("div", "dev-message", e.summary));
+      logHost.appendChild(card);
+    });
+  }
+
+  function renderBotChat(bot) {
+    var host = $("dev-" + bot + "-chat");
+    if (!host) return;
+    var list = MAIN_CHAT[bot] || [];
+    host.replaceChildren();
+    list.forEach(function (m) {
+      var bubble = devEl("div", "botchat-msg " + (m.from === "you" ? "from-you" : "from-bot"), m.text);
+      bubble.appendChild(devEl("small", "", (m.from === "you" ? "You" : (MAIN_BOT_NAME[bot] || "Bot")) + (m.at ? " \u00b7 " + fmtWhen(m.at) : "")));
+      host.appendChild(bubble);
+    });
+    host.scrollTop = host.scrollHeight;
+  }
+
+  async function loadBotChat(bot) {
+    if (!isDev()) return;
+    try {
+      var data = await api("/api/admin/botchat?bot=" + bot);
+      MAIN_CHAT[bot] = data.messages || [];
+      renderBotChat(bot);
+    } catch (err) {
+      var host = $("dev-" + bot + "-chat");
+      if (host) host.replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load the chat."));
+    }
+  }
+
+  function wireBotChat(bot) {
+    var form = $("dev-" + bot + "-chat-form");
+    var input = $("dev-" + bot + "-chat-input");
+    var msg = $("dev-" + bot + "-msg");
+    if (!form || !input) return;
+    form.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      var text = input.value.trim();
+      if (text.length < 2) { input.focus(); return; }
+      var btn = form.querySelector("button[type=submit]");
+      input.disabled = true;
+      if (btn) btn.disabled = true;
+      if (msg) msg.textContent = "";
+      try {
+        var data = await api("/api/admin/botchat", { method: "POST", body: { bot: bot, message: text } });
+        input.value = "";
+        MAIN_CHAT[bot] = data.messages || [];
+        renderBotChat(bot);
+        if (bot === "main" && devTab === "main") loadDevMain();
+      } catch (err) {
+        if (msg) msg.textContent = err.message || "The bot couldn't answer just now.";
+      } finally {
+        input.disabled = false;
+        if (btn) btn.disabled = false;
+        input.focus();
+      }
+    });
+  }
+
+  $("dev-banlog-refresh").addEventListener("click", function () { loadDevBanlog(); });
+  $("dev-banlog-filter").addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button[data-f]") : null;
+    if (!btn) return;
+    devBanlogFilter = btn.getAttribute("data-f") || "all";
+    Array.prototype.forEach.call($("dev-banlog-filter").querySelectorAll("button[data-f]"), function (b) {
+      var on = b === btn;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    renderDevBanlog();
+  });
+  $("dev-main-refresh").addEventListener("click", function () { loadDevMain(); });
+  $("dev-main-check").addEventListener("click", async function () {
+    var btn = $("dev-main-check");
+    btn.disabled = true;
+    setMainMsg("Running a check\u2026", false);
+    try {
+      var data = await api("/api/admin/main", { method: "POST", body: { check: true } });
+      mainApplySnapshot(data.snapshot);
+      renderDevBanlog();
+      renderDevMain();
+      var fixes = (data.check && data.check.fixes) || [];
+      setMainMsg(fixes.length
+        ? "Check done: " + fixes.map(function (f) { return f.summary || f.action; }).join(" ")
+        : "Check done: nothing needed fixing.", false);
+    } catch (err) {
+      setMainMsg(err.message || "Couldn't run the check.", true);
+    } finally { btn.disabled = false; }
+  });
+  wireBotChat("jarvis");
+  wireBotChat("main");
 
   /* ----- developer file storage ----- */
   async function loadDevFiles() {
@@ -5423,6 +5959,12 @@
       });
       loadDevReports();
       if (devJarvis && !$("dev-layer").hidden && devTab === "jarvis") loadDevJarvis();
+      if (!$("dev-layer").hidden && devTab === "banlog") loadDevBanlog();
+      if (!$("dev-layer").hidden && devTab === "main") loadDevMain();
+    } else if (ev.type === "main-action") {
+      if (!isDev()) return;
+      if (!$("dev-layer").hidden && devTab === "main") loadDevMain();
+      if (!$("dev-layer").hidden && devTab === "banlog") loadDevBanlog();
     } else if (ev.type === "jarvis-action") {
       if (!isDev()) return;
       notifySound();
@@ -5447,6 +5989,8 @@
       showToast({ title: jTitle, text: jText, ttl: 16000, actions: jActions });
       if (!$("dev-layer").hidden) {
         if (devTab === "jarvis") loadDevJarvis();
+        else if (devTab === "banlog") loadDevBanlog();
+        else if (devTab === "main") loadDevMain();
         else if (devTab === "reports" && ev.area === "bans") loadDevReports();
         else if (devTab === "fb" && ev.area !== "bans") loadDevFeedback();
         else if (devTab === "bans" && ev.area === "bans") loadDevBans();

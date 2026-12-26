@@ -34,13 +34,14 @@
     window.abTurnstile = function () {
       try {
         captchaWidget = window.turnstile.render("#captcha", {
-          sitekey: TURNSTILE_SITE_KEY, theme: "dark",
+          sitekey: TURNSTILE_SITE_KEY, theme: "dark", execution: "execute",
           callback: function (t) {
             captchaToken = t;
             finishCaptchaWait();
           },
           "expired-callback": function () { captchaToken = ""; },
-          "error-callback": function () { captchaToken = ""; }
+          "error-callback": function () { captchaToken = ""; },
+          "timeout-callback": function () { captchaToken = ""; }
         });
       } catch (e) { captchaWidget = null; }
     };

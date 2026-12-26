@@ -1455,6 +1455,19 @@
   }
   .bot-composer input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
   .bot-composer .primary { padding: 9px 16px; border-radius: 12px; font-size: 13px; }
+  .bot-slash-menu {
+    display: grid; gap: 2px; padding: 6px 8px; max-height: 196px; overflow-y: auto;
+    border-top: 1px solid var(--line); background: var(--bg);
+  }
+  .bot-slash-menu[hidden] { display: none; }
+  .bot-slash-opt {
+    display: flex; align-items: baseline; gap: 7px; width: 100%; padding: 8px 10px; border: 0;
+    border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px;
+    text-align: left; cursor: pointer;
+  }
+  .bot-slash-opt:hover, .bot-slash-opt.active { background: color-mix(in srgb, var(--accent1) 14%, var(--panel)); color: var(--text); }
+  .bot-slash-cmd { color: var(--text); font-weight: 600; white-space: nowrap; }
+  .bot-slash-desc { margin-left: auto; color: var(--dim); font-size: 11.5px; text-align: right; line-height: 1.35; }
   .bot-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 12px; }
   .bot-foot .ghost { padding: 6px 11px; font-size: 12px; }
   .bot-foot .dev-note { margin: 0; font-size: 11.5px; }
@@ -1932,8 +1945,9 @@
               <div class="bchat" id="bot-main-chat" aria-live="polite" style="margin-top:12px"></div>
             </section>
           </div>
+          <div class="bot-slash-menu" id="bot-slash-menu" role="listbox" aria-label="Slash commands" hidden></div>
           <form class="bot-composer" id="bot-drawer-form">
-            <input id="bot-drawer-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans or reports..." aria-label="Message Afterburner Jarvis" />
+            <input id="bot-drawer-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans or reports..." aria-label="Message Afterburner Jarvis" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bot-slash-menu" aria-haspopup="listbox" />
             <button class="primary" type="submit">Send</button>
           </form>
           <p class="slash-hint" id="bot-slash-hint">Dev-only chat commands: <b>/agents</b> <b>/agents main</b> <b>/bans</b> <b>/check</b> <b>/help</b></p>
@@ -3778,6 +3792,7 @@
     $("bot-drawer-msg").textContent = "";
     var note = $("bot-slash-note");
     if (note) note.textContent = "";
+    hideBotSlashMenu();
   }
   // The bot workspace lives inside the main chat pane (not an overlay drawer),
   // so bots sit where conversations do.
@@ -3807,6 +3822,7 @@
     var pane = $("bot-space");
     if (!pane || pane.hidden) return;
     pane.hidden = true;
+    hideBotSlashMenu();
     document.body.classList.remove("bot-open");
     $("rail-jarvis").setAttribute("aria-expanded", "false");
     $("rail-main").setAttribute("aria-expanded", "false");
@@ -5164,6 +5180,111 @@
     var el = $("bot-slash-note");
     if (el) el.textContent = text || "";
   }
+  // Discord-style slash command picker: typing "/" opens a filterable list,
+  // Up/Down moves through it, Tab completes, Enter or a click runs the command.
+  var BOT_SLASH_COMMANDS = [
+    { cmd: "/agents", desc: "Open Jarvis, or Main Bot with main" },
+    { cmd: "/agents main", desc: "Open Afterburner Main Bot" },
+    { cmd: "/bans", desc: "Reload ban reports" },
+    { cmd: "/check", desc: "Run a Main Bot check" },
+    { cmd: "/help", desc: "Show the dev-only command list" }
+  ];
+  var botSlashOptions = [];
+  var botSlashActive = 0;
+  function hideBotSlashMenu() {
+    var menu = $("bot-slash-menu");
+    var input = $("bot-drawer-input");
+    botSlashOptions = [];
+    botSlashActive = 0;
+    if (menu) {
+      menu.hidden = true;
+      menu.replaceChildren();
+    }
+    if (input) {
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+  function botSlashMatches(value) {
+    var v = String(value || "");
+    var m = /^\/([^\s]*)(?:\s+(.*))?$/.exec(v);
+    if (!m) return [];
+    var word = (m[1] || "").toLowerCase();
+    var rest = m[2] === undefined ? null : m[2].toLowerCase();
+    return BOT_SLASH_COMMANDS.filter(function (item) {
+      var full = item.cmd.slice(1).toLowerCase();
+      if (rest === null) return full.indexOf(word) === 0;
+      var sp = full.indexOf(" ");
+      if (sp < 0 || full.slice(0, sp) !== word) return false;
+      return full.slice(sp + 1).indexOf(rest) === 0;
+    });
+  }
+  function renderBotSlashMenu(options) {
+    var menu = $("bot-slash-menu");
+    var input = $("bot-drawer-input");
+    if (!menu || !input) return;
+    if (!options.length) {
+      botSlashOptions = [];
+      hideBotSlashMenu();
+      return;
+    }
+    botSlashOptions = options;
+    if (botSlashActive < 0 || botSlashActive >= options.length) botSlashActive = 0;
+    menu.replaceChildren();
+    options.forEach(function (item, i) {
+      var on = i === botSlashActive;
+      var opt = document.createElement("button");
+      opt.type = "button";
+      opt.className = "bot-slash-opt" + (on ? " active" : "");
+      opt.id = "bot-slash-opt-" + i;
+      opt.setAttribute("role", "option");
+      opt.setAttribute("aria-selected", on ? "true" : "false");
+      opt.tabIndex = -1;
+      var cmd = document.createElement("span");
+      cmd.className = "bot-slash-cmd";
+      cmd.textContent = item.cmd;
+      var desc = document.createElement("span");
+      desc.className = "bot-slash-desc";
+      desc.textContent = item.desc;
+      opt.appendChild(cmd);
+      opt.appendChild(desc);
+      opt.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+      opt.addEventListener("click", function () {
+        botSlashActive = i;
+        pickBotSlashOption(true);
+      });
+      menu.appendChild(opt);
+    });
+    menu.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant", "bot-slash-opt-" + botSlashActive);
+  }
+  function updateBotSlashMenu() {
+    var input = $("bot-drawer-input");
+    if (!input || !isDev()) {
+      hideBotSlashMenu();
+      return;
+    }
+    botSlashActive = 0;
+    renderBotSlashMenu(botSlashMatches(input.value));
+  }
+  function pickBotSlashOption(execute) {
+    var input = $("bot-drawer-input");
+    if (!input || !botSlashOptions.length) return false;
+    var item = botSlashOptions[botSlashActive] || botSlashOptions[0];
+    if (!item) return false;
+    input.value = item.cmd + (item.cmd === "/agents" ? " " : "");
+    hideBotSlashMenu();
+    input.focus();
+    if (execute) {
+      var form = $("bot-drawer-form");
+      if (form) {
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
+    }
+    return true;
+  }
   async function runBotSlash(raw) {
     if (!isDev()) return false;
     var parts = String(raw || "").trim().split(/\s+/);
@@ -5222,24 +5343,37 @@
     var input = $("bot-drawer-input");
     var msg = $("bot-drawer-msg");
     var btn = form ? form.querySelector('button[type="submit"]') : null;
+    var slashBlurTimer = null;
     if (!form || !input || !btn) return;
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       var bot = botDrawerBot;
       var text = input.value.trim();
       msg.textContent = "";
-      if (text.length < 2) {
-        msg.textContent = "Type a message first.";
-        input.focus();
-        return;
-      }
       if (text.charAt(0) === "/") {
+        // Resolve a partial slash command against the highlighted suggestion,
+        // so Enter runs "/he" as /help and "/" as /agents like Discord's picker.
+        if (botSlashOptions.length) {
+          var pick = botSlashOptions[botSlashActive] || botSlashOptions[0];
+          if (pick && pick.cmd.toLowerCase().indexOf(text.toLowerCase()) === 0) text = pick.cmd;
+        }
+        hideBotSlashMenu();
+        if (text.length < 2) {
+          msg.textContent = "Type a message first.";
+          input.focus();
+          return;
+        }
         var handled = await runBotSlash(text);
         if (handled) {
           input.value = "";
           input.focus();
           return;
         }
+        input.value = text;
+      } else if (text.length < 2) {
+        msg.textContent = "Type a message first.";
+        input.focus();
+        return;
       }
       input.disabled = true;
       btn.disabled = true;
@@ -5279,6 +5413,33 @@
         btn.disabled = false;
         input.focus();
       }
+    });
+    input.addEventListener("input", updateBotSlashMenu);
+    input.addEventListener("keydown", function (ev) {
+      var menu = $("bot-slash-menu");
+      if (!menu || menu.hidden) return;
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        if (!botSlashOptions.length) return;
+        var step = ev.key === "ArrowDown" ? 1 : -1;
+        botSlashActive = (botSlashActive + step + botSlashOptions.length) % botSlashOptions.length;
+        renderBotSlashMenu(botSlashOptions);
+      } else if (ev.key === "Tab" && !ev.shiftKey) {
+        ev.preventDefault();
+        pickBotSlashOption(false);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        hideBotSlashMenu();
+      }
+    });
+    input.addEventListener("blur", function () {
+      clearTimeout(slashBlurTimer);
+      slashBlurTimer = setTimeout(hideBotSlashMenu, 150);
+    });
+    input.addEventListener("focus", function () {
+      clearTimeout(slashBlurTimer);
+      if (input.value.charAt(0) === "/") updateBotSlashMenu();
     });
   }
 

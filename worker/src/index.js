@@ -160,6 +160,52 @@ const MAIN_RULES_KEY = "main:rules";
 const MAIN_BOT_REGISTRY = [
   { id: "jarvis", name: "Afterburner Jarvis", role: "Moderation, suggested-message replies and bug replies", areas: ["bans", "suggestions", "bugs"] },
 ];
+
+// ---- Main Bot: public website knowledge ----
+// Only what the public pages already say (index, help, terms, report and
+// suggestion pages). Deliberately excludes personal data, IP addresses,
+// security/anti-abuse internals, admin controls and private owner details.
+const MAIN_SITE_KB = [
+  { re: /\b(?:who (?:runs|made|owns|built)|developer|owner|operated)\b/i,
+    a: "Afterburner is a small, end-to-end encrypted chat service run by a single developer, who also acts as its moderator. You can reach them through the Help page or the bug report form." },
+  { re: /\b(?:6-character|6 character|six-character|my code|account code|public code)\b/i,
+    a: "Every account gets a 6-character code like K7Q-2M9. It is your public address in the chat: people use it to start a direct chat with you. Click it on the chat page to copy it." },
+  { re: /\bsign ?up\b|\bregister\b|\bcreate (?:an )?account\b|\bpassword\b|\bforgot\b/i,
+    a: "To sign up, open the chat and choose a username (3-20 letters, numbers, - or _), a password of at least 8 characters, and enter your date of birth. You must be 18 or older. There is no password reset yet because no email is stored, so keep your password safe." },
+  { re: /\bgroups?\b|\bgroup codes?\b|\bcreate (?:a )?group\b/i,
+    a: "Press Create group to get a group code. Anyone you give that code can join and read the room, so treat a group code like a password. Group messages are encrypted with a key derived from the group code." },
+  { re: /\b(?:call|voice|video)\b/i,
+    a: "Afterburner Chat supports voice notes, GIFs and end-to-end encrypted voice and video calls. The server only ever holds ciphertext, so nobody outside the chat can read what you send." },
+  { re: /\b(?:privacy|encrypt\w*|encryption|end.to.end|e2e|read my messages|private)\b/i,
+    a: "Chats are end-to-end encrypted. Direct messages use keys only you and the other person have (ECDH P-256 + AES-GCM) and groups use a key derived from the group code. The server only stores encrypted text and can't read your messages. Your chat key is rebuilt on each device from your password in your browser." },
+  { re: /\b(?:what data|stored about me|store about me|collect|my data|data stored)\b/i,
+    a: "Afterburner stores your username, your 6-character code and a hashed password - never the password itself. Your date of birth is only checked once at signup and is not stored. There is no email, phone number, real name or cookies for normal accounts." },
+  { re: /\b(?:new device|other device|old messages|messages on (?:my )?phone|same key)\b/i,
+    a: "Your encryption keys live in your browser. Logging in on another device with the same username and password derives the same key, so you can read new messages there - but if site data was cleared or you never signed in on a device, old encrypted messages can't be decrypted." },
+  { re: /\b(?:rate limit|message not send|not sending|too many|character limit|word limit|500|how many messages|messages? (?:per|in a row|at once|can i send)|send (?:too )?many)\b/i,
+    a: "There is a rate limit of 5 messages per 10 seconds and messages are capped at 500 characters. If the connection drops, the chat reconnects automatically and the status dot shows online when it's back." },
+  { re: /\b(?:report|bug|suggestion|feedback|idea)\b/i,
+    a: "You can report a bug on the Report a bug page and send an idea on the Suggest an idea page. Messages there go privately to the developer only, never publicly, and if you're signed in the reply also appears in your chats." },
+  { re: /\b(?:ban|banned|moderation|moderator|rules|terms|allowed|18|age)\b/i,
+    a: "You must be 18 or older to use Afterburner. The Terms and Conditions page lists the rules: no harassment, hate, threats, illegal content, sexual content involving minors, scams, spam, impersonation, doxxing, malware or ban evasion. People who break them can be banned." },
+  { re: /\b(?:what is afterburner|what can (?:i|you) do|features?|what does (?:the )?(?:site|website|app) do|about)\b/i,
+    a: "Afterburner is an end-to-end encrypted chat with direct chats by 6-character code, groups, voice notes, GIFs, custom wallpapers and themes, and encrypted voice and video calls. The site also hosts small AI, voice-assistant and 3D experiments, all free to use." },
+  { re: /\b(?:theme|dark mode|light mode|wallpaper)\b/i,
+    a: "Afterburner Chat has light and dark themes plus custom wallpapers and chat themes. Your choice is saved on this device." },
+  { re: /\b(?:pages?|website|site|home ?page|help page)\b/i,
+    a: "Afterburner's pages are the home page (index.html), the chat (chat.html), Help (help.html), the Terms and Conditions (terms.html), Report a bug (report.html) and Suggest an idea (suggestion.html). The code is on GitHub." },
+];
+// Private, network or security questions the Main Bot must never answer from
+// site knowledge (credentials, IPs, server internals, secrets).
+const MAIN_SENSITIVE_RE = /\b(?:admin|root|dev|developer|owner)\s+(?:password|login|pass|key|token|secret)\b|\bpassword\s+(?:is|for|of|to)\b|\b(?:api|secret|private|access|signing|encryption)\s+key\b|\b(?:token|secret)\b|\bip\s*address\b|\b(?:server|host|origin|backend|worker)\s+(?:ip|address|url|host|location)\b|\b(?:192\.168|10\.\d+|127\.0\.0\.1)\b|\bdev\.vars\b|\bdev\s+setup\s+key\b|\benv(?:ironment)?\s+var/i;
+
+function mainSiteKnowledge(text) {
+  const s = String(text || "");
+  if (MAIN_SENSITIVE_RE.test(s)) return "";
+  for (const k of MAIN_SITE_KB) if (k.re.test(s)) return k.a;
+  return "";
+}
+
 // Words that name a report category inside an owner's free-text instruction.
 // When several match, the one mentioned last wins (e.g. "not spam, it is
 // harassment" -> harassment).
@@ -4703,10 +4749,16 @@ export class Registry {
     } else if (doSummary && !ruleish) {
       reply = await this.mainChatSummary(topics);
     } else {
-      if (!inst) {
+      const siteAnswer = !inst ? mainSiteKnowledge(text) : "";
+      if (siteAnswer) {
+        reply = siteAnswer + " (I only know what the public Afterburner pages say - I won't share personal, network or security details.)";
+      } else if (!inst && MAIN_SENSITIVE_RE.test(text)) {
+        reply = "I can't share personal details, network or IP addresses, credentials or security internals. I can only answer from the public Afterburner pages - accounts, codes, groups, encryption, reporting or the Terms.";
+      } else if (!inst) {
         reply = "I'm Afterburner Main Bot, the supervisor of Jarvis. Tell me what to do and I'll save it as a rule, e.g. " +
           "\"ban people who say 'free nitro' permanently\", \"manual review for spam\", \"ignore links\" or \"dismiss scams\". " +
-          "You can also ask for \"status\", say \"run check\", or ask me to summarize suggestions, bug reports, chat reports or bans.";
+          "You can also ask me about the Afterburner website - accounts, codes, groups, encryption, reporting or the Terms - " +
+          "or ask for \"status\", say \"run check\", or ask me to summarize suggestions, bug reports, chat reports or bans.";
       } else if (!cfg.enabled) {
         reply = "I'm switched off right now, so I won't change rules. Turn me on in the Main bot tab first.";
       } else {

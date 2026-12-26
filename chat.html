@@ -1376,17 +1376,15 @@
   }
   .rail-dot.jarvis { background: var(--accent1); }
   .rail-dot.main { background: var(--accent2); }
-  .bot-layer {
-    position: fixed; inset: 0; z-index: 96; display: flex; justify-content: flex-end;
-    background: rgba(5, 8, 15, .58); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  /* In-chat workspace for the owner's bot agents. It lives inside the main
+     chat pane (not an overlay drawer), so bots sit where conversations do. */
+  .bot-space {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background: var(--panel); color: var(--text);
+    animation: botSpaceIn .24s cubic-bezier(.2, .8, .2, 1) both;
   }
-  .bot-layer[hidden] { display: none; }
-  .bot-drawer {
-    width: min(470px, 100%); height: 100%; display: flex; flex-direction: column; min-height: 0;
-    background: var(--panel); color: var(--text); border-left: 1px solid var(--line);
-    box-shadow: -24px 0 70px -30px #000; animation: botDrawerIn .28s cubic-bezier(.2, .8, .2, 1) both;
-  }
-  @keyframes botDrawerIn { from { transform: translateX(26px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .bot-space[hidden] { display: none; }
+  @keyframes botSpaceIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
   .bot-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
   .bot-head-avatar { display: grid; place-items: center; flex: none; }
   .bot-head-txt { flex: 1; min-width: 0; }
@@ -1510,18 +1508,57 @@
   .health-grid .dev-stat { padding: 8px 10px; }
   .health-grid .dev-stat b { font-size: 17px; }
   .health-note { margin: 0; font-size: 12px; color: var(--dim); line-height: 1.5; }
+  /* learning power + overall health meters */
+  .health-meters { display: grid; gap: 10px; }
+  .health-meter { display: grid; gap: 5px; }
+  .health-meter-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+  .health-meter-top b { color: var(--text); font-weight: 600; font-size: 12.5px; letter-spacing: .01em; }
+  .health-meter-top span { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .health-meter .health-bar span.learn { background: linear-gradient(90deg, #7cc0ff, #8fe3b0); }
+  .health-meter .health-bar span.overall { background: linear-gradient(90deg, var(--accent2), var(--accent1)); }
+  .health-meter-note { font-size: 11.5px; color: var(--dim); line-height: 1.45; }
+  /* in-chat ban reports + grading */
+  .bot-bans { display: grid; gap: 10px; }
+  .bot-bans-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .bot-bans-head h3 { margin: 0; font-size: 13.5px; }
+  .bot-bans-head .dev-note { margin: 0; font-size: 11.5px; }
+  .bot-bans .ban-card { background: var(--bg); }
+  .bot-bans-empty { border: 1px dashed var(--line-2); border-radius: 12px; padding: 12px; font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+  .bot-bans-msg { margin: 0; font-size: 12px; }
+  .bot-bans-msg:empty { display: none; }
+  /* dev-only slash command hint */
+  .slash-hint { font-size: 11.5px; color: var(--dim); padding: 0 16px 8px; margin: 0; }
+  .slash-note { margin: 0; padding: 8px 16px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); line-height: 1.45; }
+  .slash-note:empty { display: none; }
+  /* key gate: chat viewing stays blocked until the device key is unlocked */
+  body.key-locked .sidebar .conv-list,
+  body.key-locked .sidebar .conv-search,
+  body.key-locked .sidebar .new-chat,
+  body.key-locked #rail-add,
+  body.key-locked #rail-jarvis,
+  body.key-locked #rail-main { pointer-events: none; opacity: .45; }
+  body.key-locked #pane-empty,
+  body.key-locked #room,
+  body.key-locked #bot-space { display: none !important; }
+  .chatpane #key-unlock {
+    margin: auto; width: min(460px, calc(100% - 32px));
+  }
+  body.key-locked .chatpane { justify-content: center; }
+  .key-unlock-foot { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
+  .key-unlock-foot button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent1); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .key-unlock-foot button:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
   .fix-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
   .fix-card { display: grid; gap: 4px; }
   .health-fixes { display: grid; gap: 6px; }
   .health-fix { border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
   .health-fix b { color: var(--text); font-weight: 600; }
   @media (max-width: 640px) {
-    .bot-drawer { width: 100%; border-left: 0; }
+    .bot-space { width: 100%; }
     .bot-head { padding: 12px 14px; }
     .bot-body { padding: 12px 14px 16px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .bot-drawer, .bchat-row, .bchat-typing i { animation: none !important; }
+    .bot-space, .bchat-row, .bchat-typing i { animation: none !important; }
     .sim-step, .bot-tab, .health-bar span { transition: none !important; }
     .sim-step.is-active { transform: none; }
   }
@@ -1887,7 +1924,101 @@
             <button class="primary" type="submit" id="key-unlock-btn">Unlock</button>
           </form>
           <p class="msg err" id="key-unlock-msg" role="alert"></p>
+          <p class="key-unlock-foot">Wrong account? <button type="button" id="key-unlock-logout">Log out</button> to switch accounts. Your key stays in this browser until you clear site data.</p>
         </div>
+
+        <section class="bot-space" id="bot-space" aria-label="Bot agents" hidden>
+          <header class="bot-head">
+            <span class="bot-head-avatar" id="bot-head-avatar" aria-hidden="true"></span>
+            <div class="bot-head-txt">
+              <h2 id="bot-drawer-title">Afterburner Jarvis</h2>
+              <p class="bot-status"><span class="bot-online" aria-hidden="true"></span><span id="bot-drawer-status">Online &middot; private to the admin account</span></p>
+            </div>
+            <button class="ghost" id="bot-close" type="button" aria-label="Close bot chat and return to conversations">Back to chats</button>
+          </header>
+          <div class="bot-tabs" id="bot-tabs" role="tablist" aria-label="Bot agents">
+            <button type="button" class="bot-tab active" id="bot-tab-jarvis" role="tab" aria-selected="true" aria-controls="bot-pane-jarvis">Afterburner Jarvis</button>
+            <button type="button" class="bot-tab" id="bot-tab-main" role="tab" aria-selected="false" aria-controls="bot-pane-main" tabindex="-1">Afterburner Main Bot</button>
+          </div>
+          <p class="msg err bot-err" id="bot-drawer-msg" role="alert"></p>
+          <p class="slash-note" id="bot-slash-note" role="status" aria-live="polite"></p>
+          <div class="bot-body" id="bot-body">
+            <section id="bot-pane-jarvis" role="tabpanel" aria-labelledby="bot-tab-jarvis">
+              <div class="bot-bans" id="bot-bans-jarvis" aria-live="polite"></div>
+              <div class="health-card" id="bot-jarvis-health" aria-live="polite">
+                <div class="health-caption">Loading Jarvis health...</div>
+              </div>
+              <div class="bchat" id="bot-jarvis-chat" aria-live="polite" style="margin-top:12px"></div>
+            </section>
+            <section id="bot-pane-main" role="tabpanel" aria-labelledby="bot-tab-main" hidden>
+              <div class="bot-bans" id="bot-bans-main" aria-live="polite"></div>
+              <div class="health-card" id="bot-main-health" aria-live="polite">
+                <div class="health-caption">Loading Main Bot health...</div>
+              </div>
+              <div class="bchat" id="bot-main-chat" aria-live="polite" style="margin-top:12px"></div>
+            </section>
+      <section class="bot-demo" id="bot-demo" aria-labelledby="bot-demo-title">
+        <div class="bot-demo-title-row">
+          <h3 id="bot-demo-title">How the loop works</h3>
+          <span class="sim-pill">Simulated</span>
+        </div>
+        <span class="dev-note">Sample data only. This walkthrough runs in your browser, calls no API and saves nothing - it is not a real ban.</span>
+        <ol class="sim-steps" id="sim-steps">
+          <li class="sim-step" data-sim-step="0">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">1</span>
+              <b>Jarvis acts on a report</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">A chat report matches a rule, so Jarvis bans the sender and logs what it saw and why.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span>Report: &ldquo;free nitro, DM me&rdquo; &rarr; <b>Jarvis:</b> timed ban, 7 days, spam, 94% sure</div>
+          </li>
+          <li class="sim-step" data-sim-step="1">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">2</span>
+              <b>You grade the ban</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">In the Ban log you mark the call wrong. Your grade is the only training signal the bots use.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>You:</b> &ldquo;It did wrong&rdquo; - that was a joke between friends, not spam</div>
+          </li>
+          <li class="sim-step" data-sim-step="2">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">3</span>
+              <b>Main Bot repairs it</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">With auto-fix and learning on, Main Bot lifts the ban and saves a rule from your grade.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Main Bot:</b> lifted the 7-day ban &middot; learned: spam needs a link or repeat pattern</div>
+          </li>
+          <li class="sim-step" data-sim-step="3">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">4</span>
+              <b>The next case is caught</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">Jarvis checks the learned rule before acting, so matching cases are handled the way your grade asked.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Jarvis:</b> next &ldquo;free nitro&rdquo; report &rarr; learned rule matched &rarr; handed to you for manual review</div>
+          </li>
+        </ol>
+        <div class="sim-actions">
+          <button class="primary" id="sim-play" type="button">Play demo</button>
+          <button class="ghost" id="sim-reset" type="button">Reset</button>
+          <span class="dev-note">The highlighted step is the part of the loop running right now.</span>
+        </div>
+      </section>
+          </div>
+          <form class="bot-composer" id="bot-drawer-form">
+            <input id="bot-drawer-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans or reports..." aria-label="Message Afterburner Jarvis" />
+            <button class="primary" type="submit">Send</button>
+          </form>
+          <p class="slash-hint" id="bot-slash-hint">Dev-only chat commands: <b>/agents</b> <b>/agents main</b> <b>/bans</b> <b>/check</b> <b>/help</b></p>
+          <div class="bot-foot">
+            <span class="dev-note">Bot replies are stored for the admin account only.</span>
+            <span style="flex:1"></span>
+            <button class="ghost" id="bot-open-panel" type="button">Open full controls</button>
+          </div>
+        </section>
 
         <div class="room" id="room" hidden>
           <div class="room-head">
@@ -2263,97 +2394,6 @@
           </div>
         </div>
       </section>
-    </div>
-  </section>
-</div>
-
-<div class="bot-layer" id="bot-layer" hidden>
-  <section class="bot-drawer" id="bot-drawer" role="dialog" aria-modal="true" aria-labelledby="bot-drawer-title">
-    <header class="bot-head">
-      <span class="bot-head-avatar" id="bot-head-avatar" aria-hidden="true"></span>
-      <div class="bot-head-txt">
-        <h2 id="bot-drawer-title">Afterburner Jarvis</h2>
-        <p class="bot-status"><span class="bot-online" aria-hidden="true"></span><span id="bot-drawer-status">Online &middot; private to the admin account</span></p>
-      </div>
-      <button class="ghost" id="bot-close" type="button" aria-label="Close bot chat">Close</button>
-    </header>
-    <div class="bot-tabs" id="bot-tabs" role="tablist" aria-label="Bots">
-      <button type="button" class="bot-tab active" id="bot-tab-jarvis" role="tab" aria-selected="true" aria-controls="bot-pane-jarvis">Afterburner Jarvis</button>
-      <button type="button" class="bot-tab" id="bot-tab-main" role="tab" aria-selected="false" aria-controls="bot-pane-main" tabindex="-1">Afterburner Main Bot</button>
-    </div>
-    <p class="msg err bot-err" id="bot-drawer-msg" role="alert"></p>
-    <div class="bot-body" id="bot-body">
-      <section id="bot-pane-jarvis" role="tabpanel" aria-labelledby="bot-tab-jarvis">
-        <div class="health-card" id="bot-jarvis-health" aria-live="polite">
-          <div class="health-caption">Loading Jarvis health...</div>
-        </div>
-        <div class="bchat" id="bot-jarvis-chat" aria-live="polite" style="margin-top:12px"></div>
-      </section>
-      <section id="bot-pane-main" role="tabpanel" aria-labelledby="bot-tab-main" hidden>
-        <div class="health-card" id="bot-main-health" aria-live="polite">
-          <div class="health-caption">Loading Main Bot health...</div>
-        </div>
-        <div class="bchat" id="bot-main-chat" aria-live="polite" style="margin-top:12px"></div>
-      </section>
-      <section class="bot-demo" id="bot-demo" aria-labelledby="bot-demo-title">
-        <div class="bot-demo-title-row">
-          <h3 id="bot-demo-title">How the loop works</h3>
-          <span class="sim-pill">Simulated</span>
-        </div>
-        <span class="dev-note">Sample data only. This walkthrough runs in your browser, calls no API and saves nothing - it is not a real ban.</span>
-        <ol class="sim-steps" id="sim-steps">
-          <li class="sim-step" data-sim-step="0">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">1</span>
-              <b>Jarvis acts on a report</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">A chat report matches a rule, so Jarvis bans the sender and logs what it saw and why.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span>Report: &ldquo;free nitro, DM me&rdquo; &rarr; <b>Jarvis:</b> timed ban, 7 days, spam, 94% sure</div>
-          </li>
-          <li class="sim-step" data-sim-step="1">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">2</span>
-              <b>You grade the ban</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">In the Ban log you mark the call wrong. Your grade is the only training signal the bots use.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>You:</b> &ldquo;It did wrong&rdquo; - that was a joke between friends, not spam</div>
-          </li>
-          <li class="sim-step" data-sim-step="2">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">3</span>
-              <b>Main Bot repairs it</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">With auto-fix and learning on, Main Bot lifts the ban and saves a rule from your grade.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Main Bot:</b> lifted the 7-day ban &middot; learned: spam needs a link or repeat pattern</div>
-          </li>
-          <li class="sim-step" data-sim-step="3">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">4</span>
-              <b>The next case is caught</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">Jarvis checks the learned rule before acting, so matching cases are handled the way your grade asked.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Jarvis:</b> next &ldquo;free nitro&rdquo; report &rarr; learned rule matched &rarr; handed to you for manual review</div>
-          </li>
-        </ol>
-        <div class="sim-actions">
-          <button class="primary" id="sim-play" type="button">Play demo</button>
-          <button class="ghost" id="sim-reset" type="button">Reset</button>
-          <span class="dev-note">The highlighted step is the part of the loop running right now.</span>
-        </div>
-      </section>
-    </div>
-    <form class="bot-composer" id="bot-drawer-form">
-      <input id="bot-drawer-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans or reports..." aria-label="Message Afterburner Jarvis" />
-      <button class="primary" type="submit">Send</button>
-    </form>
-    <div class="bot-foot">
-      <span class="dev-note">Private to the admin account. Bot replies are stored for this account only.</span>
-      <span style="flex:1"></span>
-      <button class="ghost" id="bot-open-panel" type="button">Open full controls</button>
     </div>
   </section>
 </div>
@@ -2839,12 +2879,15 @@
     if (text) $("key-unlock-text").textContent = text;
     $("key-unlock-msg").textContent = "";
     box.hidden = false;
+    // Block conversations and bots until this device has the account key.
+    document.body.classList.add("key-locked");
   }
   function hideKeyUnlock() {
     var box = $("key-unlock");
     if (box) box.hidden = true;
     $("key-unlock-pw").value = "";
     $("key-unlock-msg").textContent = "";
+    document.body.classList.remove("key-locked");
   }
 
   // Derive this account's key pair from the credentials just used to log in
@@ -3232,7 +3275,13 @@
     renderBanBanner();
     if (!me || !me.developer) {
       await loadPrivateKey();
+      if (!privKeyJwk) document.body.classList.add("key-locked");
       await ensureKeys().catch(function () {});
+      // Every normal account must unlock its key before any chat or bot pane
+      // is readable; only the dev account (which has no E2E key) skips this.
+      if (!privKeyJwk) document.body.classList.add("key-locked");
+    } else {
+      hideKeyUnlock();
     }
     $("auth").hidden = true;
     $("auth").classList.remove("done");
@@ -3240,7 +3289,7 @@
     $("app-wrap").classList.remove("enter");
     void $("app-wrap").offsetWidth;
     $("app-wrap").classList.add("enter");
-    if (!me || !me.developer) { closeDevPanel(); closeBotDrawer(); }
+    if (!me || !me.developer) { closeDevPanel(); closeBotSpace(); }
     renderMe();
     startHeartbeat();
     connectInbox();
@@ -3266,6 +3315,12 @@
     $("rail-dev").hidden = !me.developer;
     $("rail-jarvis").hidden = !me.developer;
     $("rail-main").hidden = !me.developer;
+    var slashHint = $("bot-slash-hint");
+    if (slashHint) slashHint.hidden = !me.developer;
+    if (!me.developer) {
+      var botSpace = $("bot-space");
+      if (botSpace) botSpace.hidden = true;
+    }
     $("dev-open-top").hidden = !me.developer;
     $("display-name-field").hidden = !me.developer;
     $("avatar-photo-field").hidden = !me.developer;
@@ -3300,7 +3355,7 @@
 
   function showAuth() {
     closeDevPanel();
-    closeBotDrawer();
+    closeBotSpace();
     me = null;
     devFeedback = []; devFiles = []; devLogs = []; devLogCurrent = ""; devReports = []; devBans = [];
     devJarvis = null; devMain = null; MAIN_CHAT.jarvis = []; MAIN_CHAT.main = [];
@@ -3658,7 +3713,7 @@
 
   function openDevPanel(tab) {
     if (!isDev()) return;
-    closeBotDrawer();
+    closeBotSpace();
     var layer = $("dev-layer");
     if (layer.hidden) devOpener = document.activeElement;
     layer.hidden = false;
@@ -3667,15 +3722,15 @@
     var active = $("dev-tab-" + devTab);
     if (active) active.focus();
   }
-  function isBotDrawerOpen() {
-    var layer = $("bot-layer");
-    return !!(layer && !layer.hidden);
+  function isBotPaneOpen() {
+    var pane = $("bot-space");
+    return !!(pane && !pane.hidden);
   }
   function closeDevPanel() {
     var layer = $("dev-layer");
     if (!layer || layer.hidden) return;
     layer.hidden = true;
-    if (!isBotDrawerOpen()) setDevInert(false);
+    if (!isBotPaneOpen()) setDevInert(false);
     var opener = devOpener;
     devOpener = null;
     if (opener && opener !== document.body && document.contains(opener) && typeof opener.focus === "function") {
@@ -3708,7 +3763,7 @@
   });
 
   /* ----- bot drawer: owner-only chat with Jarvis / Main Bot ----- */
-  var BOT_TABS = ["jarvis", "main"], botDrawerBot = "jarvis", botOpener = null;
+  var BOT_TABS = ["jarvis", "main"], botDrawerBot = "jarvis";
   var simTimer = null, simPlaying = false;
 
   function botIcon(bot, size) {
@@ -3797,57 +3852,67 @@
       : "Ask Main Bot for status, rules or repairs - or teach it a rule...";
     input.setAttribute("aria-label", "Message " + title);
     $("bot-drawer-msg").textContent = "";
+    var note = $("bot-slash-note");
+    if (note) note.textContent = "";
   }
-  function openBotDrawer(bot) {
+  // The bot workspace lives inside the main chat pane (not an overlay drawer),
+  // so bots sit where conversations do.
+  function openBotSpace(bot) {
     if (!isDev()) return;
     bot = bot === "main" ? "main" : "jarvis";
     var devLayer = $("dev-layer");
     if (devLayer && !devLayer.hidden) closeDevPanel();
-    var layer = $("bot-layer");
-    if (!layer) return;
-    if (layer.hidden) {
-      botOpener = document.activeElement;
-      layer.hidden = false;
-      setDevInert(true);
-    }
+    var pane = $("bot-space");
+    if (!pane) return;
+    if (document.body.classList.contains("key-locked")) return;
+    pane.hidden = false;
+    $("room").hidden = true;
+    $("pane-empty").hidden = true;
+    document.body.classList.add("bot-open");
     $("rail-jarvis").setAttribute("aria-expanded", "true");
     $("rail-main").setAttribute("aria-expanded", "true");
+    $("bot-tab-jarvis").setAttribute("aria-selected", String(bot === "jarvis"));
+    $("bot-tab-main").setAttribute("aria-selected", String(bot === "main"));
     setBotTab(bot);
-    loadBotDrawer(bot);
+    loadBotSpace(bot);
     var tab = $("bot-tab-" + bot);
     if (tab) tab.focus();
   }
-  function closeBotDrawer() {
-    var layer = $("bot-layer");
-    if (!layer || layer.hidden) return;
-    layer.hidden = true;
+  function closeBotSpace() {
+    var pane = $("bot-space");
+    if (!pane || pane.hidden) return;
+    pane.hidden = true;
     simReset();
-    var devLayer = $("dev-layer");
-    if (!devLayer || devLayer.hidden) setDevInert(false);
+    document.body.classList.remove("bot-open");
     $("rail-jarvis").setAttribute("aria-expanded", "false");
     $("rail-main").setAttribute("aria-expanded", "false");
-    var opener = botOpener;
-    botOpener = null;
-    if (opener && opener !== document.body && document.contains(opener) && typeof opener.focus === "function") {
-      try { opener.focus(); } catch (e) {}
+    if (roomSpec && document.body.classList.contains("room-open")) {
+      $("room").hidden = false;
+      $("pane-empty").hidden = true;
+    } else {
+      $("room").hidden = true;
+      $("pane-empty").hidden = false;
     }
   }
   function switchBotTab(tab) {
     if (tab === botDrawerBot) return;
     setBotTab(tab);
-    loadBotDrawer(tab);
+    loadBotSpace(tab);
     var btn = $("bot-tab-" + tab);
     if (btn) btn.focus();
   }
-  $("rail-jarvis").addEventListener("click", function () { openBotDrawer("jarvis"); });
-  $("rail-main").addEventListener("click", function () { openBotDrawer("main"); });
-  $("bot-close").addEventListener("click", closeBotDrawer);
+  $("rail-jarvis").addEventListener("click", function () { openBotSpace("jarvis"); });
+  $("rail-main").addEventListener("click", function () { openBotSpace("main"); });
+  $("bot-close").addEventListener("click", function () {
+    closeBotSpace();
+    var rail = $("rail-chats");
+    if (rail) rail.focus();
+  });
   $("bot-open-panel").addEventListener("click", function () {
     var tab = botDrawerBot;
-    closeBotDrawer();
+    closeBotSpace();
     openDevPanel(tab);
   });
-  $("bot-layer").addEventListener("click", function (e) { if (e.target === $("bot-layer")) closeBotDrawer(); });
   $("bot-tab-jarvis").addEventListener("click", function () { switchBotTab("jarvis"); });
   $("bot-tab-main").addEventListener("click", function () { switchBotTab("main"); });
   $("bot-tabs").addEventListener("keydown", function (e) {
@@ -3862,21 +3927,13 @@
     switchBotTab(BOT_TABS[next]);
   });
   document.addEventListener("keydown", function (e) {
-    var layer = $("bot-layer");
-    if (!layer || layer.hidden) return;
-    if (e.key === "Escape") { e.preventDefault(); closeBotDrawer(); return; }
-    if (e.key !== "Tab") return;
-    var focusables = Array.prototype.filter.call(
-      layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-      function (el) { return !el.disabled && el.getClientRects().length > 0; }
-    );
-    if (!focusables.length) return;
-    var first = focusables[0], last = focusables[focusables.length - 1];
-    var active = document.activeElement;
-    if (e.shiftKey) {
-      if (active === first || !layer.contains(active)) { e.preventDefault(); last.focus(); }
-    } else if (active === last || !layer.contains(active)) {
-      e.preventDefault(); first.focus();
+    var pane = $("bot-space");
+    if (!pane || pane.hidden) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeBotSpace();
+      var rail = $("rail-chats");
+      if (rail) rail.focus();
     }
   });
 
@@ -4605,6 +4662,12 @@
       mainApplySnapshot(data.snapshot);
       renderDevBanlog();
       renderDevMain();
+      // Keep the in-chat ban reports and health meters in sync with the panel.
+      renderBotBans("jarvis");
+      renderBotBans("main");
+      try { devJarvis = await api("/api/admin/jarvis"); } catch (e) {}
+      if (devJarvis) renderBotHealth("jarvis");
+      if (devMain) renderBotHealth("main");
       return data;
     } catch (err) {
       if (errEl) errEl.textContent = err.message || "That didn't work. Try again.";
@@ -4642,7 +4705,7 @@
     list.forEach(function (b) { host.appendChild(banlogCard(b)); });
   }
 
-  function banlogCard(b) {
+  function banlogCard(b, msgEl) {
     var card = devEl("article", "dev-card ban-card");
     var cat = MAIN_CATEGORY_LABEL[b.category] ? b.category : "other";
     var thumb = devEl("div", "ban-thumb ban-cat-" + cat);
@@ -4674,7 +4737,7 @@
 
     var status = devEl("div", "dev-card-msg");
     status.setAttribute("role", "status");
-    var topMsg = $("dev-banlog-msg");
+    var topMsg = msgEl || $("dev-banlog-msg");
 
     if (b.review) {
       var stamp = devEl("div", "ban-stamp");
@@ -4730,6 +4793,40 @@
     main.appendChild(status);
     card.appendChild(main);
     return card;
+  }
+
+  // Ban reports shown directly in the in-chat bot workspace, with the owner's
+  // right / wrong / something-else grading buttons on each pending case.
+  function renderBotBans(bot) {
+    var host = $("bot-bans-" + bot);
+    if (!host) return;
+    host.replaceChildren();
+    var head = devEl("div", "bot-bans-head");
+    head.appendChild(devEl("h3", "", bot === "jarvis" ? "Ban reports" : "Supervised bans"));
+    head.appendChild(devEl("span", "dev-note", "Grade each call: it trains the bots."));
+    host.appendChild(head);
+    if (!devMain) {
+      host.appendChild(devEl("div", "bot-bans-empty", "Loading ban reports..."));
+      return;
+    }
+    // Main Bot supervises every bot, so its tab lists all bans; each bot's own
+    // tab lists only the bans that bot issued.
+    var all = (devMain.bans || []).filter(function (b) { return bot === "main" || !b.bot || b.bot === bot; });
+    if (!all.length) {
+      host.appendChild(devEl("div", "bot-bans-empty", bot === "jarvis"
+        ? "No ban reports yet. When Jarvis bans someone from a chat report, the case appears here with what it saw and why."
+        : "No supervised bans yet."));
+      return;
+    }
+    var msg = devEl("p", "msg err bot-bans-msg");
+    msg.setAttribute("role", "alert");
+    host.appendChild(msg);
+    var todo = all.filter(function (b) { return !b.review; }).length;
+    host.appendChild(devEl("div", "bot-bans-empty", todo ? todo + " waiting for your grade." : "All caught up - every ban is graded."));
+    all.slice(0, 6).forEach(function (b) { host.appendChild(banlogCard(b, msg)); });
+    if (all.length > 6) {
+      host.appendChild(devEl("div", "bot-bans-empty", "Showing the 6 newest of " + all.length + " bans. Open full controls for the full Ban log."));
+    }
   }
 
   async function loadDevMain() {
@@ -5085,20 +5182,19 @@
     }
   }
 
-  async function loadBotDrawer(bot) {
+  async function loadBotSpace(bot) {
     if (!isDev()) return;
     $("bot-drawer-msg").textContent = "";
     renderBotChat(bot);
+    renderBotBans("jarvis");
+    renderBotBans("main");
     try {
-      if (bot === "jarvis") {
-        var j = await api("/api/admin/jarvis");
-        devJarvis = j;
-        if (botDrawerBot === "jarvis") renderBotHealth("jarvis");
-      } else {
-        var m = await api("/api/admin/main");
-        devMain = m;
-        if (botDrawerBot === "main") renderBotHealth("main");
-      }
+      devMain = await api("/api/admin/main");
+      if (bot === "jarvis") devJarvis = await api("/api/admin/jarvis");
+      renderBotBans("jarvis");
+      renderBotBans("main");
+      if (botDrawerBot === "jarvis") renderBotHealth("jarvis");
+      if (botDrawerBot === "main") renderBotHealth("main");
       if (botDrawerBot === bot) await loadBotChat(bot);
     } catch (err) {
       if (botDrawerBot === bot) {
@@ -5137,7 +5233,65 @@
     });
   }
 
-  function wireBotDrawer() {
+  var BOT_SLASH_HELP = "Dev-only commands: /agents (open Jarvis) \u00b7 /agents main (open Main Bot) \u00b7 /bans (reload ban reports) \u00b7 /check (run a Main Bot check) \u00b7 /help. Grade bans right / wrong / something else on the cards above.";
+  function botSlashNote(text) {
+    var el = $("bot-slash-note");
+    if (el) el.textContent = text || "";
+  }
+  async function runBotSlash(raw) {
+    if (!isDev()) return false;
+    var parts = String(raw || "").trim().split(/\s+/);
+    var cmd = (parts[0] || "").toLowerCase();
+    var arg = (parts[1] || "").toLowerCase();
+    if (cmd === "/agents") {
+      var want = arg === "main" ? "main" : "jarvis";
+      setBotTab(want);
+      var tab = $("bot-tab-" + want);
+      if (tab) tab.focus();
+      loadBotSpace(want);
+      botSlashNote(MAIN_BOT_NAME[want] + " is active. Type below to chat with it.");
+      return true;
+    }
+    if (cmd === "/bans") {
+      try {
+        devMain = await api("/api/admin/main");
+        renderBotBans("jarvis");
+        renderBotBans("main");
+        renderBotHealth("main");
+        botSlashNote("Ban reports reloaded: " + ((devMain.bans || []).length) + " total.");
+      } catch (err) {
+        $("bot-drawer-msg").textContent = err.message || "Couldn't reload ban reports.";
+      }
+      return true;
+    }
+    if (cmd === "/check") {
+      botSlashNote("Running a check\u2026");
+      try {
+        var data = await api("/api/admin/main", { method: "POST", body: { check: true } });
+        mainApplySnapshot(data.snapshot);
+        renderDevBanlog();
+        renderDevMain();
+        renderBotBans("jarvis");
+        renderBotBans("main");
+        if (devJarvis) renderBotHealth("jarvis");
+        if (devMain) renderBotHealth("main");
+        var fixes = (data.check && data.check.fixes) || [];
+        botSlashNote(fixes.length
+          ? "Check done: " + fixes.map(function (f) { return f.summary || f.action; }).join(" ")
+          : "Check done: nothing needed fixing.");
+      } catch (err) {
+        $("bot-drawer-msg").textContent = err.message || "Couldn't run a check.";
+      }
+      return true;
+    }
+    if (cmd === "/help") {
+      botSlashNote(BOT_SLASH_HELP);
+      return true;
+    }
+    return false;
+  }
+
+  function wireBotSpace() {
     var form = $("bot-drawer-form");
     var input = $("bot-drawer-input");
     var msg = $("bot-drawer-msg");
@@ -5152,6 +5306,14 @@
         msg.textContent = "Type a message first.";
         input.focus();
         return;
+      }
+      if (text.charAt(0) === "/") {
+        var handled = await runBotSlash(text);
+        if (handled) {
+          input.value = "";
+          input.focus();
+          return;
+        }
       }
       input.disabled = true;
       btn.disabled = true;
@@ -5226,7 +5388,7 @@
   });
   wireBotChat("jarvis");
   wireBotChat("main");
-  wireBotDrawer();
+  wireBotSpace();
 
   /* ----- developer file storage ----- */
   async function loadDevFiles() {
@@ -9558,6 +9720,14 @@
     count.textContent = "";
     $("pane-empty").hidden = true;
     $("room").hidden = false;
+    var botPane = $("bot-space");
+    if (botPane && !botPane.hidden) {
+      botPane.hidden = true;
+      simReset();
+      document.body.classList.remove("bot-open");
+      $("rail-jarvis").setAttribute("aria-expanded", "false");
+      $("rail-main").setAttribute("aria-expanded", "false");
+    }
     $("room-title").textContent = spec.title;
     var AA = window.ABAvatars;
     var avId;
@@ -9875,7 +10045,7 @@
     $("wall-panel").hidden = true;
     $("room-wall-btn").setAttribute("aria-expanded", "false");
     $("room").hidden = true;
-    $("pane-empty").hidden = false;
+    $("pane-empty").hidden = !!($("bot-space") && !$("bot-space").hidden);
     $("send").disabled = true;
     $("input").disabled = false;
     $("input").placeholder = "Message...";

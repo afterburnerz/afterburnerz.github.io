@@ -508,6 +508,12 @@
   .prof-code { font-family: Consolas, monospace; font-size: 13px; color: #ffcf9e; margin-top: 2px; }
   .prof-bio { margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
   .avatar-tools { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+  .avatar-photo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .avatar-photo-row[hidden] { display: none; }
+  .avatar-photo-row .ghost { padding: 5px 12px; font-size: 12px; }
+  .avatar-photo-plus { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 1px dashed var(--line-2); color: var(--dim); font-size: 20px; line-height: 1; }
+  .avatar-photo-opt:hover .avatar-photo-plus { color: var(--text); border-color: var(--accent1); }
+  .ab-photo { object-fit: cover; background: var(--panel-2); }
   .avatar-fams { display: flex; gap: 4px; flex-wrap: wrap; }
   .avatar-fams button {
     font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
@@ -809,7 +815,7 @@
 
   /* ---------- live notification toasts ---------- */
   .toast-stack {
-    position: fixed; top: 16px; right: 16px; z-index: 70;
+    position: fixed; top: 16px; right: 16px; z-index: 1150;
     display: flex; flex-direction: column; gap: 10px; width: min(360px, calc(100vw - 24px));
     pointer-events: none;
   }
@@ -1235,7 +1241,7 @@
   .dev-quota p { margin: 7px 0 0; font-size: 12.5px; color: var(--dim); }
   .dev-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
   .msg.ok { color: #8fe3b0; }
-  .dev-conv { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 14px 16px; margin-bottom: 14px;
+  .dev-conv { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 14px 16px; margin-bottom: 14px; }
   .dev-conv h3 { margin: 0 0 4px; font-size: 15px; }
   .dev-conv-lead { margin: 0 0 10px; }
   .dev-conv-tabs { display: flex; gap: 6px; margin: 10px 0 12px; border-bottom: 1px solid var(--line); }
@@ -1363,6 +1369,162 @@
   .botchat-form input { flex: 1 1 240px; min-width: 0; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); }
   .botchat-form input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
   .botchat-form .primary { padding: 7px 14px; font-size: 12.5px; }
+  /* ----- bot drawer (owner-only Jarvis / Main Bot chat) ----- */
+  .rail-dot {
+    position: absolute; bottom: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .rail-dot.jarvis { background: var(--accent1); }
+  .rail-dot.main { background: var(--accent2); }
+  .bot-layer {
+    position: fixed; inset: 0; z-index: 96; display: flex; justify-content: flex-end;
+    background: rgba(5, 8, 15, .58); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  }
+  .bot-layer[hidden] { display: none; }
+  .bot-drawer {
+    width: min(470px, 100%); height: 100%; display: flex; flex-direction: column; min-height: 0;
+    background: var(--panel); color: var(--text); border-left: 1px solid var(--line);
+    box-shadow: -24px 0 70px -30px #000; animation: botDrawerIn .28s cubic-bezier(.2, .8, .2, 1) both;
+  }
+  @keyframes botDrawerIn { from { transform: translateX(26px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .bot-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .bot-head-avatar { display: grid; place-items: center; flex: none; }
+  .bot-head-txt { flex: 1; min-width: 0; }
+  .bot-head h2 { margin: 0; font-size: 16.5px; line-height: 1.25; }
+  .bot-status { margin: 2px 0 0; font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+  .bot-online { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px #34d39926; flex: none; }
+  .bot-tabs { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .bot-tab {
+    flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg);
+    color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: color .18s, border-color .18s, background .18s;
+  }
+  .bot-tab:hover { color: var(--text); border-color: var(--accent1); }
+  .bot-tab.active { color: var(--text); border-color: var(--accent1); background: color-mix(in srgb, var(--accent1) 14%, var(--bg)); }
+  .bot-tab:focus-visible, .bot-chip:focus-visible, .bot-composer input:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .bot-body {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 18px;
+    display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+  }
+  .bchat { display: flex; flex-direction: column; gap: 12px; }
+  .bchat-row { display: flex; gap: 10px; align-items: flex-start; animation: bchatIn .26s ease-out both; }
+  .bchat-row.from-you { flex-direction: row-reverse; }
+  @keyframes bchatIn { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .bchat-av { flex: none; display: grid; place-items: center; }
+  .bchat-col { min-width: 0; max-width: calc(100% - 44px); display: flex; flex-direction: column; align-items: flex-start; }
+  .bchat-row.from-you .bchat-col { align-items: flex-end; }
+  .bchat-head { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 3px; font-size: 12px; }
+  .bchat-head b { color: var(--text); font-weight: 600; }
+  .bchat-head time { color: var(--dim); font-size: 10.5px; white-space: nowrap; }
+  .bchat-bubble {
+    padding: 8px 11px; border-radius: 4px 14px 14px 14px; background: var(--bg); border: 1px solid var(--line);
+    font-size: 13.5px; line-height: 1.5; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .bchat-row.from-you .bchat-bubble {
+    border-radius: 14px 4px 14px 14px; color: var(--text);
+    background: color-mix(in srgb, var(--accent1) 16%, var(--bg));
+    border-color: color-mix(in srgb, var(--accent1) 38%, var(--line));
+  }
+  .bchat-typing { display: inline-flex; align-items: center; gap: 4px; padding: 4px 2px; }
+  .bchat-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: bchatDot 1s infinite ease-in-out; }
+  .bchat-typing i:nth-child(2) { animation-delay: .15s; }
+  .bchat-typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes bchatDot { 0%, 80%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-4px); opacity: 1; } }
+  .bchat-empty { border: 1px dashed var(--line-2); border-radius: 14px; padding: 16px 14px; background: var(--bg); text-align: center; }
+  .bchat-empty p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .bot-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .bot-chip {
+    border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); color: var(--muted);
+    font: inherit; font-size: 12px; padding: 6px 11px; cursor: pointer; transition: color .18s, border-color .18s;
+  }
+  .bot-chip:hover { color: var(--text); border-color: var(--accent1); }
+  .bot-err { margin: 0; padding: 0 16px 6px; font-size: 12.5px; }
+  .bot-err:empty { display: none; }
+  .bot-composer { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+  .bot-composer input {
+    flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--line-2); background: var(--bg); color: var(--text);
+  }
+  .bot-composer input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .bot-composer .primary { padding: 9px 16px; border-radius: 12px; font-size: 13px; }
+  .bot-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 12px; }
+  .bot-foot .ghost { padding: 6px 11px; font-size: 12px; }
+  .bot-foot .dev-note { margin: 0; font-size: 11.5px; }
+  /* simulated loop demo */
+  .bot-demo {
+    border: 1px dashed color-mix(in srgb, var(--accent2) 55%, var(--line)); border-radius: 14px;
+    padding: 12px 12px 10px; background: color-mix(in srgb, var(--accent2) 5%, var(--bg));
+  }
+  .bot-demo-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .bot-demo h3 { margin: 0; font-size: 14.5px; }
+  .sim-pill {
+    font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent2); border: 1px solid color-mix(in srgb, var(--accent2) 65%, var(--line));
+    border-radius: 999px; padding: 2px 8px; background: var(--panel);
+  }
+  .bot-demo .dev-note { margin: 4px 0 0; display: block; }
+  .sim-steps { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+  .sim-step {
+    border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: var(--panel);
+    opacity: .55; transition: opacity .25s ease, border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+  }
+  .sim-step.is-active { opacity: 1; border-color: var(--accent1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent1) 45%, transparent) inset; transform: translateX(2px); }
+  .sim-step.is-done { opacity: 1; border-color: color-mix(in srgb, #34d399 50%, var(--line)); }
+  .sim-step-top { display: flex; align-items: center; gap: 8px; }
+  .sim-step-num {
+    flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+    border: 1px solid var(--line-2); font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--bg);
+  }
+  .sim-step.is-active .sim-step-num { border-color: var(--accent1); color: var(--text); }
+  .sim-step.is-done .sim-step-num { border-color: #2f7d5b; color: #8fe3b0; background: #2f7d5b22; }
+  .sim-step-top b { font-size: 13px; line-height: 1.35; min-width: 0; }
+  .sim-step-state { margin-left: auto; flex: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+  .sim-step.is-active .sim-step-state { color: var(--accent1); }
+  .sim-step.is-done .sim-step-state { color: #8fe3b0; }
+  .sim-step-text { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .sim-step-sample {
+    margin-top: 6px; padding: 6px 8px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line);
+    font-size: 11.5px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere;
+  }
+  .sim-tag {
+    display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 999px;
+    border: 1px solid var(--line-2); font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim);
+  }
+  .sim-step-sample b { color: var(--muted); }
+  .sim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sim-actions .primary { padding: 7px 13px; font-size: 12.5px; }
+  .sim-actions .ghost { padding: 6px 11px; font-size: 12px; }
+  .sim-actions .dev-note { flex-basis: 100%; margin: 0; }
+  /* accuracy / health card */
+  .health-card { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 12px 14px; display: grid; gap: 12px; }
+  .health-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .health-score { font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -.02em; min-width: 84px; }
+  .health-score.ok { color: #34d399; }
+  .health-score.warn { color: #fbbf24; }
+  .health-score.fail { color: #fb7185; }
+  .health-bar-wrap { flex: 1 1 200px; min-width: 0; display: grid; gap: 6px; }
+  .health-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .health-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent1), var(--accent2)); transition: width .35s ease; }
+  .health-caption { font-size: 12px; line-height: 1.5; color: var(--dim); }
+  .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+  .health-grid .dev-stat { padding: 8px 10px; }
+  .health-grid .dev-stat b { font-size: 17px; }
+  .health-note { margin: 0; font-size: 12px; color: var(--dim); line-height: 1.5; }
+  .fix-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .fix-card { display: grid; gap: 4px; }
+  .health-fixes { display: grid; gap: 6px; }
+  .health-fix { border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+  .health-fix b { color: var(--text); font-weight: 600; }
+  @media (max-width: 640px) {
+    .bot-drawer { width: 100%; border-left: 0; }
+    .bot-head { padding: 12px 14px; }
+    .bot-body { padding: 12px 14px 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bot-drawer, .bchat-row, .bchat-typing i { animation: none !important; }
+    .sim-step, .bot-tab, .health-bar span { transition: none !important; }
+    .sim-step.is-active { transform: none; }
+  }
   @media (max-width: 560px) {
     .ban-card { grid-template-columns: 46px minmax(0, 1fr); gap: 10px; }
     .ban-thumb { width: 46px; height: 46px; border-radius: 12px; }
@@ -1499,6 +1661,14 @@
         <button class="rail-btn" id="rail-dev" type="button" aria-label="Developer panel" title="Developer panel" hidden>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
         </button>
+        <button class="rail-btn" id="rail-jarvis" type="button" aria-label="Chat with Afterburner Jarvis" title="Afterburner Jarvis" aria-controls="bot-drawer" aria-expanded="false" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3.5"/><path d="M12 8V4.5M9 3.5h6"/><circle cx="9" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>
+          <span class="rail-dot jarvis" aria-hidden="true"></span>
+        </button>
+        <button class="rail-btn" id="rail-main" type="button" aria-label="Chat with Afterburner Main Bot" title="Afterburner Main Bot" aria-controls="bot-drawer" aria-expanded="false" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11 12 5l5.5 6 3-2.5-1.5 9.5h-14z"/><path d="M9 16.5h6"/></svg>
+          <span class="rail-dot main" aria-hidden="true"></span>
+        </button>
         <span class="rail-sp"></span>
         <button class="rail-btn" id="rail-theme" type="button" aria-label="Toggle light or dark">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z"/></svg>
@@ -1560,6 +1730,11 @@
           <div class="field">
             <label>Profile photo</label>
             <div class="avatar-tools">
+              <div class="avatar-photo-row" id="avatar-photo-field" hidden>
+                <button class="ghost" id="avatar-photo-pick" type="button">Upload your photo</button>
+                <input type="file" id="avatar-photo-input" accept="image/png,image/jpeg,image/webp" hidden />
+                <span class="dev-note" id="avatar-photo-note" role="status">PNG, JPEG or WebP - shrunk to a round thumbnail before saving.</span>
+              </div>
               <div class="avatar-fams" id="avatar-fams" role="group" aria-label="Avatar style"></div>
               <div class="avatar-actions">
                 <button class="ghost avatar-shuffle" id="avatar-initial" type="button">Use my initial</button>
@@ -1814,7 +1989,7 @@
       </div>
       <button class="ghost" id="dev-close" type="button" aria-label="Close developer panel">Close</button>
     </header>
-    <div class="dev-tabs" role="tablist" aria-label="Developer tools">
+    <div class="dev-tabs" id="dev-tabs" role="tablist" aria-label="Developer tools">
       <button type="button" class="dev-tab active" id="dev-tab-fb" role="tab" aria-selected="true" aria-controls="dev-pane-fb">Inbox <span class="dev-count" id="dev-fb-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-reports" role="tab" aria-selected="false" aria-controls="dev-pane-reports">Reports <span class="dev-count" id="dev-reports-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-jarvis" role="tab" aria-selected="false" aria-controls="dev-pane-jarvis">Jarvis <span class="dev-count" id="dev-jarvis-count" hidden>!</span></button>
@@ -1828,13 +2003,13 @@
     <div class="dev-body">
       <section id="dev-pane-fb" role="tabpanel" aria-labelledby="dev-tab-fb">
         <div class="dev-filter" id="dev-filter" role="group" aria-label="Show messages">
-          <button type="button" data-f="open" class="active">Open</button>
-          <button type="button" data-f="all">All</button>
-          <button type="button" data-f="bug">Bugs</button>
-          <button type="button" data-f="suggestion">Suggestions</button>
-          <button type="button" data-f="help">Help questions</button>
-          <button type="button" data-f="answered">Answered</button>
-          <button type="button" data-f="closed">Closed</button>
+          <button type="button" data-f="open" class="active" aria-pressed="true">Open</button>
+          <button type="button" data-f="all" aria-pressed="false">All</button>
+          <button type="button" data-f="bug" aria-pressed="false">Bugs</button>
+          <button type="button" data-f="suggestion" aria-pressed="false">Suggestions</button>
+          <button type="button" data-f="help" aria-pressed="false">Help questions</button>
+          <button type="button" data-f="answered" aria-pressed="false">Answered</button>
+          <button type="button" data-f="closed" aria-pressed="false">Closed</button>
         </div>
         <div id="dev-fb-list" class="dev-list" aria-live="polite"></div>
       </section>
@@ -1886,11 +2061,11 @@
           <span class="dev-note">Every ban a bot makes is listed here with what it saw and why. Grade each one - <strong>It did right</strong>, <strong>It did wrong</strong> or <strong>Something else</strong> - and the Main Bot turns your answer into a rule the bot follows next time.</span>
         </div>
         <div class="dev-filter" id="dev-banlog-filter" role="group" aria-label="Filter bans">
-          <button type="button" data-f="all" class="active">All</button>
-          <button type="button" data-f="todo">Needs review</button>
-          <button type="button" data-f="right">It did right</button>
-          <button type="button" data-f="wrong">It did wrong</button>
-          <button type="button" data-f="else">Something else</button>
+          <button type="button" data-f="all" class="active" aria-pressed="true">All</button>
+          <button type="button" data-f="todo" aria-pressed="false">Needs review</button>
+          <button type="button" data-f="right" aria-pressed="false">It did right</button>
+          <button type="button" data-f="wrong" aria-pressed="false">It did wrong</button>
+          <button type="button" data-f="else" aria-pressed="false">Something else</button>
         </div>
         <p class="msg err" id="dev-banlog-msg" role="alert"></p>
         <div id="dev-banlog-list" class="dev-list" aria-live="polite"></div>
@@ -1911,6 +2086,10 @@
         <div class="dev-section">
           <h3>Bots it watches</h3>
           <div id="dev-main-bots" class="dev-list" aria-live="polite"></div>
+        </div>
+        <div class="dev-section">
+          <h3>Repairs &amp; self-fixes</h3>
+          <div id="dev-main-fixes" class="dev-list" aria-live="polite"></div>
         </div>
         <div class="dev-section">
           <h3>Learned rules</h3>
@@ -2036,11 +2215,11 @@
       </section>
       <section id="dev-pane-logs" role="tabpanel" aria-labelledby="dev-tab-logs" hidden>
         <div class="dev-filter" id="dev-log-filter" role="group" aria-label="Show login activity">
-          <button type="button" data-lf="all" class="active">All</button>
-          <button type="button" data-lf="ok">Successful</button>
-          <button type="button" data-lf="fail">Failed</button>
-          <button type="button" data-lf="login">Sign-ins</button>
-          <button type="button" data-lf="password">Password changes</button>
+          <button type="button" data-lf="all" class="active" aria-pressed="true">All</button>
+          <button type="button" data-lf="ok" aria-pressed="false">Successful</button>
+          <button type="button" data-lf="fail" aria-pressed="false">Failed</button>
+          <button type="button" data-lf="login" aria-pressed="false">Sign-ins</button>
+          <button type="button" data-lf="password" aria-pressed="false">Password changes</button>
         </div>
         <div class="dev-toolbar">
           <button class="ghost" id="dev-log-refresh" type="button">Refresh</button>
@@ -2084,6 +2263,97 @@
           </div>
         </div>
       </section>
+    </div>
+  </section>
+</div>
+
+<div class="bot-layer" id="bot-layer" hidden>
+  <section class="bot-drawer" id="bot-drawer" role="dialog" aria-modal="true" aria-labelledby="bot-drawer-title">
+    <header class="bot-head">
+      <span class="bot-head-avatar" id="bot-head-avatar" aria-hidden="true"></span>
+      <div class="bot-head-txt">
+        <h2 id="bot-drawer-title">Afterburner Jarvis</h2>
+        <p class="bot-status"><span class="bot-online" aria-hidden="true"></span><span id="bot-drawer-status">Online &middot; private to the admin account</span></p>
+      </div>
+      <button class="ghost" id="bot-close" type="button" aria-label="Close bot chat">Close</button>
+    </header>
+    <div class="bot-tabs" id="bot-tabs" role="tablist" aria-label="Bots">
+      <button type="button" class="bot-tab active" id="bot-tab-jarvis" role="tab" aria-selected="true" aria-controls="bot-pane-jarvis">Afterburner Jarvis</button>
+      <button type="button" class="bot-tab" id="bot-tab-main" role="tab" aria-selected="false" aria-controls="bot-pane-main" tabindex="-1">Afterburner Main Bot</button>
+    </div>
+    <p class="msg err bot-err" id="bot-drawer-msg" role="alert"></p>
+    <div class="bot-body" id="bot-body">
+      <section id="bot-pane-jarvis" role="tabpanel" aria-labelledby="bot-tab-jarvis">
+        <div class="health-card" id="bot-jarvis-health" aria-live="polite">
+          <div class="health-caption">Loading Jarvis health...</div>
+        </div>
+        <div class="bchat" id="bot-jarvis-chat" aria-live="polite" style="margin-top:12px"></div>
+      </section>
+      <section id="bot-pane-main" role="tabpanel" aria-labelledby="bot-tab-main" hidden>
+        <div class="health-card" id="bot-main-health" aria-live="polite">
+          <div class="health-caption">Loading Main Bot health...</div>
+        </div>
+        <div class="bchat" id="bot-main-chat" aria-live="polite" style="margin-top:12px"></div>
+      </section>
+      <section class="bot-demo" id="bot-demo" aria-labelledby="bot-demo-title">
+        <div class="bot-demo-title-row">
+          <h3 id="bot-demo-title">How the loop works</h3>
+          <span class="sim-pill">Simulated</span>
+        </div>
+        <span class="dev-note">Sample data only. This walkthrough runs in your browser, calls no API and saves nothing - it is not a real ban.</span>
+        <ol class="sim-steps" id="sim-steps">
+          <li class="sim-step" data-sim-step="0">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">1</span>
+              <b>Jarvis acts on a report</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">A chat report matches a rule, so Jarvis bans the sender and logs what it saw and why.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span>Report: &ldquo;free nitro, DM me&rdquo; &rarr; <b>Jarvis:</b> timed ban, 7 days, spam, 94% sure</div>
+          </li>
+          <li class="sim-step" data-sim-step="1">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">2</span>
+              <b>You grade the ban</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">In the Ban log you mark the call wrong. Your grade is the only training signal the bots use.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>You:</b> &ldquo;It did wrong&rdquo; - that was a joke between friends, not spam</div>
+          </li>
+          <li class="sim-step" data-sim-step="2">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">3</span>
+              <b>Main Bot repairs it</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">With auto-fix and learning on, Main Bot lifts the ban and saves a rule from your grade.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Main Bot:</b> lifted the 7-day ban &middot; learned: spam needs a link or repeat pattern</div>
+          </li>
+          <li class="sim-step" data-sim-step="3">
+            <div class="sim-step-top">
+              <span class="sim-step-num" aria-hidden="true">4</span>
+              <b>The next case is caught</b>
+              <span class="sim-step-state">waiting</span>
+            </div>
+            <p class="sim-step-text">Jarvis checks the learned rule before acting, so matching cases are handled the way your grade asked.</p>
+            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Jarvis:</b> next &ldquo;free nitro&rdquo; report &rarr; learned rule matched &rarr; handed to you for manual review</div>
+          </li>
+        </ol>
+        <div class="sim-actions">
+          <button class="primary" id="sim-play" type="button">Play demo</button>
+          <button class="ghost" id="sim-reset" type="button">Reset</button>
+          <span class="dev-note">The highlighted step is the part of the loop running right now.</span>
+        </div>
+      </section>
+    </div>
+    <form class="bot-composer" id="bot-drawer-form">
+      <input id="bot-drawer-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans or reports..." aria-label="Message Afterburner Jarvis" />
+      <button class="primary" type="submit">Send</button>
+    </form>
+    <div class="bot-foot">
+      <span class="dev-note">Private to the admin account. Bot replies are stored for this account only.</span>
+      <span style="flex:1"></span>
+      <button class="ghost" id="bot-open-panel" type="button">Open full controls</button>
     </div>
   </section>
 </div>
@@ -2177,11 +2447,16 @@
   var dec = new TextDecoder();
 
   function fmtCode(code) { return code ? code.slice(0, 3) + "-" + code.slice(3) : ""; }
+  function avatarIdOk(id) {
+    // Preset ids from avatars.js, or an uploaded profile photo data URL.
+    var A = window.ABAvatars;
+    return !!(id && A && (A.has(id) || (A.isPhoto && A.isPhoto(id))));
+  }
   function avatar(id, size, name) {
-    // No photo yet, or an id from the retired families: Google-style initial.
+    // No avatar yet, or an id from the retired families: Google-style initial.
     var A = window.ABAvatars;
     if (!A) return document.createTextNode("");
-    if (!id || !A.has(id)) id = name ? A.initialId(name) : "in-a";
+    if (!avatarIdOk(id)) id = name ? A.initialId(name) : "in-a";
     return A.make(id, size || 24);
   }
   function avatarWithDot(id, size, online, name) {
@@ -2543,7 +2818,9 @@
         return data;
       });
     }).catch(function (err) {
-      if (err.name === "TypeError" && err.message && err.message.includes("Failed to fetch")) {
+      // Any rejected fetch (TypeError: message wording differs per browser) means
+      // the chat server could not be reached. HTTP errors already carry a status.
+      if (!err || !err.status) {
         BACKEND_DOWN = true;
         throw new Error("Chat server is unreachable. Please check your connection and try again.");
       }
@@ -2963,6 +3240,7 @@
     $("app-wrap").classList.remove("enter");
     void $("app-wrap").offsetWidth;
     $("app-wrap").classList.add("enter");
+    if (!me || !me.developer) { closeDevPanel(); closeBotDrawer(); }
     renderMe();
     startHeartbeat();
     connectInbox();
@@ -2986,15 +3264,18 @@
     $("me-dev-badge").hidden = !me.developer;
     $("dev-box").hidden = !me.developer;
     $("rail-dev").hidden = !me.developer;
+    $("rail-jarvis").hidden = !me.developer;
+    $("rail-main").hidden = !me.developer;
     $("dev-open-top").hidden = !me.developer;
     $("display-name-field").hidden = !me.developer;
+    $("avatar-photo-field").hidden = !me.developer;
     $("display-name").value = me.displayName || "";
     // The dev account is never part of groups, so it gets no group controls.
     $("new-group").hidden = !!me.developer;
     $("join-group").hidden = !!me.developer;
     $("group-code").hidden = !!me.developer;
     var A = window.ABAvatars;
-    var myAvatar = me.avatar && A && A.has(me.avatar) ? me.avatar : (A ? A.initialId(me.username) : "in-a");
+    var myAvatar = avatarIdOk(me.avatar) ? me.avatar : (A ? A.initialId(me.username) : "in-a");
     $("me-avatar").replaceChildren(avatar(myAvatar, 30));
     $("prof-avatar").replaceChildren(avatar(myAvatar, 64));
     $("prof-name").textContent = shownName;
@@ -3018,6 +3299,11 @@
   }
 
   function showAuth() {
+    closeDevPanel();
+    closeBotDrawer();
+    me = null;
+    devFeedback = []; devFiles = []; devLogs = []; devLogCurrent = ""; devReports = []; devBans = [];
+    devJarvis = null; devMain = null; MAIN_CHAT.jarvis = []; MAIN_CHAT.main = [];
     $("auth").hidden = false;
     $("app-wrap").hidden = true;
     if (listTimer) { clearInterval(listTimer); listTimer = null; }
@@ -3096,7 +3382,7 @@
       selfLi.tabIndex = 0;
       selfLi.setAttribute("role", "button");
       var AA = window.ABAvatars;
-      var selfAv = me.avatar && AA && AA.has(me.avatar) ? me.avatar : (AA ? AA.initialId(me.username) : "in-a");
+      var selfAv = avatarIdOk(me.avatar) ? me.avatar : (AA ? AA.initialId(me.username) : "in-a");
       selfLi.appendChild(avatar(selfAv, 40, me.username));
       var selfMeta = document.createElement("div");
       selfMeta.className = "meta";
@@ -3363,21 +3649,237 @@
   var devMain = null, devBanlogFilter = "all";
   var DEV_TABS = ["fb", "reports", "jarvis", "banlog", "main", "bans", "files", "logs", "tools"];
 
+  var devOpener = null;
+
+  function setDevInert(on) {
+    var bg = $("app-wrap");
+    if (bg) bg.inert = !!on;
+  }
+
   function openDevPanel(tab) {
     if (!isDev()) return;
+    closeBotDrawer();
     var layer = $("dev-layer");
+    if (layer.hidden) devOpener = document.activeElement;
     layer.hidden = false;
+    setDevInert(true);
     setDevTab(tab || devTab);
+    var active = $("dev-tab-" + devTab);
+    if (active) active.focus();
   }
-  function closeDevPanel() { $("dev-layer").hidden = true; }
+  function isBotDrawerOpen() {
+    var layer = $("bot-layer");
+    return !!(layer && !layer.hidden);
+  }
+  function closeDevPanel() {
+    var layer = $("dev-layer");
+    if (!layer || layer.hidden) return;
+    layer.hidden = true;
+    if (!isBotDrawerOpen()) setDevInert(false);
+    var opener = devOpener;
+    devOpener = null;
+    if (opener && opener !== document.body && document.contains(opener) && typeof opener.focus === "function") {
+      try { opener.focus(); } catch (e) {}
+    }
+  }
   $("open-dev-panel").addEventListener("click", function () { openDevPanel("fb"); });
   $("rail-dev").addEventListener("click", function () { openDevPanel(); });
   $("dev-open-top").addEventListener("click", function () { openDevPanel(); });
   $("dev-close").addEventListener("click", closeDevPanel);
   $("dev-layer").addEventListener("click", function (e) { if (e.target === $("dev-layer")) closeDevPanel(); });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && !$("dev-layer").hidden) closeDevPanel();
+    var layer = $("dev-layer");
+    if (!layer || layer.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closeDevPanel(); return; }
+    if (e.key !== "Tab") return;
+    // Keep keyboard focus inside the open developer dialog.
+    var focusables = Array.prototype.filter.call(
+      layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return !el.disabled && el.getClientRects().length > 0; }
+    );
+    if (!focusables.length) return;
+    var first = focusables[0], last = focusables[focusables.length - 1];
+    var active = document.activeElement;
+    if (e.shiftKey) {
+      if (active === first || !layer.contains(active)) { e.preventDefault(); last.focus(); }
+    } else if (active === last || !layer.contains(active)) {
+      e.preventDefault(); first.focus();
+    }
   });
+
+  /* ----- bot drawer: owner-only chat with Jarvis / Main Bot ----- */
+  var BOT_TABS = ["jarvis", "main"], botDrawerBot = "jarvis", botOpener = null;
+  var simTimer = null, simPlaying = false;
+
+  function botIcon(bot, size) {
+    var A = window.ABAvatars;
+    if (!A) return document.createTextNode("");
+    return A.make(bot === "jarvis" ? "il-robot" : "il-rocket", size || 30);
+  }
+
+  function simStop() {
+    if (simTimer) { clearTimeout(simTimer); simTimer = null; }
+    simPlaying = false;
+    var play = $("sim-play");
+    if (play) play.disabled = false;
+  }
+  function simReset() {
+    simStop();
+    var play = $("sim-play");
+    if (play) play.textContent = "Play demo";
+    var els = document.querySelectorAll("#sim-steps [data-sim-step]");
+    Array.prototype.forEach.call(els, function (el) {
+      el.classList.remove("is-active", "is-done");
+      var st = el.querySelector(".sim-step-state");
+      if (st) st.textContent = "waiting";
+    });
+  }
+  function simPlay() {
+    var els = document.querySelectorAll("#sim-steps [data-sim-step]");
+    var play = $("sim-play");
+    if (!els.length || !play) return;
+    var wasDone = Array.prototype.some.call(els, function (el) { return el.classList.contains("is-done"); });
+    simStop();
+    if (wasDone) simReset();
+    simPlaying = true;
+    play.disabled = true;
+    play.textContent = "Playing\u2026";
+    function next(i) {
+      Array.prototype.forEach.call(els, function (el, j) {
+        el.classList.toggle("is-active", j === i);
+        el.classList.toggle("is-done", j < i);
+        var st = el.querySelector(".sim-step-state");
+        if (st) st.textContent = j < i ? "done" : j === i ? "running" : "waiting";
+      });
+      simTimer = setTimeout(function () {
+        simTimer = null;
+        var cur = els[i];
+        if (cur) {
+          cur.classList.remove("is-active");
+          cur.classList.add("is-done");
+          var st = cur.querySelector(".sim-step-state");
+          if (st) st.textContent = "done";
+        }
+        if (i + 1 < els.length) {
+          next(i + 1);
+        } else {
+          simPlaying = false;
+          play.disabled = false;
+          play.textContent = "Play again";
+        }
+      }, 1150);
+    }
+    next(0);
+  }
+  $("sim-play").addEventListener("click", simPlay);
+  $("sim-reset").addEventListener("click", simReset);
+
+  function setBotTab(tab) {
+    if (BOT_TABS.indexOf(tab) < 0) tab = "jarvis";
+    botDrawerBot = tab;
+    BOT_TABS.forEach(function (t) {
+      var on = t === tab;
+      var btn = $("bot-tab-" + t);
+      if (btn) {
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-selected", String(on));
+        btn.tabIndex = on ? 0 : -1;
+      }
+      var pane = $("bot-pane-" + t);
+      if (pane) pane.hidden = !on;
+    });
+    var title = MAIN_BOT_NAME[tab] || "Afterburner Bot";
+    $("bot-drawer-title").textContent = title;
+    $("bot-head-avatar").replaceChildren(botIcon(tab, 34));
+    var input = $("bot-drawer-input");
+    input.placeholder = tab === "jarvis"
+      ? "Ask Jarvis about its switches, bans or reports..."
+      : "Ask Main Bot for status, rules or repairs - or teach it a rule...";
+    input.setAttribute("aria-label", "Message " + title);
+    $("bot-drawer-msg").textContent = "";
+  }
+  function openBotDrawer(bot) {
+    if (!isDev()) return;
+    bot = bot === "main" ? "main" : "jarvis";
+    var devLayer = $("dev-layer");
+    if (devLayer && !devLayer.hidden) closeDevPanel();
+    var layer = $("bot-layer");
+    if (!layer) return;
+    if (layer.hidden) {
+      botOpener = document.activeElement;
+      layer.hidden = false;
+      setDevInert(true);
+    }
+    $("rail-jarvis").setAttribute("aria-expanded", "true");
+    $("rail-main").setAttribute("aria-expanded", "true");
+    setBotTab(bot);
+    loadBotDrawer(bot);
+    var tab = $("bot-tab-" + bot);
+    if (tab) tab.focus();
+  }
+  function closeBotDrawer() {
+    var layer = $("bot-layer");
+    if (!layer || layer.hidden) return;
+    layer.hidden = true;
+    simReset();
+    var devLayer = $("dev-layer");
+    if (!devLayer || devLayer.hidden) setDevInert(false);
+    $("rail-jarvis").setAttribute("aria-expanded", "false");
+    $("rail-main").setAttribute("aria-expanded", "false");
+    var opener = botOpener;
+    botOpener = null;
+    if (opener && opener !== document.body && document.contains(opener) && typeof opener.focus === "function") {
+      try { opener.focus(); } catch (e) {}
+    }
+  }
+  function switchBotTab(tab) {
+    if (tab === botDrawerBot) return;
+    setBotTab(tab);
+    loadBotDrawer(tab);
+    var btn = $("bot-tab-" + tab);
+    if (btn) btn.focus();
+  }
+  $("rail-jarvis").addEventListener("click", function () { openBotDrawer("jarvis"); });
+  $("rail-main").addEventListener("click", function () { openBotDrawer("main"); });
+  $("bot-close").addEventListener("click", closeBotDrawer);
+  $("bot-open-panel").addEventListener("click", function () {
+    var tab = botDrawerBot;
+    closeBotDrawer();
+    openDevPanel(tab);
+  });
+  $("bot-layer").addEventListener("click", function (e) { if (e.target === $("bot-layer")) closeBotDrawer(); });
+  $("bot-tab-jarvis").addEventListener("click", function () { switchBotTab("jarvis"); });
+  $("bot-tab-main").addEventListener("click", function () { switchBotTab("main"); });
+  $("bot-tabs").addEventListener("keydown", function (e) {
+    var keys = { ArrowRight: 1, ArrowLeft: -1, Home: 0, End: 0 };
+    if (!(e.key in keys)) return;
+    var i = BOT_TABS.indexOf(botDrawerBot);
+    var next;
+    if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = BOT_TABS.length - 1;
+    else next = (i + keys[e.key] + BOT_TABS.length) % BOT_TABS.length;
+    e.preventDefault();
+    switchBotTab(BOT_TABS[next]);
+  });
+  document.addEventListener("keydown", function (e) {
+    var layer = $("bot-layer");
+    if (!layer || layer.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closeBotDrawer(); return; }
+    if (e.key !== "Tab") return;
+    var focusables = Array.prototype.filter.call(
+      layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return !el.disabled && el.getClientRects().length > 0; }
+    );
+    if (!focusables.length) return;
+    var first = focusables[0], last = focusables[focusables.length - 1];
+    var active = document.activeElement;
+    if (e.shiftKey) {
+      if (active === first || !layer.contains(active)) { e.preventDefault(); last.focus(); }
+    } else if (active === last || !layer.contains(active)) {
+      e.preventDefault(); first.focus();
+    }
+  });
+
   $("dev-tab-fb").addEventListener("click", function () { setDevTab("fb"); });
   $("dev-tab-reports").addEventListener("click", function () { setDevTab("reports"); });
   $("dev-tab-jarvis").addEventListener("click", function () { setDevTab("jarvis"); });
@@ -3387,15 +3889,32 @@
   $("dev-tab-files").addEventListener("click", function () { setDevTab("files"); });
   $("dev-tab-logs").addEventListener("click", function () { setDevTab("logs"); });
   $("dev-tab-tools").addEventListener("click", function () { setDevTab("tools"); });
+  $("dev-tabs").addEventListener("keydown", function (e) {
+    var keys = { ArrowRight: 1, ArrowLeft: -1, Home: 0, End: 0 };
+    if (!(e.key in keys)) return;
+    var i = DEV_TABS.indexOf(devTab);
+    var next;
+    if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = DEV_TABS.length - 1;
+    else next = (i + keys[e.key] + DEV_TABS.length) % DEV_TABS.length;
+    e.preventDefault();
+    setDevTab(DEV_TABS[next]);
+    var btn = $("dev-tab-" + DEV_TABS[next]);
+    if (btn) btn.focus();
+  });
   function setDevTab(tab) {
     if (DEV_TABS.indexOf(tab) < 0) tab = "fb";
     devTab = tab;
     DEV_TABS.forEach(function (t) {
       var btn = $("dev-tab-" + t);
-      btn.classList.toggle("active", t === tab);
-      btn.setAttribute("aria-selected", String(t === tab));
-      $("dev-pane-" + t).hidden = t !== tab;
+      var on = t === tab;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+      btn.tabIndex = on ? 0 : -1;
+      $("dev-pane-" + t).hidden = !on;
     });
+    var body = document.querySelector("#dev-layer .dev-body");
+    if (body) body.scrollTop = 0;
     if (tab === "fb") loadDevFeedback();
     else if (tab === "reports") loadDevReports();
     else if (tab === "jarvis") loadDevJarvis();
@@ -3412,7 +3931,9 @@
     if (!b) return;
     devFilter = b.getAttribute("data-f");
     Array.prototype.forEach.call($("dev-filter").querySelectorAll("button"), function (x) {
-      x.classList.toggle("active", x === b);
+      var on = x === b;
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-pressed", on ? "true" : "false");
     });
     renderDevFeedback();
   });
@@ -3927,6 +4448,7 @@
       d.appendChild(devEl("span", "", s[0]));
       statHost.appendChild(d);
     });
+    renderBotHealth("jarvis");
     var swHost = $("dev-jarvis-switches");
     swHost.replaceChildren();
     JARVIS_SWITCHES.forEach(function (sw) {
@@ -3956,6 +4478,8 @@
           body[sw.key] = want;
           await api("/api/admin/jarvis", { method: "POST", body: body });
           await loadDevJarvis();
+          var again = $("dev-jarvis-sw-" + sw.key);
+          if (again) again.focus();
         } catch (err) {
           input.checked = !want;
           input.disabled = false;
@@ -4072,7 +4596,10 @@
 
   async function mainPost(body, errEl, busyBtn, busyText) {
     if (errEl) errEl.textContent = "";
-    if (busyBtn) { busyBtn.disabled = true; busyBtn.textContent = busyText || "Saving\u2026"; }
+    if (busyBtn) {
+      if (!busyBtn.getAttribute("data-label")) busyBtn.setAttribute("data-label", busyBtn.textContent);
+      busyBtn.disabled = true; busyBtn.textContent = busyText || "Saving\u2026";
+    }
     try {
       var data = await api("/api/admin/main", { method: "POST", body: body });
       mainApplySnapshot(data.snapshot);
@@ -4081,7 +4608,7 @@
       return data;
     } catch (err) {
       if (errEl) errEl.textContent = err.message || "That didn't work. Try again.";
-      if (busyBtn) busyBtn.disabled = false;
+      if (busyBtn) { busyBtn.disabled = false; busyBtn.textContent = busyBtn.getAttribute("data-label") || busyText || "Retry"; }
       return null;
     }
   }
@@ -4249,6 +4776,7 @@
       statHost.appendChild(d);
     });
 
+    renderBotHealth("main");
     var swHost = $("dev-main-switches");
     swHost.replaceChildren();
     MAIN_SWITCHES.forEach(function (sw) {
@@ -4280,6 +4808,8 @@
           mainApplySnapshot(data.snapshot);
           renderDevMain();
           renderDevBanlog();
+          var again = $("dev-main-sw-" + sw.key);
+          if (again) again.focus();
         } catch (err) {
           input.checked = !want;
           input.disabled = false;
@@ -4332,6 +4862,25 @@
       rulesHost.appendChild(card);
     });
 
+    var fixHost = $("dev-main-fixes");
+    if (fixHost) {
+      fixHost.replaceChildren();
+      var fixRows = mainFixesList();
+      if (!fixRows.length) {
+        fixHost.appendChild(devEl("div", "dev-empty", "No repairs yet. When you grade a Jarvis ban wrong and Auto-fix + learning are on, Main Bot lifts it here and logs exactly what it changed."));
+      }
+      fixRows.forEach(function (f) {
+        var card = devEl("article", "dev-card fix-card");
+        var top = devEl("div", "dev-card-top");
+        top.appendChild(devEl("span", "dev-pill ok", f.action === "auto_unban" ? "Auto-lifted ban" : "Self-fix"));
+        top.appendChild(devEl("span", "dev-pill", f.target));
+        if (f.at) top.appendChild(devEl("span", "dev-when", fmtWhen(f.at)));
+        card.appendChild(top);
+        card.appendChild(devEl("div", "dev-message", f.summary));
+        fixHost.appendChild(card);
+      });
+    }
+
     var logHost = $("dev-main-log");
     logHost.replaceChildren();
     var log = devMain.log || [];
@@ -4352,17 +4901,174 @@
     });
   }
 
-  function renderBotChat(bot) {
-    var host = $("dev-" + bot + "-chat");
-    if (!host) return;
-    var list = MAIN_CHAT[bot] || [];
-    host.replaceChildren();
-    list.forEach(function (m) {
-      var bubble = devEl("div", "botchat-msg " + (m.from === "you" ? "from-you" : "from-bot"), m.text);
-      bubble.appendChild(devEl("small", "", (m.from === "you" ? "You" : (MAIN_BOT_NAME[bot] || "Bot")) + (m.at ? " \u00b7 " + fmtWhen(m.at) : "")));
-      host.appendChild(bubble);
+  function mainFixesList() {
+    var out = [];
+    var bans = (devMain && devMain.bans) || [];
+    bans.forEach(function (b) {
+      var fixes = Array.isArray(b.fixes) ? b.fixes : [];
+      fixes.forEach(function (f) {
+        out.push({
+          at: (f && f.at) || (b.review && b.review.at) || b.at || 0,
+          summary: (f && f.summary) || "Main Bot applied a fix.",
+          action: (f && f.action) || "fix",
+          target: b.targetLabel || b.target || b.banKey || "a ban"
+        });
+      });
     });
-    host.scrollTop = host.scrollHeight;
+    out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    return out;
+  }
+
+  function renderBotHealth(bot) {
+    var host = $("bot-" + bot + "-health");
+    if (!host) return;
+    host.replaceChildren();
+    var isJarvis = bot === "jarvis";
+    var health;
+    if (isJarvis) {
+      health = devJarvis && devJarvis.health;
+      if (!health) {
+        host.appendChild(devEl("div", "health-caption", "Jarvis health is unavailable right now."));
+        return;
+      }
+    } else {
+      if (!devMain) {
+        host.appendChild(devEl("div", "health-caption", "Main Bot health is unavailable right now."));
+        return;
+      }
+      var st = devMain.stats || {};
+      health = {
+        bans: st.bans || 0, reviewed: st.reviewed || 0, right: st.right || 0, wrong: st.wrong || 0,
+        other: st.other || 0, accuracy: st.accuracy, autoFixed: st.autoFixed || 0,
+        fixes: st.fixes || 0, rules: st.rules || 0
+      };
+    }
+    var acc = health.accuracy;
+    var hasAcc = typeof acc === "number";
+    var scoreCls = !hasAcc ? "" : acc >= 90 ? "ok" : acc >= 70 ? "warn" : "fail";
+    var top = devEl("div", "health-top");
+    var score = devEl("div", "health-score " + scoreCls, hasAcc ? acc + "%" : "\u2013");
+    score.setAttribute("aria-label", hasAcc ? "Accuracy " + acc + " percent" : "Accuracy not graded yet");
+    top.appendChild(score);
+    var wrap = devEl("div", "health-bar-wrap");
+    var bar = devEl("div", "health-bar");
+    var fill = devEl("span", "");
+    fill.style.width = (hasAcc ? Math.max(0, Math.min(100, acc)) : 0) + "%";
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", hasAcc ? "Accuracy bar at " + acc + " percent" : "Accuracy bar empty; no grades yet");
+    bar.appendChild(fill);
+    wrap.appendChild(bar);
+    var graded = (health.right || 0) + (health.wrong || 0);
+    var caption = isJarvis
+      ? (hasAcc ? "Jarvis accuracy - from your grades in the Ban log (" + health.right + " right, " + health.wrong + " wrong)." : "Jarvis accuracy - no right or wrong grades yet. Grade a ban in the Ban log.")
+      : (hasAcc ? "Main Bot supervision - Jarvis is " + acc + "% right across " + graded + " graded call" + (graded === 1 ? "" : "s") + "." : "Main Bot supervision - no graded Jarvis calls yet.");
+    wrap.appendChild(devEl("div", "health-caption", caption));
+    top.appendChild(wrap);
+    host.appendChild(top);
+
+    var grid = devEl("div", "health-grid");
+    [
+      ["Bans", health.bans || 0],
+      ["Reviewed", health.reviewed || 0],
+      ["Auto-fixed", health.autoFixed || 0],
+      ["Fixes logged", health.fixes || 0],
+      ["Learned rules", health.rules || 0]
+    ].forEach(function (s) {
+      var d = devEl("div", "dev-stat");
+      d.appendChild(devEl("b", "", String(s[1])));
+      d.appendChild(devEl("span", "", s[0]));
+      grid.appendChild(d);
+    });
+    host.appendChild(grid);
+
+    var note = isJarvis
+      ? "Only 'It did right' vs 'It did wrong' feeds accuracy. 'Something else' is tracked separately (" + (health.other || 0) + ")."
+      : "Auto-fixed counts bans Main Bot lifted after your grade. A repair needs Auto-fix and learning on.";
+    host.appendChild(devEl("p", "health-note", note));
+
+    if (!isJarvis) {
+      var fixRows = mainFixesList();
+      if (fixRows.length) {
+        var list = devEl("div", "health-fixes");
+        fixRows.slice(0, 4).forEach(function (f) {
+          var row = devEl("div", "health-fix");
+          row.appendChild(devEl("b", "", f.target));
+          row.appendChild(document.createTextNode(" \u00b7 " + f.summary));
+          list.appendChild(row);
+        });
+        host.appendChild(list);
+      }
+    }
+  }
+
+  async function refreshBotHealth(bot) {
+    if (bot === "main") {
+      devMain = await api("/api/admin/main");
+      renderBotHealth("main");
+      if (devTab === "main" && $("dev-layer") && !$("dev-layer").hidden) renderDevMain();
+    } else {
+      devJarvis = await api("/api/admin/jarvis");
+      renderBotHealth("jarvis");
+      if (devTab === "jarvis" && $("dev-layer") && !$("dev-layer").hidden) renderDevJarvis();
+    }
+  }
+
+  function renderBotChat(bot) {
+    var list = MAIN_CHAT[bot] || [];
+    var host = $("dev-" + bot + "-chat");
+    if (host) {
+      host.replaceChildren();
+      list.forEach(function (m) {
+        var bubble = devEl("div", "botchat-msg " + (m.from === "you" ? "from-you" : "from-bot"), m.text);
+        bubble.appendChild(devEl("small", "", (m.from === "you" ? "You" : (MAIN_BOT_NAME[bot] || "Bot")) + (m.at ? " \u00b7 " + fmtWhen(m.at) : "")));
+        host.appendChild(bubble);
+      });
+      host.scrollTop = host.scrollHeight;
+    }
+    var dhost = $("bot-" + bot + "-chat");
+    if (!dhost) return;
+    dhost.replaceChildren();
+    if (!list.length) {
+      var empty = devEl("div", "bchat-empty");
+      empty.appendChild(devEl("p", "", bot === "jarvis"
+        ? "No messages yet. Ask Jarvis about its switches, bans, reports or what people are suggesting."
+        : "No messages yet. Ask Main Bot for status, its learned rules or recent repairs - or teach it a rule."));
+      var chips = devEl("div", "bot-chips");
+      var samples = bot === "jarvis"
+        ? ["What are people suggesting?", "Show my bans", "What are your switches?"]
+        : ["Run a check", "What rules did you learn?", "Summarise recent bans"];
+      samples.forEach(function (text) {
+        var chip = devEl("button", "bot-chip", text);
+        chip.type = "button";
+        chip.addEventListener("click", function () {
+          var input = $("bot-drawer-input");
+          if (!input) return;
+          input.value = text;
+          input.focus();
+        });
+        chips.appendChild(chip);
+      });
+      empty.appendChild(chips);
+      dhost.appendChild(empty);
+      return;
+    }
+    list.forEach(function (m) {
+      var fromYou = m.from === "you";
+      var row = devEl("div", "bchat-row" + (fromYou ? " from-you" : ""));
+      var av = devEl("span", "bchat-av");
+      if (fromYou) av.appendChild(avatar(me && me.avatar, 28, me && me.username));
+      else av.appendChild(botIcon(bot, 28));
+      var col = devEl("div", "bchat-col");
+      var head = devEl("div", "bchat-head");
+      head.appendChild(devEl("b", "", fromYou ? "You" : (MAIN_BOT_NAME[bot] || "Bot")));
+      if (m.at) head.appendChild(devEl("time", "", fmtWhen(m.at)));
+      col.appendChild(head);
+      col.appendChild(devEl("div", "bchat-bubble", m.text || ""));
+      row.appendChild(av);
+      row.appendChild(col);
+      dhost.appendChild(row);
+    });
+    dhost.scrollTop = dhost.scrollHeight;
   }
 
   async function loadBotChat(bot) {
@@ -4374,6 +5080,31 @@
     } catch (err) {
       var host = $("dev-" + bot + "-chat");
       if (host) host.replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load the chat."));
+      var dhost = $("bot-" + bot + "-chat");
+      if (dhost) dhost.replaceChildren(devEl("div", "bchat-empty", (err && err.message) || "Couldn't load the chat."));
+    }
+  }
+
+  async function loadBotDrawer(bot) {
+    if (!isDev()) return;
+    $("bot-drawer-msg").textContent = "";
+    renderBotChat(bot);
+    try {
+      if (bot === "jarvis") {
+        var j = await api("/api/admin/jarvis");
+        devJarvis = j;
+        if (botDrawerBot === "jarvis") renderBotHealth("jarvis");
+      } else {
+        var m = await api("/api/admin/main");
+        devMain = m;
+        if (botDrawerBot === "main") renderBotHealth("main");
+      }
+      if (botDrawerBot === bot) await loadBotChat(bot);
+    } catch (err) {
+      if (botDrawerBot === bot) {
+        $("bot-drawer-msg").textContent = err.message || "Couldn't load " + (MAIN_BOT_NAME[bot] || "the bot") + ".";
+        renderBotHealth(bot);
+      }
     }
   }
 
@@ -4395,12 +5126,69 @@
         input.value = "";
         MAIN_CHAT[bot] = data.messages || [];
         renderBotChat(bot);
-        if (bot === "main" && devTab === "main") loadDevMain();
+        try { await refreshBotHealth(bot); } catch (e) {}
       } catch (err) {
         if (msg) msg.textContent = err.message || "The bot couldn't answer just now.";
       } finally {
         input.disabled = false;
         if (btn) btn.disabled = false;
+        input.focus();
+      }
+    });
+  }
+
+  function wireBotDrawer() {
+    var form = $("bot-drawer-form");
+    var input = $("bot-drawer-input");
+    var msg = $("bot-drawer-msg");
+    var btn = form ? form.querySelector('button[type="submit"]') : null;
+    if (!form || !input || !btn) return;
+    form.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      var bot = botDrawerBot;
+      var text = input.value.trim();
+      msg.textContent = "";
+      if (text.length < 2) {
+        msg.textContent = "Type a message first.";
+        input.focus();
+        return;
+      }
+      input.disabled = true;
+      btn.disabled = true;
+      var host = $("bot-" + bot + "-chat");
+      var typing = null;
+      if (host) {
+        typing = devEl("div", "bchat-row from-bot");
+        var av = devEl("span", "bchat-av");
+        av.appendChild(botIcon(bot, 28));
+        var col = devEl("div", "bchat-col");
+        var bubble = devEl("div", "bchat-bubble");
+        var dots = devEl("span", "bchat-typing");
+        dots.setAttribute("role", "status");
+        dots.setAttribute("aria-label", (MAIN_BOT_NAME[bot] || "Bot") + " is replying");
+        dots.appendChild(devEl("i", ""));
+        dots.appendChild(devEl("i", ""));
+        dots.appendChild(devEl("i", ""));
+        bubble.appendChild(dots);
+        col.appendChild(bubble);
+        typing.appendChild(av);
+        typing.appendChild(col);
+        host.appendChild(typing);
+        host.scrollTop = host.scrollHeight;
+      }
+      try {
+        var data = await api("/api/admin/botchat", { method: "POST", body: { bot: bot, message: text } });
+        input.value = "";
+        MAIN_CHAT[bot] = data.messages || [];
+        renderBotChat(bot);
+        try { await refreshBotHealth(bot); } catch (e) {}
+      } catch (err) {
+        if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+        renderBotChat(bot);
+        msg.textContent = err.message || "The bot couldn't answer just now.";
+      } finally {
+        input.disabled = false;
+        btn.disabled = false;
         input.focus();
       }
     });
@@ -4438,6 +5226,7 @@
   });
   wireBotChat("jarvis");
   wireBotChat("main");
+  wireBotDrawer();
 
   /* ----- developer file storage ----- */
   async function loadDevFiles() {
@@ -5661,7 +6450,9 @@
     if (!b) return;
     devLogFilter = b.getAttribute("data-lf");
     Array.prototype.forEach.call($("dev-log-filter").querySelectorAll("button"), function (x) {
-      x.classList.toggle("active", x === b);
+      var on = x === b;
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-pressed", on ? "true" : "false");
     });
     renderDevLogs();
   });
@@ -6075,7 +6866,7 @@
     $("profile-btn").setAttribute("aria-expanded", box.hidden ? "false" : "true");
     document.querySelector(".sidebar").classList.toggle("settings-open", !box.hidden);
     if (!box.hidden) {
-      selectedAvatar = me.avatar && window.ABAvatars && window.ABAvatars.has(me.avatar) ? me.avatar : (window.ABAvatars ? window.ABAvatars.initialId(me.username) : "in-a");
+      selectedAvatar = avatarIdOk(me.avatar) ? me.avatar : (window.ABAvatars ? window.ABAvatars.initialId(me.username) : "in-a");
       renderAvatarGrid();
       renderThemeGrid();
       renderBlocked();
@@ -6196,6 +6987,20 @@
     var grid = $("avatar-grid");
     grid.textContent = "";
     renderAvatarFamilies();
+    if (me && me.developer) {
+      var photoSel = window.ABAvatars.isPhoto(selectedAvatar);
+      var pb = document.createElement("button");
+      pb.type = "button";
+      pb.className = "avatar-opt avatar-photo-opt" + (photoSel ? " sel" : "");
+      pb.setAttribute("role", "radio");
+      pb.setAttribute("aria-checked", photoSel ? "true" : "false");
+      pb.setAttribute("aria-label", photoSel ? "Your photo (selected)" : "Upload or use your photo");
+      pb.title = "Your photo";
+      if (photoSel) pb.appendChild(avatar(selectedAvatar, 38));
+      else pb.appendChild(devEl("span", "avatar-photo-plus", "+"));
+      pb.addEventListener("click", function () { $("avatar-photo-input").click(); });
+      grid.appendChild(pb);
+    }
     window.ABAvatars.PRESETS.filter(function (p) {
       return avatarFam === "all" || window.ABAvatars.family(p.id) === avatarFam;
     }).forEach(function (p) {
@@ -6254,6 +7059,66 @@
       grid.appendChild(b);
     });
   }
+
+  function shrinkAvatarPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\/(png|jpeg|webp)$/i.test(file.type || "")) {
+        reject(new Error("Choose a PNG, JPEG or WebP photo."));
+        return;
+      }
+      if (file.size > 12 * 1024 * 1024) {
+        reject(new Error("That photo is too large - choose one under 12 MB."));
+        return;
+      }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        try {
+          var tries = [[128, .82], [112, .74], [96, .66], [80, .6], [64, .55]];
+          var out = "";
+          for (var i = 0; i < tries.length; i++) {
+            var s = tries[i][0];
+            var c = document.createElement("canvas");
+            c.width = s; c.height = s;
+            var ctx = c.getContext("2d");
+            ctx.fillStyle = "#1b2233";
+            ctx.fillRect(0, 0, s, s);
+            var side = Math.min(img.naturalWidth, img.naturalHeight);
+            var sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, s, s);
+            out = c.toDataURL("image/jpeg", tries[i][1]);
+            if (out.length <= 11000) break;
+          }
+          if (window.ABAvatars && window.ABAvatars.isPhoto(out)) resolve(out);
+          else reject(new Error("Couldn't shrink that photo enough - try a simpler image."));
+        } catch (e) {
+          reject(new Error("Couldn't read that photo. Try another image."));
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("Couldn't read that photo. Try another image."));
+      };
+      img.src = url;
+    });
+  }
+  $("avatar-photo-pick").addEventListener("click", function () { $("avatar-photo-input").click(); });
+  $("avatar-photo-input").addEventListener("change", function () {
+    var input = this, file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    var note = $("avatar-photo-note");
+    note.textContent = "Shrinking photo\u2026";
+    shrinkAvatarPhoto(file).then(function (dataUrl) {
+      selectedAvatar = dataUrl;
+      $("prof-avatar").replaceChildren(avatar(selectedAvatar, 64));
+      renderAvatarGrid();
+      note.textContent = "Photo ready - press Save profile to keep it.";
+    }).catch(function (err) {
+      note.textContent = err.message || "Couldn't use that photo.";
+    });
+  });
 
   $("save-profile").addEventListener("click", function () {
     $("profile-msg").textContent = "";
@@ -8697,7 +9562,7 @@
     var AA = window.ABAvatars;
     var avId;
     if (spec.group) avId = "il-rainbow";
-    else if (spec.self) avId = (me && me.avatar && AA && AA.has(me.avatar)) ? me.avatar : "";
+    else if (spec.self) avId = (me && avatarIdOk(me.avatar)) ? me.avatar : "";
     else {
       var lc = (lastConvs || []).filter(function (c) { return c.type === "dm" && c.code === spec.peer; })[0];
       avId = (lc && lc.avatar) || "";

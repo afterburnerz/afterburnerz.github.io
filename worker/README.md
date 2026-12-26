@@ -13,7 +13,8 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
 
 ## Security and privacy model
 
-- Passwords: PBKDF2-SHA256, 210k iterations, 16-byte per-user salt. Never
+- Passwords: PBKDF2-SHA256, 100k iterations (Cloudflare Workers caps WebCrypto
+  PBKDF2 at 100k), 16-byte per-user salt. Never
   stored or logged in plaintext, never returned by any endpoint.
 - Sessions: 32-byte random token, stored server-side only as a SHA-256 hash,
   30-day expiry. The raw token lives only in the user's browser.
@@ -116,24 +117,36 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
     `impersonation`, `spam`, `other`; legacy clients without it are treated
     as `other` / manual) and `explanation` (10-600 characters). Jarvis
     analyzes the 5 submitted excerpts plus the category and explanation and
-    records a verdict (`true` / `false`), confidence, category, severity,
-    suggested action, reason and evidence summary on the report
-    (`report.jarvis`). If the report is true and the `bans` switch is on, a
+    records a verdict (`true` / `false` or `uncertain`), confidence, category,
+    severity, suggested action, reason and evidence summary on the report
+    (`report.jarvis`). Auto-ban needs a verified direct report: the reporter
+    and reported account must be approved contacts and every excerpt's
+    timestamp must match a stored, non-deleted message from the reported
+    account in that DM room (checked in the `ChatRoom` DO at
+    `/verify-report`). When that check passes and the report is true, a
     serious category (`illegal`, `threats`, `hate`, `sexual`, `malware`,
     `fraud`, `harassment`, `doxxing`, `impersonation`) results in a permanent
-    ban; `spam` results in a timed ban of `spamDays` days. Jarvis writes the
-    ban reason. A report with no real evidence and high confidence is
-    dismissed; ambiguous or low-confidence reports are left for the owner.
-    Group reports are never auto-banned (the target is not a single account)
-    and are always flagged for review with Jarvis's verdict attached.
+    ban; `spam` results in a timed ban of `spamDays` days, with the `bans`
+    switch on. Jarvis writes the ban reason. An unverified direct report
+    (not approved contacts, or excerpts/timestamps that don't match the chat
+    history) is never auto-banned: it is handed to the owner (`manual`) with
+    the `verifyNote` explaining why. A report with no real evidence and high
+    confidence is dismissed; ambiguous or low-confidence reports are left for
+    the owner. Group reports are never auto-banned (the target is not a
+    single account) and are always flagged for review with Jarvis's verdict
+    attached.
   - Feedback: with the `bugs` or `suggestions` switch on, Jarvis can post a
     clearly signed automatic reply ("Afterburner Jarvis (automatic)") on bug
     reports and suggestions when it is confident; spam or abusive feedback is
     held without a reply and marked in the owner's inbox with Jarvis's
     analysis. Senders never see anything claiming to be from a human.
-  - `GET /api/admin/jarvis` returns `{config, log, stats}`;
-    `POST /api/admin/jarvis` accepts boolean `bans` / `suggestions` / `bugs`
-    and/or integer `spamDays` and returns the updated config. Both require
+  - `GET /api/admin/jarvis` returns `{config, log, stats, health}`; `health`
+    is the owner-visible accuracy summary computed from the Main Bot ban log
+    (`bans`, `reviewed`, `right`, `wrong`, `other`, `accuracy` - only
+    `right` vs `wrong` grades count, `else` is tracked separately - plus
+    `autoFixed`, `fixes` and `rules`). `POST /api/admin/jarvis` accepts
+    boolean `bans` / `suggestions` / `bugs` and/or integer `spamDays` and
+    returns the updated config. Both require
     the dev session. Jarvis stores only what it needs for each case (the
     report excerpts/explanation it was given, ban keys and timestamps); the
     activity log never includes message text, explanation text, tokens or

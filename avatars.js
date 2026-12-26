@@ -112,7 +112,26 @@
     return n;
   }
 
+  // Photos are uploaded by the developer account only and stored in the
+  // profile as a small JPEG/PNG/WebP data URL (the worker enforces the same
+  // pattern and size limit). Avatars stay round and crisp at any size.
+  var PHOTO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+  function isPhoto(id) {
+    return typeof id === "string" && id.length <= 12000 && PHOTO_RE.test(id);
+  }
+
   function make(id, size) {
+    if (isPhoto(id)) {
+      var img = document.createElement("img");
+      img.className = "ab-avatar ab-photo";
+      img.src = id;
+      img.alt = "";
+      img.decoding = "async";
+      img.draggable = false;
+      if (size) { img.width = size; img.height = size; }
+      return img;
+    }
     var p = null;
     for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) p = PRESETS[i];
     if (!p) p = PRESETS[0];
@@ -182,5 +201,5 @@
     return pool[Math.floor(Math.random() * pool.length)].id;
   }
 
-  window.ABAvatars = { PRESETS: PRESETS, FAMILIES: FAMILIES, family: family, has: has, make: make, randomId: randomId, initialId: initialId };
+  window.ABAvatars = { PRESETS: PRESETS, FAMILIES: FAMILIES, family: family, has: has, isPhoto: isPhoto, make: make, randomId: randomId, initialId: initialId };
 })();

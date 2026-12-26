@@ -293,7 +293,7 @@ function agoShort(now, at) {
 
 function shortSnippet(s, n) {
   const t = String(s || "").replace(/\s+/g, " ").trim();
-  return t.length > n ? t.slice(0, Math.max(1, n - 1)) + "…" : t;
+  return t.length > n ? t.slice(0, Math.max(1, n - 1)) + "â€¦" : t;
 }
 
 function mainRuleActionLabel(rule) {
@@ -513,12 +513,12 @@ function analyzeJarvisReport({ messages, category: rawCategory, explanation }) {
       verdict = "true";
       confidence = 0.62;
       suggestedAction = "review";
-      note = "Messages look more like " + JARVIS_CATEGORIES[bestOther].label + " than spam — review before acting.";
+      note = "Messages look more like " + JARVIS_CATEGORIES[bestOther].label + " than spam â€” review before acting.";
     } else if (spamScore >= 4.5) {
       verdict = "true";
       confidence = 0.55 + Math.min(0.3, spamScore * 0.04) + (expl.relevant ? 0.08 : 0) + (expl.ok ? 0.03 : 0);
       suggestedAction = expl.ok ? "timed" : "review";
-      if (!expl.ok) note = "Strong spam evidence, but the explanation wasn't clear — handed to you.";
+      if (!expl.ok) note = "Strong spam evidence, but the explanation wasn't clear â€” handed to you.";
     } else if (spamScore >= 2.5 && expl.ok) {
       verdict = "uncertain";
       confidence = 0.5;
@@ -540,13 +540,13 @@ function analyzeJarvisReport({ messages, category: rawCategory, explanation }) {
       verdict = "true";
       confidence = 0.6;
       suggestedAction = "review";
-      note = "Messages show possible " + JARVIS_CATEGORIES[top].label + " — pick the right category and act.";
+      note = "Messages show possible " + JARVIS_CATEGORIES[top].label + " â€” pick the right category and act.";
       evidenceSummary = (hitsBy[top] || []).slice(0, 3).join("; ") || evidenceSummary;
     } else if (spam.score >= 4) {
       verdict = "true";
       confidence = 0.55;
       suggestedAction = "review";
-      note = "Messages look like spam — review and ban if appropriate.";
+      note = "Messages look like spam â€” review and ban if appropriate.";
       evidenceSummary = spam.labels.slice(0, 3).join("; ");
     } else {
       verdict = "uncertain";
@@ -563,7 +563,7 @@ function analyzeJarvisReport({ messages, category: rawCategory, explanation }) {
       if (!expl.ok) {
         confidence = Math.min(confidence, 0.56);
         suggestedAction = "review";
-        note = "The messages match " + catDef.label + ", but the explanation wasn't clear — handed to you.";
+        note = "The messages match " + catDef.label + ", but the explanation wasn't clear â€” handed to you.";
       } else {
         suggestedAction = catDef.action;
       }
@@ -572,13 +572,13 @@ function analyzeJarvisReport({ messages, category: rawCategory, explanation }) {
       verdict = "uncertain";
       confidence = 0.42;
       suggestedAction = "review";
-      note = "No " + catDef.label + " evidence, but messages show possible " + JARVIS_CATEGORIES[bestOther].label + " — review.";
+      note = "No " + catDef.label + " evidence, but messages show possible " + JARVIS_CATEGORIES[bestOther].label + " â€” review.";
     } else {
       verdict = expl.relevant ? "uncertain" : "false";
       confidence = expl.relevant ? 0.45 : Math.min(0.9, 0.72 + (expl.ok ? 0.05 : 0) + (theirs.length >= 2 ? 0.05 : 0));
       suggestedAction = "dismiss";
       note = expl.relevant
-        ? "Your explanation is specific, but none of the 5 reported messages show it — handed to you."
+        ? "Your explanation is specific, but none of the 5 reported messages show it â€” handed to you."
         : (expl.ok ? "The reported messages don't show " + catDef.label + "." : "The explanation wasn't clear and the messages don't show " + catDef.label + ".");
     }
   }
@@ -586,7 +586,7 @@ function analyzeJarvisReport({ messages, category: rawCategory, explanation }) {
   const label = catDef.label;
   let reason;
   if (verdict === "true") {
-    reason = "Afterburner Jarvis: " + label + (evidenceSummary ? " — " + evidenceSummary : "") + ".";
+    reason = "Afterburner Jarvis: " + label + (evidenceSummary ? " â€” " + evidenceSummary : "") + ".";
   } else if (verdict === "false") {
     reason = "Afterburner Jarvis: no " + label.toLowerCase() + " evidence in the reported messages.";
   } else {
@@ -654,7 +654,7 @@ function analyzeJarvisFeedback({ type, message, area }) {
 }
 
 function jarvisFeedbackReply(record, analysis) {
-  const sign = "\n\n— Afterburner Jarvis (automatic reply). The developer still reads every message; reply with the form if you want to add details.";
+  const sign = "\n\nâ€” Afterburner Jarvis (automatic reply). The developer still reads every message; reply with the form if you want to add details.";
   const areaNote = record.area ? " (" + record.area + ")" : "";
   if (record.type === "bug") {
     const level = analysis.priority === "high" ? "high priority" : (analysis.priority === "low" ? "to review" : "for review");
@@ -703,7 +703,7 @@ function jarvisBanReason(record, analysis, permanent, days, rule) {
   const what = analysis.evidenceSummary || (rule && rule.keyword ? "messages matched \"" + rule.keyword + "\"" : (analysis.category === "spam" ? "spam signals" : "messages violating our Terms and Conditions"));
   const label = analysis.categoryLabel || JARVIS_CATEGORIES[analysis.category].label;
   const lead = permanent ? "Permanent ban" : "Timed ban (" + days + " day" + (days === 1 ? "" : "s") + ")";
-  return (lead + " — " + label + ": " + what + (rule ? " (owner-taught rule)" : "") + ". Reported and checked automatically by Afterburner Jarvis (report " + record.id + "). If you think this is a mistake, use the Help page to appeal.").slice(0, 200);
+  return (lead + " â€” " + label + ": " + what + (rule ? " (owner-taught rule)" : "") + ". Reported and checked automatically by Afterburner Jarvis (report " + record.id + "). If you think this is a mistake, use the Help page to appeal.").slice(0, 200);
 }
 
 // Analyze one chat report and act when allowed. Never throws outward: a
@@ -764,13 +764,24 @@ async function jarvisRunReport(env, record) {
     analysis.confidence >= JARVIS_AUTO_CONFIDENCE;
   const autoDismiss = !ruleMode && analysis.verdict === "false" && analysis.suggestedAction === "dismiss" &&
     analysis.confidence >= JARVIS_AUTO_CONFIDENCE;
+  // An automatic ban (from Jarvis's own analysis or from a learned rule) is
+  // only allowed when the report's excerpts were verified against the room
+  // history. Unverified reports are handed to the owner instead.
+  const wantsAutoBan = wantsBan || ruleMode === "permanent" || ruleMode === "timed";
+  const unverified = record.kind === "dm" && record.verified !== true;
+  const unverifiedBan = wantsAutoBan && unverified;
   if (record.kind === "dm") {
     try {
       const u = await callRegistry(env, "getUserByCode", { code: record.peer });
       if (u && u.username) targetLabel = (u.username || "user") + " (" + record.peer + ")";
     } catch { /* label is cosmetic */ }
   }
-  if (autoDismiss || ruleMode === "dismiss") {
+  const verifyReason = record.verifyNote || "unverified";
+  if (unverifiedBan || (unverified && (autoDismiss || ruleMode === "dismiss"))) {
+    action = "manual";
+    note = "Jarvis couldn't verify these excerpts against the chat history (" +
+      verifyReason + "), so it didn't act automatically - handed to you.";
+  } else if (autoDismiss || ruleMode === "dismiss") {
     action = "dismissed";
     status = "dismissed";
     note = ruleMode === "dismiss" ? ruleNote : "No rule-breaking signals found; report closed without action.";
@@ -790,15 +801,24 @@ async function jarvisRunReport(env, record) {
       action = "manual";
       note = "The reported account could not be found - handed to you.";
     } else {
+      let existing = null;
+      try {
+        const pre = await callRegistry(env, "banCheck", { code: record.peer });
+        if (pre && pre.banned) existing = pre.ban || {};
+      } catch { existing = null; }
       const permanent = suggested === "permanent";
       const days = permanent ? 0 : (ruleMode === "timed" && Number(rule.days) > 0 ? Math.min(365, Math.max(1, Number(rule.days))) : cfg.spamDays);
       until = permanent ? 0 : now + days * 86400 * 1000;
-      banKey = "code:" + record.peer;
+      banKey = existing ? "" : "code:" + record.peer;
       const reason = jarvisBanReason(record, analysis, permanent, days, rule);
       let ok = false;
-      try {
+      if (existing) {
+        action = "manual";
+        until = 0;
+        note = "The account already has an active ban (" + (existing.until ? "until " + new Date(existing.until).toISOString().slice(0, 10) : "permanent") + "), so Jarvis left it unchanged and handed this report to you.";
+      } else try {
         const br = await callRegistry(env, "banAdd", { ban: { key: banKey, label: targetLabel, reason, at: now, until } });
-        ok = !!(br && br.ok);
+        ok = !!(br && br.ok && !br.kept);
       } catch { ok = false; }
       if (ok) {
         action = permanent ? "banned_permanent" : "banned_timed";
@@ -822,7 +842,7 @@ async function jarvisRunReport(env, record) {
         if (rule) {
           try { await callRegistry(env, "mainRuleHit", { id: rule.id }); } catch { /* hit count is cosmetic */ }
         }
-      } else {
+      } else if (!existing) {
         action = "manual";
         note = "Jarvis tried to ban the account but the ban could not be saved - handed to you.";
       }
@@ -900,7 +920,7 @@ async function jarvisRunFeedback(env, record) {
     } catch { saved = false; }
     if (saved) {
       action = "replied";
-      summary = "Auto-replied (" + analysis.topic + (analysis.type === "bug" ? " · priority " + analysis.priority : "") + ").";
+      summary = "Auto-replied (" + analysis.topic + (analysis.type === "bug" ? " Â· priority " + analysis.priority : "") + ").";
       const to = record.sender && record.sender.code;
       if (to && /^[A-Z0-9]{6}$/.test(to) && to !== DEV_CODE) {
         try {
@@ -912,11 +932,11 @@ async function jarvisRunFeedback(env, record) {
       }
     } else {
       action = "manual";
-      summary = "Jarvis wrote a reply but it could not be saved — handed to you.";
+      summary = "Jarvis wrote a reply but it could not be saved â€” handed to you.";
     }
   } else {
     action = "manual";
-    summary = "Not confident enough to answer — handed to you.";
+    summary = "Not confident enough to answer â€” handed to you.";
   }
   if (action !== "replied") {
     try {
@@ -1563,15 +1583,34 @@ async function handleBlock(request, env) {
   return json({ ok: true });
 }
 
+const AVATAR_PHOTO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const AVATAR_PHOTO_MAX = 12000;
+
 async function handleProfile(request, env) {
+  // (AVATAR_PHOTO_RE is checked below; keep the data URL short.)
   const me = await userFromRequest(request, env);
   if (!me) return json({ error: "Not logged in." }, 401);
   const body = await readJson(request);
-  const bio = String((body && body.bio) || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, "").trim().slice(0, 160);
-  const avatar = String((body && body.avatar) || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid request." }, 400);
+  // Only fields present in the body are changed, so a partial save never wipes
+  // the bio or avatar. Username is never editable.
+  const bio = body.bio !== undefined
+    ? String(body.bio || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, "").trim().slice(0, 160)
+    : undefined;
+  let avatar;
+  if (body.avatar !== undefined) {
+    const raw = String(body.avatar || "");
+    if (raw.length > AVATAR_PHOTO_MAX) return json({ error: "That photo is too large - use one under about 8 KB." }, 400);
+    if (AVATAR_PHOTO_RE.test(raw)) {
+      if (!isDevUser(me)) return json({ error: "Profile photos are only available to the developer account for now." }, 403);
+      avatar = raw;
+    } else {
+      avatar = raw.replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+    }
+  }
   // Display name is opt-in: only the dev account sees/edits it for now, and a
-  // missing field leaves the stored name untouched. Username is never editable.
-  const displayName = body && body.displayName !== undefined ? cleanDisplayName(body.displayName) : undefined;
+  // missing field leaves the stored name untouched.
+  const displayName = body.displayName !== undefined ? cleanDisplayName(body.displayName) : undefined;
   const r = await callRegistry(env, "setProfile", { code: me.code, bio: bio, avatar: avatar, displayName: displayName });
   if (r.error) return json({ error: r.error }, 400);
   return json({ ok: true, profile: r.profile });
@@ -1998,7 +2037,9 @@ async function handleReportSubmit(request, env) {
     if (!text) continue;
     messages.push({
       from: cleanText(m.from, 40) || (m.mine ? "You" : "Them"),
-      mine: m.mine === true,
+      // Direct reports only carry the other person's messages, so the server
+      // decides who sent them instead of trusting the client's flag.
+      mine: kind === "group" && m.mine === true,
       text,
       at: Math.max(0, Math.min(Number(m.at) || 0, Date.now())),
     });
@@ -2018,6 +2059,35 @@ async function handleReportSubmit(request, env) {
   if (rawExplanation.length > REPORT_EXPLANATION_MAX) {
     return json({ error: "Keep your explanation under " + REPORT_EXPLANATION_MAX + " characters." }, 400);
   }
+  // Auto-ban safety: a direct report's excerpts only count as verified when
+  // the reporter and the reported account are approved contacts AND every
+  // reported excerpt matches a stored message from the reported account at
+  // the same timestamp in that DM's room. Unverified reports go to the owner
+  // and Jarvis never bans automatically on them.
+  let verified = false;
+  let verifyNote = "";
+  if (kind === "dm") {
+    try {
+      const c = await callRegistry(env, "getContact", { a: me.code, b: target });
+      if (!(c && c.contact && c.contact.status === "approved")) {
+        verifyNote = "the two accounts aren't approved contacts";
+      } else {
+        const roomId = "dm:" + [me.code, target].sort().join(":");
+        const room = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(roomId));
+        const vr = await room.fetch("https://room/verify-report", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ reporter: me.code, peer: target, messages: messages.map((m) => ({ at: m.at })) }),
+        });
+        const v = await vr.json();
+        verified = !!(v && v.ok);
+        if (!verified) verifyNote = (v && v.reason) || "the reported messages didn't match the chat history";
+      }
+    } catch {
+      verified = false;
+      verifyNote = "the chat history couldn't be checked";
+    }
+  }
   const record = {
     id: "rp" + randomHex(8),
     kind,
@@ -2030,6 +2100,8 @@ async function handleReportSubmit(request, env) {
     explanation: rawExplanation,
     at: Date.now(),
     status: "open",
+    verified: kind === "dm" && verified,
+    verifyNote: kind === "dm" && !verified ? verifyNote : "",
   };
   const r = await callRegistry(env, "reportCreate", { record });
   if (r.error) return json({ error: "Could not save the report. Try again." }, 500);
@@ -2175,7 +2247,26 @@ async function handleAdminJarvis(request, env) {
       else if (e.action === "manual") stats.manual++;
       else if (e.action === "held") stats.held++;
     }
-    return json({ config: cfg, log, stats });
+    // Accuracy / health of Jarvis, graded by the owner in the ban log through
+    // the Main Bot snapshot. Read-only summary; nothing is stored here.
+    let health = { bans: 0, reviewed: 0, right: 0, wrong: 0, other: 0, accuracy: null, autoFixed: 0, fixes: 0, rules: 0 };
+    try {
+      const snap = await callRegistry(env, "mainSnapshot", {});
+      const bans = (Array.isArray(snap.bans) ? snap.bans : []).filter((b) => (b.bot || "jarvis") === "jarvis");
+      const right = bans.filter((b) => b.review && b.review.verdict === "right").length;
+      const wrong = bans.filter((b) => b.review && b.review.verdict === "wrong").length;
+      const other = bans.filter((b) => b.review && b.review.verdict === "else").length;
+      health = {
+        bans: bans.length,
+        reviewed: right + wrong + other,
+        right, wrong, other,
+        accuracy: right + wrong > 0 ? Math.round((right / (right + wrong)) * 100) : null,
+        autoFixed: bans.filter((b) => b.autoFixed).length,
+        fixes: bans.reduce((n, b) => n + (Array.isArray(b.fixes) ? b.fixes.length : 0), 0),
+        rules: (Array.isArray(snap.rules) ? snap.rules : []).filter((r) => r && (r.bot || "jarvis") === "jarvis" && r.active !== false).length,
+      };
+    } catch { /* health is optional; the panel still renders without it */ }
+    return json({ config: cfg, log, stats, health });
   }
   const body = await readJson(request);
   if (!body) return json({ error: "Invalid request." }, 400);
@@ -2187,9 +2278,9 @@ async function handleAdminJarvis(request, env) {
     }
   }
   if (body.spamDays !== undefined) {
-    const d = Number(body.spamDays);
-    if (!Number.isInteger(d) || d < 1 || d > JARVIS_SPAM_DAYS_MAX) {
-      return json({ error: "Spam ban length must be " + "1–" + JARVIS_SPAM_DAYS_MAX + " days." }, 400);
+    const d = body.spamDays;
+    if (typeof d !== "number" || !Number.isInteger(d) || d < 1 || d > JARVIS_SPAM_DAYS_MAX) {
+      return json({ error: "Spam ban length must be 1-" + JARVIS_SPAM_DAYS_MAX + " days." }, 400);
     }
     patch.spamDays = d;
   }
@@ -2254,7 +2345,8 @@ async function handleAdminMain(request, env) {
   if (body.ruleDelete !== undefined) {
     const id = String(body.ruleDelete || "");
     if (!/^rule[0-9a-f]{12}$/.test(id)) return json({ error: "Invalid rule id." }, 400);
-    await callRegistry(env, "mainRuleDelete", { id });
+    const del = await callRegistry(env, "mainRuleDelete", { id });
+    if (del && del.error) return json({ error: del.error }, 404);
     await mainLogAdd(env, { at: Date.now(), action: "rule_forget", target: id, summary: "Owner forgot a learned rule." });
     return json({ ok: true, snapshot: await callRegistry(env, "mainSnapshot", {}) });
   }
@@ -3260,8 +3352,8 @@ export class Registry {
   async setProfile({ code, bio, avatar, displayName }) {
     const u = await this.getUserByCode(code);
     if (!u) return { error: "no user" };
-    u.bio = bio;
-    u.avatar = avatar;
+    if (bio !== undefined) u.bio = bio;
+    if (avatar !== undefined) u.avatar = avatar;
     // Only the dev account may set a display name; it never changes the login username.
     if (displayName !== undefined && u.role === "dev") u.displayName = ownerDisplayName({ displayName });
     await this.ctx.storage.put("user:" + u.usernameLower, u);
@@ -3962,6 +4054,11 @@ export class Registry {
       at: ban.at || now,
       until: Number(ban.until) > 0 ? Number(ban.until) : 0,
     };
+    const prev = rows.get(key);
+    if (prev && (!prev.until || prev.until > now) && out.until !== 0 && (!prev.until || prev.until > out.until)) {
+      // Never shorten or downgrade an active ban.
+      return { ok: true, ban: prev, kept: true };
+    }
     await this.ctx.storage.put(key, out);
     return { ok: true, ban: out };
   }
@@ -3976,6 +4073,7 @@ export class Registry {
       peer: r.peer || "", group: r.group || "", reporter: r.reporter || null,
       messages: Array.isArray(r.messages) ? r.messages : [], at: r.at || 0, status: r.status || "open",
       category: r.category || "other", explanation: r.explanation || "", jarvis: r.jarvis || null,
+      verified: r.verified === true, verifyNote: r.verifyNote || "",
     };
   }
   async reportJarvisSet({ id, jarvis, status, category }) {
@@ -4025,6 +4123,7 @@ export class Registry {
       at: Number(entry.at) || Date.now(),
       area: cleanText(entry.area, 20),
       action: cleanText(entry.action, 24),
+      bot: "jarvis",
     };
     for (const k of ["target", "verdict", "category", "categoryLabel", "summary", "topic", "priority", "reportId", "feedbackId"]) {
       if (entry[k] !== undefined && entry[k] !== null && entry[k] !== "") {
@@ -4145,12 +4244,12 @@ export class Registry {
     const text = String(sample || "").toLowerCase();
     let kw = null;
     for (const r of list) {
-      if (!r || r.active === false || r.category !== category || !r.keyword) continue;
+      if (!r || r.active === false || (r.bot || "jarvis") !== "jarvis" || !r.keyword) continue;
       if (text.includes(r.keyword) && (!kw || r.keyword.length > kw.keyword.length)) kw = r;
     }
     if (kw) return { rule: kw };
     for (const r of list) {
-      if (!r || r.active === false || r.category !== category || r.keyword) continue;
+      if (!r || r.active === false || (r.bot || "jarvis") !== "jarvis" || r.category !== category || r.keyword) continue;
       return { rule: r };
     }
     return { rule: null };
@@ -4242,8 +4341,9 @@ export class Registry {
         logFix({ action: "learn_rule", at: now, summary: "Learned: " + mainRuleActionLabel(r.rule) + "." });
       }
     } else if (verdict === "wrong") {
-      if (await banActive()) {
+      if (cfg.autoFix && await banActive()) {
         await this.ctx.storage.delete("ban:" + rec.banKey);
+        rec.action = "unbanned"; rec.until = 0; rec.permanent = false; rec.banAt = 0;
         logFix({ action: "unban", at: now, summary: "Lifted the ban on " + (rec.targetLabel || rec.banKey) + "." });
       }
       if (cfg.learn) {
@@ -4257,16 +4357,17 @@ export class Registry {
       const inst = mainParseInstruction(note, rec.category);
       if (!inst) return { error: "Couldn't tell what to change. Try e.g. \"make these people permanently banned\" or \"unban them, it was fine\"." };
       const cat = inst.category;
-      const r = await this.mainRuleUpsert({ rule: {
-        category: cat, keyword: inst.keyword, bot: rec.bot || "jarvis",
-        action: inst.action, days: inst.days, note, source: "owner-else",
-      } });
-      logFix({ action: "learn_rule", at: now, summary: "Learned: " + mainRuleActionLabel(r.rule) + (inst.keyword ? " when messages mention \"" + inst.keyword + "\"" : "") + "." });
-
+      if (cfg.learn) {
+        const r = await this.mainRuleUpsert({ rule: {
+          category: cat, keyword: inst.keyword, bot: rec.bot || "jarvis",
+          action: inst.action, days: inst.days, note, source: "owner-else",
+        } });
+        logFix({ action: "learn_rule", at: now, summary: "Learned: " + mainRuleActionLabel(r.rule) + (inst.keyword ? " when messages mention \"" + inst.keyword + "\"" : "") + "." });
+      }
       const recText = [rec.evidenceSummary || "", (rec.evidence || []).join(" "), rec.reason || ""].join(" ").toLowerCase();
       const kwHit = inst.keyword ? recText.includes(inst.keyword) : true;
       const applies = kwHit && (cat === rec.category || (inst.keyword && kwHit));
-      if (applies) {
+      if (applies && cfg.autoFix) {
         if (inst.action === "dismiss" || inst.action === "manual") {
           if (await banActive()) {
             await this.ctx.storage.delete("ban:" + rec.banKey);
@@ -4289,7 +4390,7 @@ export class Registry {
           if (rec.action !== "banned_timed" || rec.days !== days || !(await banActive())) {
             const why = ("Owner instruction: " + note + " (report " + (rec.reportId || rec.id) + ").").slice(0, 200);
             const br = await this.banAdd({ ban: { key: rec.banKey, label: rec.targetLabel, reason: why, at: now, until } });
-            if (br && br.ok) {
+            if (br && br.ok && !br.kept) {
               rec.action = "banned_timed"; rec.permanent = false; rec.until = until; rec.days = days; rec.banAt = now; rec.reason = why;
               logFix({ action: "ban_timed", at: now, summary: "Banned " + (rec.targetLabel || rec.banKey) + " for " + days + " day" + (days === 1 ? "" : "s") + "." });
             }
@@ -4299,6 +4400,19 @@ export class Registry {
     }
     rec.fixes = Array.isArray(rec.fixes) ? rec.fixes : [];
     for (const f of fixes) rec.fixes.push(f);
+    // Auto-fixes applied by a review (lifting or changing the ban itself) are
+    // marked on the record so the owner can see the Main Bot repaired it, and
+    // written to the Main Bot log like any other self-fix.
+    const stateFix = fixes.find((f) => f.action === "unban" || f.action === "ban_permanent" || f.action === "ban_timed");
+    if (stateFix) rec.autoFixed = { at: now, action: stateFix.action, via: "review" };
+    for (const f of fixes) {
+      await this.mainLogAdd({
+        entry: {
+          at: f.at, action: f.action === "unban" ? "unban" : f.action, target: rec.targetLabel || rec.id,
+          summary: f.summary, trigger: "review", bot: "main",
+        },
+      });
+    }
     await this.ctx.storage.put("main:banlog", list);
     try { await this.mainRunCheck({ trigger: "review" }); } catch { /* monitor is best effort here */ }
     return { review: rec, fixes };
@@ -4348,7 +4462,7 @@ export class Registry {
       }
       for (const k of Object.keys(right)) {
         const [cat, act] = k.split("|");
-        if (right[k] < 2 || hasRule(rules, cat, "", [act])) continue;
+        if (right[k] < 2 || hasRule(rules, cat, "", null)) continue;
         const rr = await this.mainRuleUpsert({ rule: {
           category: cat, keyword: "", bot: "jarvis", action: act, days: 0,
           note: "Auto-learned: owner confirmed " + right[k] + " bans", source: "main",
@@ -4877,6 +4991,11 @@ export class ChatRoom {
     if ((await this.ctx.storage.getAlarm()) === null) {
       await this.ctx.storage.setAlarm(Date.now() + 24 * 3600 * 1000);
     }
+    if (new URL(request.url).pathname === "/verify-report" && request.method === "POST") {
+      let data = null;
+      try { data = await request.json(); } catch { data = null; }
+      return json(await this.verifyReport(data));
+    }
     if (request.headers.get("X-Wipe")) {
       for (const sock of this.ctx.getWebSockets()) {
         try { sock.close(4000, "reset"); } catch { /* gone */ }
@@ -5096,6 +5215,35 @@ export class ChatRoom {
   msgKey(at) {
     const r = Array.from(crypto.getRandomValues(new Uint8Array(2))).map((b) => b.toString(16).padStart(2, "0")).join("");
     return "m:" + String(at).padStart(14, "0") + ":" + r;
+  }
+
+  // Server-side check for chat reports: each reported excerpt must match a
+  // stored, non-deleted message from the reported account at the same
+  // timestamp in this room. Message text is end-to-end encrypted, so this
+  // proves the reported account actually spoke in this room at those times;
+  // it does not prove what the excerpt says.
+  async verifyReport(data) {
+    const reporter = data && typeof data.reporter === "string" ? data.reporter : "";
+    const peer = data && typeof data.peer === "string" ? data.peer : "";
+    const msgs = data && Array.isArray(data.messages) ? data.messages : [];
+    if (!reporter || !peer || !msgs.length) return { ok: false, reason: "Nothing to verify" };
+    await this.migrateLegacy();
+    const rows = await this.ctx.storage.list({ prefix: "m:" });
+    const real = [];
+    for (const [k, v] of rows) {
+      if (v && !v.deleted && v.type === "msg" && typeof v.code === "string" && typeof v.at === "number") {
+        real.push({ key: k, code: v.code, at: v.at });
+      }
+    }
+    const used = new Set();
+    for (const m of msgs) {
+      const at = Number(m && m.at);
+      if (!isFinite(at) || at <= 0) return { ok: false, reason: "A reported message had no timestamp" };
+      const hit = real.find((r) => r.code === peer && !used.has(r.key) && Math.abs(r.at - at) <= 2000);
+      if (!hit) return { ok: false, reason: "The reported messages didn't match the chat history" };
+      used.add(hit.key);
+    }
+    return { ok: true, checked: msgs.length };
   }
 
   async migrateLegacy() {

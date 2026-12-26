@@ -1458,51 +1458,6 @@
   .bot-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 12px; }
   .bot-foot .ghost { padding: 6px 11px; font-size: 12px; }
   .bot-foot .dev-note { margin: 0; font-size: 11.5px; }
-  /* simulated loop demo */
-  .bot-demo {
-    border: 1px dashed color-mix(in srgb, var(--accent2) 55%, var(--line)); border-radius: 14px;
-    padding: 12px 12px 10px; background: color-mix(in srgb, var(--accent2) 5%, var(--bg));
-  }
-  .bot-demo-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .bot-demo h3 { margin: 0; font-size: 14.5px; }
-  .sim-pill {
-    font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--accent2); border: 1px solid color-mix(in srgb, var(--accent2) 65%, var(--line));
-    border-radius: 999px; padding: 2px 8px; background: var(--panel);
-  }
-  .bot-demo .dev-note { margin: 4px 0 0; display: block; }
-  .sim-steps { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
-  .sim-step {
-    border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: var(--panel);
-    opacity: .55; transition: opacity .25s ease, border-color .25s ease, box-shadow .25s ease, transform .25s ease;
-  }
-  .sim-step.is-active { opacity: 1; border-color: var(--accent1); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent1) 45%, transparent) inset; transform: translateX(2px); }
-  .sim-step.is-done { opacity: 1; border-color: color-mix(in srgb, #34d399 50%, var(--line)); }
-  .sim-step-top { display: flex; align-items: center; gap: 8px; }
-  .sim-step-num {
-    flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
-    border: 1px solid var(--line-2); font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--bg);
-  }
-  .sim-step.is-active .sim-step-num { border-color: var(--accent1); color: var(--text); }
-  .sim-step.is-done .sim-step-num { border-color: #2f7d5b; color: #8fe3b0; background: #2f7d5b22; }
-  .sim-step-top b { font-size: 13px; line-height: 1.35; min-width: 0; }
-  .sim-step-state { margin-left: auto; flex: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
-  .sim-step.is-active .sim-step-state { color: var(--accent1); }
-  .sim-step.is-done .sim-step-state { color: #8fe3b0; }
-  .sim-step-text { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-  .sim-step-sample {
-    margin-top: 6px; padding: 6px 8px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line);
-    font-size: 11.5px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere;
-  }
-  .sim-tag {
-    display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 999px;
-    border: 1px solid var(--line-2); font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim);
-  }
-  .sim-step-sample b { color: var(--muted); }
-  .sim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .sim-actions .primary { padding: 7px 13px; font-size: 12.5px; }
-  .sim-actions .ghost { padding: 6px 11px; font-size: 12px; }
-  .sim-actions .dev-note { flex-basis: 100%; margin: 0; }
   /* accuracy / health card */
   .health-card { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 12px 14px; display: grid; gap: 12px; }
   .health-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
@@ -1579,8 +1534,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .bot-space, .bchat-row, .bchat-typing i { animation: none !important; }
-    .sim-step, .bot-tab, .health-bar span { transition: none !important; }
-    .sim-step.is-active { transform: none; }
+    .bot-tab, .health-bar span { transition: none !important; }
   }
   @media (max-width: 560px) {
     .ban-card { grid-template-columns: 46px minmax(0, 1fr); gap: 10px; }
@@ -1977,56 +1931,6 @@
               </div>
               <div class="bchat" id="bot-main-chat" aria-live="polite" style="margin-top:12px"></div>
             </section>
-      <section class="bot-demo" id="bot-demo" aria-labelledby="bot-demo-title">
-        <div class="bot-demo-title-row">
-          <h3 id="bot-demo-title">How the loop works</h3>
-          <span class="sim-pill">Simulated</span>
-        </div>
-        <span class="dev-note">Sample data only. This walkthrough runs in your browser, calls no API and saves nothing - it is not a real ban.</span>
-        <ol class="sim-steps" id="sim-steps">
-          <li class="sim-step" data-sim-step="0">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">1</span>
-              <b>Jarvis acts on a report</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">A chat report matches a rule, so Jarvis bans the sender and logs what it saw and why.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span>Report: &ldquo;free nitro, DM me&rdquo; &rarr; <b>Jarvis:</b> timed ban, 7 days, spam, 94% sure</div>
-          </li>
-          <li class="sim-step" data-sim-step="1">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">2</span>
-              <b>You grade the ban</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">In the Ban log you mark the call wrong. Your grade is the only training signal the bots use.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>You:</b> &ldquo;It did wrong&rdquo; - that was a joke between friends, not spam</div>
-          </li>
-          <li class="sim-step" data-sim-step="2">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">3</span>
-              <b>Main Bot repairs it</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">With auto-fix and learning on, Main Bot lifts the ban and saves a rule from your grade.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Main Bot:</b> lifted the 7-day ban &middot; learned: spam needs a link or repeat pattern</div>
-          </li>
-          <li class="sim-step" data-sim-step="3">
-            <div class="sim-step-top">
-              <span class="sim-step-num" aria-hidden="true">4</span>
-              <b>The next case is caught</b>
-              <span class="sim-step-state">waiting</span>
-            </div>
-            <p class="sim-step-text">Jarvis checks the learned rule before acting, so matching cases are handled the way your grade asked.</p>
-            <div class="sim-step-sample"><span class="sim-tag">sample</span><b>Jarvis:</b> next &ldquo;free nitro&rdquo; report &rarr; learned rule matched &rarr; handed to you for manual review</div>
-          </li>
-        </ol>
-        <div class="sim-actions">
-          <button class="primary" id="sim-play" type="button">Play demo</button>
-          <button class="ghost" id="sim-reset" type="button">Reset</button>
-          <span class="dev-note">The highlighted step is the part of the loop running right now.</span>
-        </div>
-      </section>
           </div>
           <form class="bot-composer" id="bot-drawer-form">
             <input id="bot-drawer-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Jarvis about its switches, bans or reports..." aria-label="Message Afterburner Jarvis" />
@@ -3842,70 +3746,12 @@
 
   /* ----- bot drawer: owner-only chat with Jarvis / Main Bot ----- */
   var BOT_TABS = ["jarvis", "main"], botDrawerBot = "jarvis";
-  var simTimer = null, simPlaying = false;
 
   function botIcon(bot, size) {
     var A = window.ABAvatars;
     if (!A) return document.createTextNode("");
     return A.make(bot === "jarvis" ? "il-robot" : "il-rocket", size || 30);
   }
-
-  function simStop() {
-    if (simTimer) { clearTimeout(simTimer); simTimer = null; }
-    simPlaying = false;
-    var play = $("sim-play");
-    if (play) play.disabled = false;
-  }
-  function simReset() {
-    simStop();
-    var play = $("sim-play");
-    if (play) play.textContent = "Play demo";
-    var els = document.querySelectorAll("#sim-steps [data-sim-step]");
-    Array.prototype.forEach.call(els, function (el) {
-      el.classList.remove("is-active", "is-done");
-      var st = el.querySelector(".sim-step-state");
-      if (st) st.textContent = "waiting";
-    });
-  }
-  function simPlay() {
-    var els = document.querySelectorAll("#sim-steps [data-sim-step]");
-    var play = $("sim-play");
-    if (!els.length || !play) return;
-    var wasDone = Array.prototype.some.call(els, function (el) { return el.classList.contains("is-done"); });
-    simStop();
-    if (wasDone) simReset();
-    simPlaying = true;
-    play.disabled = true;
-    play.textContent = "Playing\u2026";
-    function next(i) {
-      Array.prototype.forEach.call(els, function (el, j) {
-        el.classList.toggle("is-active", j === i);
-        el.classList.toggle("is-done", j < i);
-        var st = el.querySelector(".sim-step-state");
-        if (st) st.textContent = j < i ? "done" : j === i ? "running" : "waiting";
-      });
-      simTimer = setTimeout(function () {
-        simTimer = null;
-        var cur = els[i];
-        if (cur) {
-          cur.classList.remove("is-active");
-          cur.classList.add("is-done");
-          var st = cur.querySelector(".sim-step-state");
-          if (st) st.textContent = "done";
-        }
-        if (i + 1 < els.length) {
-          next(i + 1);
-        } else {
-          simPlaying = false;
-          play.disabled = false;
-          play.textContent = "Play again";
-        }
-      }, 1150);
-    }
-    next(0);
-  }
-  $("sim-play").addEventListener("click", simPlay);
-  $("sim-reset").addEventListener("click", simReset);
 
   function setBotTab(tab) {
     if (BOT_TABS.indexOf(tab) < 0) tab = "jarvis";
@@ -3961,7 +3807,6 @@
     var pane = $("bot-space");
     if (!pane || pane.hidden) return;
     pane.hidden = true;
-    simReset();
     document.body.classList.remove("bot-open");
     $("rail-jarvis").setAttribute("aria-expanded", "false");
     $("rail-main").setAttribute("aria-expanded", "false");
@@ -9809,7 +9654,6 @@
     var botPane = $("bot-space");
     if (botPane && !botPane.hidden) {
       botPane.hidden = true;
-      simReset();
       document.body.classList.remove("bot-open");
       $("rail-jarvis").setAttribute("aria-expanded", "false");
       $("rail-main").setAttribute("aria-expanded", "false");

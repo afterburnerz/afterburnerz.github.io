@@ -73,8 +73,6 @@
   html.light footer { color: #55648a; }
   html.light .streaks { opacity: .1 !important; }
   html.light .aurora { opacity: .45; }
-  html.light .portrait__face { background: radial-gradient(circle at 32% 26%, #ffffff, #e2e8f4 72%); border-color: #22305026; }
-  html.light .portrait__face::after { background: radial-gradient(circle at 30% 24%, #ffffff, transparent 46%); }
   html.light .card:hover { box-shadow: 0 22px 46px #2230501f; }
 
   .theme-toggle {
@@ -192,36 +190,6 @@
     will-change: opacity, transform;
   }
 
-  /* hero portrait - a small pilot emblem above the title */
-  .portrait { position: relative; width: clamp(58px, 7vw, 76px); aspect-ratio: 1; margin-bottom: 6px; }
-  .portrait::before {
-    content: ""; position: absolute; inset: -42%; pointer-events: none;
-    background: radial-gradient(closest-side, #7cc0ff24, transparent 72%);
-  }
-  .portrait__orbit { position: absolute; inset: -7px; animation: ringSpin 9s linear infinite; }
-  .portrait__ring {
-    position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(from 20deg, transparent 0 52%, #7cc0ff 70%, #ff9a4d 86%, transparent 97%);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
-  }
-  .portrait__dot {
-    position: absolute; top: -2px; left: calc(50% - 2.5px); width: 5px; height: 5px;
-    border-radius: 50%; background: var(--flame); box-shadow: 0 0 10px var(--flame);
-  }
-  .portrait__face {
-    position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center;
-    background: radial-gradient(circle at 32% 26%, #1b2742, #0a0f1c 72%);
-    border: 1px solid #ffffff1f; overflow: hidden;
-    box-shadow: inset 0 0 22px #7cc0ff26, 0 12px 34px #0000006b;
-  }
-  .portrait__face::after {
-    content: ""; position: absolute; inset: 0;
-    background: radial-gradient(circle at 30% 24%, #ffffff2e, transparent 46%);
-  }
-  .portrait__face svg { width: 62%; height: auto; filter: drop-shadow(0 0 10px #ff9a4d59); }
-  @keyframes ringSpin { to { transform: rotate(1turn); } }
-  html.js .portrait { animation: fadeUp .9s var(--ease-out) .08s both; }
   h1 {
     font-family: var(--display);
     font-size: clamp(48px, 9vw, 100px); font-weight: 700; letter-spacing: -.035em; line-height: .95;
@@ -513,9 +481,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .cue i, .aurora i, .streak, .radar i, .radar b, .portrait__orbit, .theme-typing i, .live-tag::before { animation: none !important; }
+    .cue i, .aurora i, .streak, .radar i, .radar b, .theme-typing i, .live-tag::before { animation: none !important; }
     html.js h1 .lt, html.js p.tag, html.js .cue { animation: none !important; }
-    html.js .portrait { animation: none !important; }
     .theme-card.swap .theme-bubble { animation: none !important; }
     .chat-cta, .chat-cta::after, .chat-cta span, .wordmark { transition: none !important; }
     html.js .feat-grid li { opacity: 1; transform: none; transition: none; }
@@ -564,36 +531,6 @@
       </div>
       <div class="vignette" id="vignette" aria-hidden="true"></div>
       <div class="intro" id="intro">
-        <div class="portrait" aria-hidden="true">
-          <span class="portrait__orbit"><i class="portrait__ring"></i><i class="portrait__dot"></i></span>
-          <span class="portrait__face">
-            <svg viewBox="0 0 64 64">
-              <defs>
-                <linearGradient id="portrait-g" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#7cc0ff" />
-                  <stop offset="1" stop-color="#ff9a4d" />
-                </linearGradient>
-                <filter id="port-glow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feGaussianBlur stdDeviation="2.5" result="blur" />
-                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                </filter>
-              </defs>
-              <!-- helmet outline -->
-              <path fill="#0b0f1a" stroke="url(#portrait-g)" stroke-width="1.5" d="M32 4c-7 0-13 3-13 8s6 14 13 18 13-10 13-18-6-8-13-8z" />
-              <!-- visor -->
-              <path fill="#1b2742" stroke="#ffffff26" stroke-width="1" d="M22 10c0-2 5-3 10-3s10 1 10 3v6c0 2-5 3-10 3s-10-1-10-3z" />
-              <!-- visor highlight -->
-              <path fill="#ffffff" opacity="0.15" d="M24 11c0-1 3-2 6-2s6 1 6 2v2c0 1-3 2-6 2s-6-1-6-2z" />
-              <!-- side details -->
-              <path fill="#7cc0ff26" d="M20 16c0-2 3-4 6-4s6 2 6 4v2c0 2-3 4-6 4s-6-2-6-4z" />
-              <path fill="#ff9a4d26" d="M38 16c0-2 3-4 6-4s6 2 6 4v2c0 2-3 4-6 4s-6-2-6-4z" />
-              <!-- chin -->
-              <path fill="#1b2742" d="M26 22c0-2 3-3 6-3s6 1 6 3v4c0 2-3 3-6 3s-6-1-6-3z" />
-              <!-- glow on visor -->
-              <path fill="url(#portrait-g)" opacity="0.3" filter="url(#port-glow)" d="M26 10c0-2 4-3 8-3s8 1 8 3v2c0 2-4 3-8 3s-8-1-8-2z" />
-            </svg>
-          </span>
-        </div>
         <h1 id="hero-title" aria-label="Afterburner">Afterburner</h1>
         <p class="tag">AI, voice assistants and 3D <em>experiments</em>.</p>
         <span class="cue" aria-hidden="true">Scroll<i></i></span>

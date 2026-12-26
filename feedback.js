@@ -5,28 +5,58 @@
 (function () {
   "use strict";
   var API_BASE = "https://afterburner-chat.afterburnerz.workers.dev";
-  var RECAPTCHA_SITE_KEY = "6Ld1iU4uAAAAAJhIhXCQXwVHF2Oy2UKMI5SwScOc";
+  var TURNSTILE_SITE_KEY = "0x4AAAAAAHCpLjvEKmDEYZCn";
+  var RECAPTCHA_SITE_KEY = "";
   var STORE_KEY = "ab-feedback-receipts";
   var MAX_STORED = 20;
   var captchaWidget = null;
   var captchaToken = "";
   var captchaWaiter = null;
 
-  /* ---------- invisible reCAPTCHA (same badge as the chat page) ---------- */
+  /* ---------- invisible Turnstile (same widget as the chat page) ---------- */
   var mount = document.getElementById("captcha");
   if (!mount) {
     mount = document.createElement("div");
     mount.id = "captcha";
     document.body.appendChild(mount);
   }
-  if (RECAPTCHA_SITE_KEY) {
+  function captchaProvider() {
+    if (TURNSTILE_SITE_KEY) return "turnstile";
+    if (RECAPTCHA_SITE_KEY) return "recaptcha";
+    return "";
+  }
+  function finishCaptchaWait() {
+    var w = captchaWaiter;
+    captchaWaiter = null;
+    if (w) w();
+  }
+  if (TURNSTILE_SITE_KEY) {
+    window.abTurnstile = function () {
+      try {
+        captchaWidget = window.turnstile.render("#captcha", {
+          sitekey: TURNSTILE_SITE_KEY, theme: "dark",
+          callback: function (t) {
+            captchaToken = t;
+            finishCaptchaWait();
+          },
+          "expired-callback": function () { captchaToken = ""; },
+          "error-callback": function () { captchaToken = ""; }
+        });
+      } catch (e) { captchaWidget = null; }
+    };
+    var ts = document.createElement("script");
+    ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=abTurnstile&render=explicit";
+    ts.async = true;
+    ts.onerror = function () { /* the submit error below explains it */ };
+    document.head.appendChild(ts);
+  } else if (RECAPTCHA_SITE_KEY) {
     window.abRecaptcha = function () {
       try {
         captchaWidget = window.grecaptcha.render("captcha", {
           sitekey: RECAPTCHA_SITE_KEY, theme: "dark", size: "invisible",
           callback: function (t) {
             captchaToken = t;
-            if (captchaWaiter) { captchaWaiter(); captchaWaiter = null; }
+            finishCaptchaWait();
           },
           "expired-callback": function () { captchaToken = ""; }
         });
@@ -40,23 +70,27 @@
   }
 
   function getCaptchaToken() {
-    if (!RECAPTCHA_SITE_KEY) return Promise.resolve("");
+    if (!captchaProvider()) return Promise.resolve("");
     return new Promise(function (resolve) {
       var started = Date.now();
       (function wait() {
-        if (captchaWidget != null && window.grecaptcha) {
+        var provider = captchaProvider();
+        var ready = captchaWidget != null && (provider === "turnstile" ? !!window.turnstile : !!window.grecaptcha);
+        if (ready) {
           if (captchaToken) { resolve(takeToken()); return; }
           var done = false;
           var finish = function () { if (done) return; done = true; clearTimeout(timer); resolve(takeToken()); };
           captchaWaiter = finish;
-          var timer = setTimeout(finish, 8000);
+          var timer = setTimeout(finish, 12000);
           try {
-            var maybe = window.grecaptcha.execute(captchaWidget);
+            var maybe = provider === "turnstile"
+              ? window.turnstile.execute(captchaWidget)
+              : window.grecaptcha.execute(captchaWidget);
             if (maybe && typeof maybe.then === "function") maybe.then(function (t) { if (t) captchaToken = t; finish(); }, finish);
           } catch (err) { captchaWaiter = null; finish(); }
           return;
         }
-        if (Date.now() - started > 10000) { resolve(""); return; }
+        if (Date.now() - started > 12000) { resolve(""); return; }
         setTimeout(wait, 150);
       })();
     });
@@ -64,8 +98,9 @@
   function takeToken() {
     var t = captchaToken;
     captchaToken = "";
-    if (captchaWidget != null && window.grecaptcha) {
-      try { window.grecaptcha.reset(captchaWidget); } catch (e) { /* ignore */ }
+    if (captchaWidget != null) {
+      try { if (window.turnstile && TURNSTILE_SITE_KEY) window.turnstile.reset(captchaWidget); } catch (e) { /* ignore */ }
+      try { if (window.grecaptcha && RECAPTCHA_SITE_KEY) window.grecaptcha.reset(captchaWidget); } catch (e) { /* ignore */ }
     }
     return t;
   }

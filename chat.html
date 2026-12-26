@@ -1677,9 +1677,9 @@
         (see sections 5 and 6).
       </p>
       <p class="captcha-note" id="captcha-note" hidden>
-        This site is protected by reCAPTCHA. Google
-        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and
-        <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.
+        This site is protected by Cloudflare Turnstile. Cloudflare's
+        <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Privacy Policy</a> and
+        <a href="https://www.cloudflare.com/website-terms/" target="_blank" rel="noopener">Terms of Service</a> apply.
       </p>
     </form>
     <div id="dev-setup" hidden>
@@ -2481,8 +2481,8 @@
 
   /* ---------- config ---------- */
   var API_BASE = "https://afterburner-chat.afterburnerz.workers.dev";
-  var TURNSTILE_SITE_KEY = "";
-  var RECAPTCHA_SITE_KEY = "6Ld1iU4uAAAAAJhIhXCQXwVHF2Oy2UKMI5SwScOc";
+  var TURNSTILE_SITE_KEY = "0x4AAAAAAHCpLjvEKmDEYZCn";
+  var RECAPTCHA_SITE_KEY = "";
   var BACKEND_DOWN = false;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -3192,11 +3192,49 @@
 
   function resetCaptcha() {
     if (captchaWidget == null) return;
-    if (window.turnstile) window.turnstile.reset(captchaWidget);
-    if (window.grecaptcha) window.grecaptcha.reset(captchaWidget);
+    if (window.turnstile) { try { window.turnstile.reset(captchaWidget); } catch (e) {} }
+    if (window.grecaptcha) { try { window.grecaptcha.reset(captchaWidget); } catch (e) {} }
   }
 
-  if (RECAPTCHA_SITE_KEY) {
+  function captchaProvider() {
+    if (TURNSTILE_SITE_KEY) return "turnstile";
+    if (RECAPTCHA_SITE_KEY) return "recaptcha";
+    return "";
+  }
+
+  function captchaReady() {
+    var p = captchaProvider();
+    if (captchaWidget == null) return false;
+    if (p === "turnstile") return !!window.turnstile;
+    if (p === "recaptcha") return !!window.grecaptcha;
+    return false;
+  }
+
+  function finishCaptchaWait() {
+    var w = captchaWaiter;
+    captchaWaiter = null;
+    if (w) w();
+  }
+
+  if (TURNSTILE_SITE_KEY) {
+    window.abTurnstile = function () {
+      var note = document.getElementById("captcha-note");
+      if (note) note.hidden = false;
+      captchaWidget = window.turnstile.render("#captcha", {
+        sitekey: TURNSTILE_SITE_KEY, theme: "dark",
+        callback: function (t) {
+          captchaToken = t;
+          finishCaptchaWait();
+        },
+        "expired-callback": function () { captchaToken = ""; },
+        "error-callback": function () { captchaToken = ""; },
+      });
+    };
+    var ts = document.createElement("script");
+    ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=abTurnstile&render=explicit";
+    ts.async = true;
+    document.head.appendChild(ts);
+  } else if (RECAPTCHA_SITE_KEY) {
     window.abRecaptcha = function () {
       var note = document.getElementById("captcha-note");
       if (note) note.hidden = false;
@@ -3204,7 +3242,7 @@
         sitekey: RECAPTCHA_SITE_KEY, theme: "dark", size: "invisible",
         callback: function (t) {
           captchaToken = t;
-          if (captchaWaiter) { captchaWaiter(); captchaWaiter = null; }
+          finishCaptchaWait();
         },
         "expired-callback": function () { captchaToken = ""; },
       });
@@ -3213,22 +3251,11 @@
     rs.src = "https://www.google.com/recaptcha/api.js?onload=abRecaptcha&render=explicit";
     rs.async = true;
     document.head.appendChild(rs);
-  } else if (TURNSTILE_SITE_KEY) {
-    window.abTurnstile = function () {
-      captchaWidget = window.turnstile.render("#captcha", {
-        sitekey: TURNSTILE_SITE_KEY, theme: "dark",
-        callback: function (t) { captchaToken = t; },
-        "expired-callback": function () { captchaToken = ""; },
-      });
-    };
-    var ts = document.createElement("script");
-    ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=abTurnstile";
-    ts.async = true;
-    document.head.appendChild(ts);
   }
 
   async function getCaptchaToken() {
-    if (!RECAPTCHA_SITE_KEY || !window.grecaptcha || captchaWidget == null) return captchaToken;
+    if (!captchaProvider()) return "";
+    if (!captchaReady()) return captchaToken;
     if (!captchaToken) {
       await new Promise(function (resolve) {
         var done = false;
@@ -3239,9 +3266,11 @@
           resolve();
         };
         captchaWaiter = finish;
-        var timer = setTimeout(finish, 8000);
+        var timer = setTimeout(finish, 12000);
         try {
-          var maybe = window.grecaptcha.execute(captchaWidget);
+          var maybe = captchaProvider() === "turnstile"
+            ? window.turnstile.execute(captchaWidget)
+            : window.grecaptcha.execute(captchaWidget);
           if (maybe && typeof maybe.then === "function") {
             maybe.then(function (tok) { if (tok) captchaToken = tok; finish(); }, finish);
           }
@@ -3253,9 +3282,7 @@
     }
     var token = captchaToken;
     captchaToken = "";
-    if (captchaWidget != null && window.grecaptcha) {
-      try { window.grecaptcha.reset(captchaWidget); } catch (e) {}
-    }
+    resetCaptcha();
     return token;
   }
 
@@ -3334,7 +3361,7 @@
     $("auth-btn").classList.add("loading");
     try {
       body.captchaToken = await getCaptchaToken();
-      if (!body.captchaToken && RECAPTCHA_SITE_KEY) {
+      if (!body.captchaToken && (TURNSTILE_SITE_KEY || RECAPTCHA_SITE_KEY)) {
         authError("Verification challenge didn't complete. Please try again.");
         return;
       }

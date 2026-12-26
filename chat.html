@@ -585,6 +585,8 @@
     .chatpane { display: none; }
     body.room-open .sidebar { display: none; }
     body.room-open .chatpane { display: flex; }
+    body.bot-open .sidebar { display: none; }
+    body.bot-open .chatpane { display: flex; }
     body.room-open .wa { height: calc(100vh - 110px); height: calc(100dvh - 110px); }
     .room { flex: 1; min-height: 0; }
     .panel { height: auto; flex: 1; min-height: 0; }
@@ -1137,6 +1139,14 @@
   .report-count { font-size: 11.5px; color: var(--dim); text-align: right; }
   .report-count.is-over { color: #ff8a9a; }
   .conv.conv-self .sub { color: var(--accent1); }
+  .conv.conv-bot .sub { color: #34d399; }
+  .conv.conv-bot .avatar-wrap { flex: none; }
+  .conv.conv-bot .name { display: flex; align-items: center; gap: 6px; }
+  .conv.conv-bot .bot-tag {
+    flex: none; padding: 1px 5px; border-radius: 5px; font-size: 9.5px; font-weight: 800;
+    letter-spacing: .07em; line-height: 1.5; color: #0b0f1a;
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+  }
   body.light .info-picker { background: rgba(30, 38, 56, .38); }
   @media (max-width: 640px) {
     .room-head { gap: 4px 6px; padding: 7px 8px; }
@@ -1538,20 +1548,22 @@
   body.key-locked .sidebar .new-chat,
   body.key-locked .sidebar .new-controls,
   body.key-locked .sidebar .conv-search,
-  body.key-locked .sidebar #conv-list,
+  body.key-locked #conv-list,
   body.key-locked #requests,
   body.key-locked #tour-slot,
   body.key-locked #settings,
   body.key-locked #pane-empty,
-  body.key-locked #room,
-  body.key-locked #bot-space { display: none !important; }
-  body.key-locked #rail-add,
-  body.key-locked #rail-jarvis,
-  body.key-locked #rail-main { pointer-events: none; opacity: .45; }
+  body.key-locked #room { display: none !important; }
+  /* Bot contacts carry no private data and need no key: keep them listed so
+     the owner can open a bot chat while the device key is still locked. */
+  body.key-locked #conv-list.has-bots { display: block !important; }
+  body.key-locked #conv-list.has-bots > :not(.conv-bot) { display: none !important; }
+  body.key-locked #rail-add { pointer-events: none; opacity: .45; }
+  body.key-locked.bot-open #key-unlock { display: none !important; }
   .chatpane #key-unlock {
     margin: auto; width: min(460px, calc(100% - 32px));
   }
-  body.key-locked .chatpane { justify-content: center; }
+  body.key-locked:not(.bot-open) .chatpane { justify-content: center; }
   .key-unlock-foot { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
   .key-unlock-foot button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent1); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .key-unlock-foot button:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
@@ -3420,6 +3432,56 @@
     if (el) { el.textContent = text || ""; }
   }
 
+  /* ---------- bot contacts (in the chat list, no friend code needed) ---------- */
+  function botAvatarRow(bot, size) {
+    var wrap = document.createElement("span");
+    wrap.className = "avatar-wrap";
+    wrap.appendChild(botIcon(bot, size || 40));
+    var dot = document.createElement("span");
+    dot.className = "pres on";
+    wrap.appendChild(dot);
+    return wrap;
+  }
+  function botContactRow(bot) {
+    var li = document.createElement("li");
+    var open = document.body.classList.contains("bot-open") && botDrawerBot === bot;
+    li.className = "conv conv-bot conv-" + bot + (open ? " active" : "");
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.setAttribute("data-bot", bot);
+    if (open) li.setAttribute("aria-current", "true");
+    li.appendChild(botAvatarRow(bot, 40));
+    var meta = document.createElement("div");
+    meta.className = "meta";
+    var name = document.createElement("div");
+    name.className = "name";
+    name.appendChild(document.createTextNode(MAIN_BOT_NAME[bot] || "Afterburner Bot"));
+    var tag = document.createElement("span");
+    tag.className = "bot-tag";
+    tag.textContent = "BOT";
+    name.appendChild(tag);
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = bot === "jarvis" ? "Moderation bot - always online" : "Supervisor bot - always online";
+    meta.appendChild(name);
+    meta.appendChild(sub);
+    li.appendChild(meta);
+    function openChat() { openBotSpace(bot); }
+    li.addEventListener("click", openChat);
+    li.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChat(); }
+    });
+    return li;
+  }
+  function syncBotRows() {
+    var open = document.body.classList.contains("bot-open");
+    Array.prototype.forEach.call(document.querySelectorAll("#conv-list .conv-bot"), function (li) {
+      var on = open && li.getAttribute("data-bot") === botDrawerBot;
+      li.classList.toggle("active", on);
+      if (on) li.setAttribute("aria-current", "true"); else li.removeAttribute("aria-current");
+    });
+  }
+
   /* ---------- conversation list ---------- */
   async function loadConversations() {
     if (!session || !session.token) return;
@@ -3465,11 +3527,19 @@
       selfLi.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSelf(); } });
       list.appendChild(selfLi);
     }
+    // Bot contacts: Jarvis and Main Bot sit in the list like any other chat,
+    // with no friend code to enter. Only the developer account can use them.
+    if (isDev()) {
+      ["jarvis", "main"].forEach(function (bot) { list.appendChild(botContactRow(bot)); });
+    }
+    list.classList.toggle("has-bots", !!list.querySelector(".conv-bot"));
     if (!data.conversations.length) {
-      var li0 = document.createElement("li");
-      li0.className = "empty-list";
-      li0.textContent = "No chats yet. Enter a friend's code above, or join a group.";
-      list.appendChild(li0);
+      if (!isDev()) {
+        var li0 = document.createElement("li");
+        li0.className = "empty-list";
+        li0.textContent = "No chats yet. Enter a friend's code above, or join a group.";
+        list.appendChild(li0);
+      }
       filterConversations();
       return;
     }
@@ -3872,7 +3942,7 @@
     if (devLayer && !devLayer.hidden) closeDevPanel();
     var pane = $("bot-space");
     if (!pane) return;
-    if (document.body.classList.contains("key-locked")) return;
+    if (roomSpec || activeRoom) closeRoom();
     pane.hidden = false;
     $("room").hidden = true;
     $("pane-empty").hidden = true;
@@ -3883,6 +3953,7 @@
     $("bot-tab-main").setAttribute("aria-selected", String(bot === "main"));
     setBotTab(bot);
     loadBotSpace(bot);
+    syncBotRows();
     var tab = $("bot-tab-" + bot);
     if (tab) tab.focus();
   }
@@ -3901,11 +3972,13 @@
       $("room").hidden = true;
       $("pane-empty").hidden = false;
     }
+    syncBotRows();
   }
   function switchBotTab(tab) {
     if (tab === botDrawerBot) return;
     setBotTab(tab);
     loadBotSpace(tab);
+    syncBotRows();
     var btn = $("bot-tab-" + tab);
     if (btn) btn.focus();
   }
@@ -9740,6 +9813,7 @@
       document.body.classList.remove("bot-open");
       $("rail-jarvis").setAttribute("aria-expanded", "false");
       $("rail-main").setAttribute("aria-expanded", "false");
+      syncBotRows();
     }
     $("room-title").textContent = spec.title;
     var AA = window.ABAvatars;

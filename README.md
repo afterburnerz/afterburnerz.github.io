@@ -18,3 +18,15 @@ When changing the Terms:
    cannot be fetched).
 4. Bump the cache-busting query on `<script src="terms-gate.js">` only if the
    gate script itself changed (not needed for a Terms-only change).
+
+## Afterburner Jarvis (admin-only)
+
+The chat and report flows also feed **Afterburner Jarvis**, the owner's
+moderation helper. It is visible and controllable only from the dev panel's
+"Jarvis" tab (the `jarvis` dev tab, shown for the `admin` account). It has
+three independent live switches - bans, suggestion replies and bug replies -
+plus a spam-ban length in days, and an activity log. The rules and endpoints
+are documented in `worker/README.md`; the server-side analyzer lives in
+`worker/src/index.js`. In the browser, reporting asks for a category and an
+explanation, and dev report/feedback cards show Jarvis's verdict and, for
+cases it handed over, a manual ban form.

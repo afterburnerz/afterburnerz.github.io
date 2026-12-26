@@ -1119,6 +1119,17 @@
   .report-btn.send { background: #1c7c54; border-color: #1c7c54; color: #fff; }
   .report-btn.cancel { color: var(--muted); }
   .report-msg { min-height: 0; margin: 0; font-size: 13px; }
+  .report-field { display: grid; gap: 6px; }
+  .report-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .report-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
+  .report-select, .report-input {
+    width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 11px;
+  }
+  .report-input { min-height: 84px; resize: vertical; line-height: 1.5; }
+  .report-select:focus, .report-input:focus { outline: 2px solid var(--accent1); outline-offset: 1px; }
+  .report-count { font-size: 11.5px; color: var(--dim); text-align: right; }
+  .report-count.is-over { color: #ff8a9a; }
   .conv.conv-self .sub { color: var(--accent1); }
   body.light .info-picker { background: rgba(30, 38, 56, .38); }
   @media (max-width: 640px) {
@@ -1285,6 +1296,33 @@
   .dev-log-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 14px; margin-top: 8px; font-size: 12.5px; color: var(--dim); }
   .dev-log-grid b { color: var(--text); font-weight: 600; }
   .dev-log-grid .mono { font-family: Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
+  .jarvis-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 12px; }
+  .jarvis-switch { position: relative; display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 12px 14px; cursor: pointer; }
+  .jarvis-switch.is-on { border-color: color-mix(in srgb, var(--accent2) 55%, var(--line)); }
+  .jarvis-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .jarvis-track { flex: none; width: 40px; height: 22px; border-radius: 999px; background: var(--line-2); position: relative; margin-top: 2px; transition: background .18s; }
+  .jarvis-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .18s; }
+  .jarvis-switch input:checked + .jarvis-track { background: linear-gradient(90deg, var(--accent1), var(--accent2)); }
+  .jarvis-switch input:checked + .jarvis-track::after { transform: translateX(18px); }
+  .jarvis-switch input:focus-visible + .jarvis-track { outline: 2px solid var(--accent1); outline-offset: 2px; }
+  .jarvis-switch input:disabled + .jarvis-track { opacity: .55; }
+  .jarvis-switch-txt { display: grid; gap: 3px; }
+  .jarvis-switch-name { font-size: 14px; font-weight: 700; color: var(--text); }
+  .jarvis-switch-state { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .jarvis-switch.is-on .jarvis-switch-state { color: #8fe3b0; }
+  .jarvis-switch-desc { font-size: 12px; line-height: 1.45; color: var(--dim); }
+  .jarvis-days { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .jarvis-days input { width: 72px; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); }
+  .jarvis-days .ghost { padding: 6px 12px; font-size: 12.5px; }
+  .jarvis-days .dev-note { flex-basis: 100%; }
+  .dev-jarvis-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; gap: 6px; }
+  .dev-jarvis-box .jv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .dev-jarvis-box .jv-reason { font-size: 13.5px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+  .dev-jarvis-box .jv-sub { font-size: 12px; color: var(--dim); line-height: 1.5; overflow-wrap: anywhere; }
+  .dev-pill.jv-true { color: #8fe3b0; border-color: #2f7d5b; }
+  .dev-pill.jv-false { color: #ffb3b3; border-color: #ff6b8188; }
+  .dev-pill.jv-uncertain { color: #ffd6a8; border-color: #ff9a4d88; }
+  @media (prefers-reduced-motion: reduce) { .jarvis-track, .jarvis-track::after { transition: none; } }
   .dev-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .dev-toolbar .ghost, .dev-toolbar .primary { padding: 6px 12px; font-size: 12.5px; }
   .dev-toolbar .sp { flex: 1; }
@@ -1732,6 +1770,7 @@
     <div class="dev-tabs" role="tablist" aria-label="Developer tools">
       <button type="button" class="dev-tab active" id="dev-tab-fb" role="tab" aria-selected="true" aria-controls="dev-pane-fb">Inbox <span class="dev-count" id="dev-fb-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-reports" role="tab" aria-selected="false" aria-controls="dev-pane-reports">Reports <span class="dev-count" id="dev-reports-count" hidden>0</span></button>
+      <button type="button" class="dev-tab" id="dev-tab-jarvis" role="tab" aria-selected="false" aria-controls="dev-pane-jarvis">Jarvis <span class="dev-count" id="dev-jarvis-count" hidden>!</span></button>
       <button type="button" class="dev-tab" id="dev-tab-bans" role="tab" aria-selected="false" aria-controls="dev-pane-bans">Banned <span class="dev-count" id="dev-bans-count" hidden>0</span></button>
       <button type="button" class="dev-tab" id="dev-tab-files" role="tab" aria-selected="false" aria-controls="dev-pane-files">File storage</button>
       <button type="button" class="dev-tab" id="dev-tab-logs" role="tab" aria-selected="false" aria-controls="dev-pane-logs">Login logs</button>
@@ -1758,6 +1797,30 @@
         </div>
         <p class="msg err" id="dev-reports-msg" role="alert"></p>
         <div id="dev-reports-list" class="dev-list" aria-live="polite"></div>
+      </section>
+      <section id="dev-pane-jarvis" role="tabpanel" aria-labelledby="dev-tab-jarvis" hidden>
+        <div class="dev-toolbar">
+          <button class="ghost" id="dev-jarvis-refresh" type="button">Refresh</button>
+          <span class="sp"></span>
+          <span class="dev-note">Afterburner Jarvis is private to the admin account. It only handles chat-report bans, suggested-message replies and bug replies. Each switch is live; when a switch is off Jarvis hands those cases to you.</span>
+        </div>
+        <p class="msg err" id="dev-jarvis-msg" role="alert"></p>
+        <div class="dev-stats" id="dev-jarvis-stats" aria-live="polite"></div>
+        <div class="dev-section">
+          <h3>Live switches</h3>
+          <div class="jarvis-grid" id="dev-jarvis-switches"></div>
+          <div class="jarvis-days">
+            <label for="dev-jarvis-days">Spam / minor ban length</label>
+            <input id="dev-jarvis-days" type="number" min="1" max="365" step="1" inputmode="numeric" />
+            <span>days</span>
+            <button class="ghost" id="dev-jarvis-days-save" type="button">Save days</button>
+            <span class="dev-note">Used for spam and other timed bans. Serious violations (illegal activity, threats, hate, sexual content, malware, fraud, harassment, doxxing, impersonation) are permanent.</span>
+          </div>
+        </div>
+        <div class="dev-section">
+          <h3>Recent Jarvis activity</h3>
+          <div id="dev-jarvis-log" class="dev-list" aria-live="polite"></div>
+        </div>
       </section>
       <section id="dev-pane-bans" role="tabpanel" aria-labelledby="dev-tab-bans" hidden>
         <div class="dev-toolbar">
@@ -3189,8 +3252,8 @@
 
   var devTab = "fb", devFilter = "open", devFeedback = [], devFiles = [], devUploading = false;
   var devLogs = [], devLogCurrent = "", devLogFilter = "all";
-  var devReports = [], devBans = [];
-  var DEV_TABS = ["fb", "reports", "bans", "files", "logs", "tools"];
+  var devReports = [], devBans = [], devJarvis = null;
+  var DEV_TABS = ["fb", "reports", "jarvis", "bans", "files", "logs", "tools"];
 
   function openDevPanel(tab) {
     if (!isDev()) return;
@@ -3209,6 +3272,7 @@
   });
   $("dev-tab-fb").addEventListener("click", function () { setDevTab("fb"); });
   $("dev-tab-reports").addEventListener("click", function () { setDevTab("reports"); });
+  $("dev-tab-jarvis").addEventListener("click", function () { setDevTab("jarvis"); });
   $("dev-tab-bans").addEventListener("click", function () { setDevTab("bans"); });
   $("dev-tab-files").addEventListener("click", function () { setDevTab("files"); });
   $("dev-tab-logs").addEventListener("click", function () { setDevTab("logs"); });
@@ -3224,6 +3288,7 @@
     });
     if (tab === "fb") loadDevFeedback();
     else if (tab === "reports") loadDevReports();
+    else if (tab === "jarvis") loadDevJarvis();
     else if (tab === "bans") loadDevBans();
     else if (tab === "files") loadDevFiles();
     else if (tab === "logs") loadDevLogs();
@@ -3273,6 +3338,9 @@
     top.appendChild(devEl("span", "dev-pill " + f.type, DEV_TYPE_LABEL[f.type] || f.type));
     top.appendChild(devEl("span", "dev-pill status-" + f.status, DEV_STATUS_LABEL[f.status] || f.status));
     if (f.banned) top.appendChild(devEl("span", "dev-pill fail", f.banUntil ? "Banned until " + fmtDay(f.banUntil) : "Banned"));
+    if (f.jarvis && f.jarvis.action === "replied") top.appendChild(devEl("span", "dev-pill ok", "Jarvis auto-replied"));
+    else if (f.jarvis && f.jarvis.action === "held") top.appendChild(devEl("span", "dev-pill warn", "Jarvis held \u00b7 needs you"));
+    else if (f.jarvis && f.jarvis.action === "manual") top.appendChild(devEl("span", "dev-pill warn", "Jarvis handed to you"));
     top.appendChild(devEl("span", "dev-when", fmtWhen(f.at)));
     card.appendChild(top);
 
@@ -3289,7 +3357,7 @@
 
     if (f.reply && f.reply.text) {
       var box = devEl("div", "dev-reply-box");
-      box.appendChild(devEl("div", "who", "Your reply \u00b7 " + fmtWhen(f.reply.at)));
+      box.appendChild(devEl("div", "who", (f.reply.by === "jarvis" ? "Afterburner Jarvis (automatic)" : "Your reply") + " \u00b7 " + fmtWhen(f.reply.at)));
       box.appendChild(devEl("div", "txt", f.reply.text));
       box.appendChild(devEl("div", "seen", f.reply.seenAt ? "Seen by sender \u00b7 " + fmtWhen(f.reply.seenAt) : "Not opened by sender yet"));
       card.appendChild(box);
@@ -3477,6 +3545,23 @@
       var rep = r.reporter ? (r.reporter.username || "user") + " (" + fmtCode(r.reporter.code) + ")" : "unknown";
       var target = r.kind === "group" ? "group " + fmtCode(r.group) : "chat with " + fmtCode(r.peer);
       card.appendChild(devEl("div", "dev-meta", "Reported by " + rep + " \u00b7 " + target + " \u00b7 " + r.messages.length + " message" + (r.messages.length === 1 ? "" : "s")));
+      var picked = r.jarvis && r.jarvis.categoryLabel ? r.jarvis.categoryLabel : (r.category && r.category !== "other" ? r.category : "Not chosen");
+      card.appendChild(devEl("div", "dev-meta", "Category picked by reporter: " + picked));
+      card.appendChild(devEl("div", "dev-message", "Reporter's explanation: " + (r.explanation ? r.explanation : "(no explanation sent \u2014 older app version)")));
+      if (r.jarvis) {
+        var jv = r.jarvis;
+        var jbox = devEl("div", "dev-jarvis-box");
+        var jtop = devEl("div", "jv-top");
+        jtop.appendChild(devEl("span", "dev-pill cur", "Afterburner Jarvis"));
+        jtop.appendChild(devEl("span", "dev-pill jv-" + jv.verdict, jarvisVerdictLabel(jv.verdict) + " \u00b7 " + Math.round((jv.confidence || 0) * 100) + "%"));
+        jtop.appendChild(devEl("span", "dev-pill " + (jv.action === "manual" ? "warn" : (jv.action === "dismissed" ? "" : "fail")), jarvisActionLabel(jv.action)));
+        if (jv.until) jtop.appendChild(devEl("span", "dev-pill warn", "Until " + fmtDay(jv.until)));
+        jbox.appendChild(jtop);
+        if (jv.reason) jbox.appendChild(devEl("div", "jv-reason", jv.reason));
+        if (jv.note) jbox.appendChild(devEl("div", "jv-sub", jv.note));
+        if (jv.evidence && jv.evidence.length) jbox.appendChild(devEl("div", "jv-sub", "Signals: " + jv.evidence.join("; ")));
+        card.appendChild(jbox);
+      }
       var ol = devEl("ol", "dev-report-msgs");
       r.messages.forEach(function (m) {
         var li = devEl("li", m.mine ? "mine" : "");
@@ -3526,6 +3611,73 @@
       row.appendChild(del);
       row.appendChild(msg);
       card.appendChild(row);
+      // Jarvis handed this report to you: ban the reported account by hand
+      // (permanent or timed). If Jarvis already banned it, manage it in Banned.
+      if (r.kind === "dm" && r.jarvis && r.jarvis.needsReview) {
+        var mban = devEl("details", "dev-ban-box");
+        mban.appendChild(devEl("summary", "", "Ban the reported account (handed to you)"));
+        var mform = devEl("div", "dev-ban-form");
+        var mdur = document.createElement("select");
+        mdur.setAttribute("aria-label", "Ban duration");
+        [["24h", "1 day"], ["7d", "7 days"], ["30d", "30 days"], ["forever", "Permanent"], ["custom", "Until a date\u2026"]].forEach(function (o) {
+          var opt = document.createElement("option");
+          opt.value = o[0]; opt.textContent = o[1];
+          mdur.appendChild(opt);
+        });
+        mdur.value = (r.jarvis.category && r.jarvis.category !== "spam" && r.jarvis.category !== "other") ? "forever" : "7d";
+        var mwhen = document.createElement("input");
+        mwhen.type = "datetime-local";
+        mwhen.hidden = true;
+        mwhen.setAttribute("aria-label", "Ban until date and time");
+        var mreason = document.createElement("input");
+        mreason.type = "text";
+        mreason.maxLength = 200;
+        mreason.placeholder = "Reason shown to the user";
+        mreason.setAttribute("aria-label", "Ban reason");
+        mreason.value = (r.jarvis.reason || "").slice(0, 200);
+        var mgo = document.createElement("button");
+        mgo.type = "button";
+        mgo.className = "ghost danger";
+        mgo.textContent = "Ban account";
+        var mmsg = devEl("div", "dev-card-msg");
+        mmsg.setAttribute("role", "status");
+        mform.appendChild(mdur); mform.appendChild(mwhen); mform.appendChild(mreason); mform.appendChild(mgo);
+        mban.appendChild(mform);
+        mban.appendChild(mmsg);
+        mdur.addEventListener("change", function () {
+          mwhen.hidden = mdur.value !== "custom";
+          if (mdur.value === "custom" && !mwhen.value) {
+            var d = new Date(Date.now() + 86400000);
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            mwhen.value = d.toISOString().slice(0, 16);
+          }
+        });
+        (function (targetPeer, jarvisInfo) {
+          mgo.addEventListener("click", async function () {
+            var body = { action: "ban", code: targetPeer, reason: mreason.value.trim() };
+            if (mdur.value === "custom") {
+              var t = mwhen.value ? new Date(mwhen.value).getTime() : 0;
+              if (!t || t <= Date.now()) { mmsg.textContent = "Pick a date and time in the future."; mwhen.focus(); return; }
+              body.until = t;
+            } else {
+              body.duration = mdur.value;
+            }
+            mgo.disabled = true;
+            mmsg.textContent = "Banning\u2026";
+            try {
+              await api("/api/admin/bans", { method: "POST", body: body });
+              try { await api("/api/admin/reports/update", { method: "POST", body: { id: r.id, status: "resolved" } }); } catch (e) {}
+              await loadDevReports();
+              await loadDevBans();
+              loadDevJarvis();
+            } catch (err) {
+              mmsg.textContent = err.message || "Couldn't ban the account.";
+              mgo.disabled = false;
+            }
+          });
+        })(r.peer, r.jarvis);
+        card.appendChild(mban);
+      }
       host.appendChild(card);
     });
   }
@@ -3609,6 +3761,147 @@
     });
   }
   $("dev-bans-refresh").addEventListener("click", function () { loadDevBans(); });
+
+  /* ----- Afterburner Jarvis (owner-only moderation bot) ----- */
+  var JARVIS_SWITCHES = [
+    { key: "bans", name: "Auto-ban (bans)", desc: "Jarvis bans reported accounts by itself when it is confident: permanent for serious violations, timed in days for spam. Off = every report is handed to you." },
+    { key: "suggestions", name: "Suggested-message replies", desc: "Jarvis auto-replies to suggestion messages when it is confident. Off = suggestions wait for your reply." },
+    { key: "bugs", name: "Bug replies", desc: "Jarvis auto-replies to bug reports and flags high-priority ones. Off = bugs wait for your reply." }
+  ];
+  var JARVIS_ACTION_LABEL = {
+    banned_permanent: "Banned permanently", banned_timed: "Timed ban", manual: "Handed to you",
+    dismissed: "Closed, no action", replied: "Auto-replied", held: "Held for you", config: "Switch changed"
+  };
+  var JARVIS_VERDICT_LABEL = { "true": "Report looks true", "false": "Report looks false", uncertain: "Not sure" };
+  var JARVIS_AREA_LABEL = { bans: "Bans", suggestions: "Suggestions", bugs: "Bugs", config: "Control" };
+
+  function jarvisActionLabel(a) { return JARVIS_ACTION_LABEL[a] || a || "Unknown"; }
+  function jarvisVerdictLabel(v) { return JARVIS_VERDICT_LABEL[v] || v || "No verdict"; }
+  function jarvisPillClass(action) {
+    if (action === "banned_permanent" || action === "banned_timed") return "fail";
+    if (action === "replied") return "ok";
+    if (action === "held" || action === "manual") return "warn";
+    return "";
+  }
+
+  async function loadDevJarvis() {
+    if (!isDev()) return;
+    $("dev-jarvis-msg").textContent = "";
+    try {
+      devJarvis = await api("/api/admin/jarvis");
+      renderDevJarvis();
+    } catch (err) {
+      $("dev-jarvis-log").replaceChildren(devEl("div", "dev-empty", err.message || "Couldn't load Afterburner Jarvis."));
+    }
+  }
+
+  function renderDevJarvis() {
+    if (!devJarvis) return;
+    var cfg = devJarvis.config || {};
+    var stats = devJarvis.stats || {};
+    var statHost = $("dev-jarvis-stats");
+    statHost.replaceChildren();
+    [
+      ["Activity entries", stats.total || 0],
+      ["Permanent bans", stats.bannedPermanent || 0],
+      ["Timed bans", stats.bannedTimed || 0],
+      ["Auto-replies", stats.replied || 0],
+      ["Handed to you", stats.manual || 0],
+      ["Held", stats.held || 0]
+    ].forEach(function (s) {
+      var d = devEl("div", "dev-stat");
+      d.appendChild(devEl("b", "", String(s[1])));
+      d.appendChild(devEl("span", "", s[0]));
+      statHost.appendChild(d);
+    });
+    var swHost = $("dev-jarvis-switches");
+    swHost.replaceChildren();
+    JARVIS_SWITCHES.forEach(function (sw) {
+      var on = cfg[sw.key] !== false;
+      var label = devEl("label", "jarvis-switch" + (on ? " is-on" : ""));
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = on;
+      input.setAttribute("role", "switch");
+      input.setAttribute("aria-label", sw.name);
+      input.id = "dev-jarvis-sw-" + sw.key;
+      var track = devEl("span", "jarvis-track");
+      track.setAttribute("aria-hidden", "true");
+      var txt = devEl("span", "jarvis-switch-txt");
+      txt.appendChild(devEl("span", "jarvis-switch-name", sw.name));
+      var state = devEl("span", "jarvis-switch-state", on ? "On \u00b7 live" : "Off \u00b7 handed to you");
+      txt.appendChild(state);
+      txt.appendChild(devEl("span", "jarvis-switch-desc", sw.desc));
+      label.appendChild(input); label.appendChild(track); label.appendChild(txt);
+      input.addEventListener("change", async function () {
+        var want = input.checked;
+        input.disabled = true;
+        state.textContent = "Saving\u2026";
+        $("dev-jarvis-msg").textContent = "";
+        try {
+          var body = {};
+          body[sw.key] = want;
+          await api("/api/admin/jarvis", { method: "POST", body: body });
+          await loadDevJarvis();
+        } catch (err) {
+          input.checked = !want;
+          input.disabled = false;
+          state.textContent = on ? "On \u00b7 live" : "Off \u00b7 handed to you";
+          $("dev-jarvis-msg").textContent = err.message || "Couldn't change the switch.";
+        }
+      });
+      swHost.appendChild(label);
+    });
+    var daysInput = $("dev-jarvis-days");
+    if (document.activeElement !== daysInput) daysInput.value = String(cfg.spamDays || 7);
+    var logHost = $("dev-jarvis-log");
+    logHost.replaceChildren();
+    var log = devJarvis.log || [];
+    if (!log.length) {
+      logHost.appendChild(devEl("div", "dev-empty", "Nothing yet. Jarvis logs every ban, auto-reply and handoff here."));
+      return;
+    }
+    log.forEach(function (e) {
+      var card = devEl("article", "dev-card");
+      var top = devEl("div", "dev-card-top");
+      top.appendChild(devEl("span", "dev-pill", JARVIS_AREA_LABEL[e.area] || e.area || "Jarvis"));
+      top.appendChild(devEl("span", "dev-pill " + jarvisPillClass(e.action), jarvisActionLabel(e.action)));
+      if (e.verdict) top.appendChild(devEl("span", "dev-pill jv-" + e.verdict, jarvisVerdictLabel(e.verdict)));
+      if (typeof e.confidence === "number") top.appendChild(devEl("span", "dev-pill", Math.round(e.confidence * 100) + "% sure"));
+      if (e.until) top.appendChild(devEl("span", "dev-pill warn", "Until " + fmtDay(e.until)));
+      top.appendChild(devEl("span", "dev-when", fmtWhen(e.at)));
+      card.appendChild(top);
+      var bits = [];
+      if (e.target) bits.push(e.target);
+      if (e.categoryLabel) bits.push(e.categoryLabel);
+      if (e.topic) bits.push("Topic: " + e.topic);
+      if (e.priority) bits.push("Priority: " + e.priority);
+      if (e.reportId) bits.push("Report " + e.reportId);
+      if (e.feedbackId) bits.push("Message " + e.feedbackId);
+      if (bits.length) card.appendChild(devEl("div", "dev-meta", bits.join(" \u00b7 ")));
+      if (e.summary) card.appendChild(devEl("div", "dev-message", e.summary));
+      logHost.appendChild(card);
+    });
+  }
+  $("dev-jarvis-refresh").addEventListener("click", function () { loadDevJarvis(); });
+  $("dev-jarvis-days-save").addEventListener("click", async function () {
+    var v = Number($("dev-jarvis-days").value);
+    var msg = $("dev-jarvis-msg");
+    msg.textContent = "";
+    if (!isFinite(v) || Math.floor(v) !== v || v < 1 || v > 365) {
+      msg.textContent = "Spam ban length must be a whole number of days from 1 to 365.";
+      $("dev-jarvis-days").focus();
+      return;
+    }
+    var btn = $("dev-jarvis-days-save");
+    btn.disabled = true;
+    try {
+      await api("/api/admin/jarvis", { method: "POST", body: { spamDays: v } });
+      await loadDevJarvis();
+    } catch (err) {
+      msg.textContent = err.message || "Couldn't save the spam ban length.";
+    } finally { btn.disabled = false; }
+  });
 
   /* ----- developer file storage ----- */
   async function loadDevFiles() {
@@ -5117,19 +5410,54 @@
     } else if (ev.type === "report-new") {
       if (!isDev()) return;
       notifySound();
+      var rText = "Someone reported a " + (ev.kind === "group" ? "group chat" : "direct chat") + " (" + (ev.count || 0) + " message" + (ev.count === 1 ? "" : "s") + ").";
+      if (ev.verdict) rText += " Jarvis: " + jarvisVerdictLabel(ev.verdict) + ".";
+      if (ev.action === "banned_permanent") rText += " Banned permanently.";
+      else if (ev.action === "banned_timed") rText += " Timed ban applied.";
+      else if (ev.action === "manual") rText += " Handed to you.";
       showToast({
         title: "New chat report",
-        text: "Someone reported a " + (ev.kind === "group" ? "group chat" : "direct chat") + " (" + (ev.count || 0) + " message" + (ev.count === 1 ? "" : "s") + "). Only you can read it.",
+        text: rText + " Only you can read it.",
         ttl: 14000,
         actions: [{ label: "Open reports", primary: true, onClick: function () { openDevPanel("reports"); } }]
       });
       loadDevReports();
+      if (devJarvis && !$("dev-layer").hidden && devTab === "jarvis") loadDevJarvis();
+    } else if (ev.type === "jarvis-action") {
+      if (!isDev()) return;
+      notifySound();
+      var jTitle = "Afterburner Jarvis";
+      var jText = ev.summary || "";
+      var jActions = [{ label: "Open Jarvis", primary: true, onClick: function () { openDevPanel("jarvis"); } }];
+      if (ev.action === "banned_permanent" || ev.action === "banned_timed") {
+        jTitle = ev.action === "banned_permanent" ? "Jarvis banned an account permanently" : "Jarvis applied a timed ban";
+        jText = (ev.target || "An account") + (ev.action === "banned_permanent" ? " was banned permanently." : " was banned" + (ev.until ? " until " + fmtDay(ev.until) : "") + ".") + (ev.summary ? " " + ev.summary : "");
+        if (ev.area === "bans") jActions = [{ label: "Open reports", primary: true, onClick: function () { openDevPanel("reports"); } }, { label: "Open banned", onClick: function () { openDevPanel("bans"); } }];
+      } else if (ev.action === "replied") {
+        jTitle = "Jarvis auto-replied";
+        jText = (ev.target || "A visitor") + " \u00b7 " + (ev.summary || "");
+        if (ev.area !== "bans") jActions = [{ label: "Open inbox", primary: true, onClick: function () { openDevPanel("fb"); } }];
+      } else if (ev.action === "manual") {
+        jTitle = "Jarvis handed something to you";
+        jText = (ev.target ? ev.target + " \u00b7 " : "") + (ev.summary || "");
+      } else if (ev.action === "held") {
+        jTitle = "Jarvis held a message for you";
+        jText = (ev.target ? ev.target + " \u00b7 " : "") + (ev.summary || "");
+      }
+      showToast({ title: jTitle, text: jText, ttl: 16000, actions: jActions });
+      if (!$("dev-layer").hidden) {
+        if (devTab === "jarvis") loadDevJarvis();
+        else if (devTab === "reports" && ev.area === "bans") loadDevReports();
+        else if (devTab === "fb" && ev.area !== "bans") loadDevFeedback();
+        else if (devTab === "bans" && ev.area === "bans") loadDevBans();
+      }
     } else if (ev.type === "feedback-reply") {
       if (isDev()) return;
       notifySound();
+      var fromJarvis = ev.by === "jarvis";
       showToast({
-        title: "Developer replied",
-        text: "There is a reply to your " + (DEV_TYPE_LABEL[ev.kind] || "message").toLowerCase() + ". Open the " + devPageFor(ev.kind) + " page you sent it from to read it.",
+        title: fromJarvis ? "Afterburner Jarvis replied" : "Developer replied",
+        text: (fromJarvis ? "Jarvis (automatic) answered your " : "There is a reply to your ") + (DEV_TYPE_LABEL[ev.kind] || "message").toLowerCase() + ". Open the " + devPageFor(ev.kind) + " page you sent it from to read it.",
         ttl: 14000
       });
       refreshFeedbackList(ev.kind);
@@ -6403,6 +6731,51 @@
       warn.textContent = "If you report and block, this person will not be able to message or call you.";
       sheet.card.appendChild(warn);
     }
+    var catField = document.createElement("div");
+    catField.className = "report-field";
+    var catLabel = document.createElement("label");
+    catLabel.className = "report-label";
+    catLabel.htmlFor = "report-category";
+    catLabel.textContent = "What is this report about?";
+    var catSel = document.createElement("select");
+    catSel.id = "report-category";
+    catSel.className = "report-select";
+    catSel.required = true;
+    [["", "Choose the best match\u2026"], ["illegal", "Illegal activity"], ["threats", "Threats or violence"], ["hate", "Hate speech"], ["sexual", "Sexual content or minors"], ["malware", "Malware or hacking"], ["fraud", "Scam, phishing or fraud"], ["harassment", "Harassment or bullying"], ["doxxing", "Sharing private information"], ["impersonation", "Impersonation"], ["spam", "Spam"], ["other", "Something else"]].forEach(function (o) {
+      var opt = document.createElement("option");
+      opt.value = o[0]; opt.textContent = o[1];
+      catSel.appendChild(opt);
+    });
+    var catHint = document.createElement("p");
+    catHint.className = "report-hint";
+    catHint.textContent = "Afterburner Jarvis (the automatic moderation bot) reads this with the messages. Serious violations can get a permanent ban; spam gets a timed ban. You can still block this person yourself.";
+    catField.appendChild(catLabel); catField.appendChild(catSel); catField.appendChild(catHint);
+    sheet.card.appendChild(catField);
+    var expField = document.createElement("div");
+    expField.className = "report-field";
+    var expLabel = document.createElement("label");
+    expLabel.className = "report-label";
+    expLabel.htmlFor = "report-explanation";
+    expLabel.textContent = "Why are you reporting this?";
+    var expInput = document.createElement("textarea");
+    expInput.id = "report-explanation";
+    expInput.className = "report-input";
+    expInput.required = true;
+    expInput.minLength = 10;
+    expInput.maxLength = 600;
+    expInput.rows = 4;
+    expInput.placeholder = "Tell us what happened, in your own words (at least 10 characters).";
+    var expCount = document.createElement("div");
+    expCount.className = "report-count";
+    expCount.id = "report-count";
+    expCount.textContent = "0 / 600";
+    expInput.addEventListener("input", function () {
+      var n = expInput.value.length;
+      expCount.textContent = n + " / 600";
+      expCount.classList.toggle("is-over", n > 600);
+    });
+    expField.appendChild(expLabel); expField.appendChild(expInput); expField.appendChild(expCount);
+    sheet.card.appendChild(expField);
     var msg = document.createElement("p");
     msg.className = "msg err report-msg";
     msg.setAttribute("role", "alert");
@@ -6425,26 +6798,55 @@
       return;
     }
     var busy = false;
+    function validateReport() {
+      var category = catSel.value;
+      var explanation = expInput.value.trim();
+      if (!category) {
+        msg.textContent = "Choose what this report is about.";
+        catSel.focus();
+        return null;
+      }
+      if (explanation.length < 10) {
+        msg.textContent = "Please explain what happened in at least 10 characters.";
+        expInput.focus();
+        return null;
+      }
+      if (explanation.length > 600) {
+        msg.textContent = "Keep your explanation under 600 characters.";
+        expInput.focus();
+        return null;
+      }
+      return { category: category, explanation: explanation };
+    }
+    function reportThankText(data) {
+      var verdict = data && data.verdict;
+      if (verdict === "true" && data.autoAction === "banned_permanent") return "Afterburner Jarvis reviewed it and the reported account was permanently banned. This person won't be told.";
+      if (verdict === "true" && data.autoAction === "banned_timed") return "Afterburner Jarvis reviewed it and applied a timed ban. This person won't be told.";
+      if (verdict === "false") return "Afterburner Jarvis reviewed it and found the report looks false. The developer can still check it. This person won't be told.";
+      return isGroup ? "Thanks. Afterburner's developer will review it and members won't be told." : "Thanks. Afterburner's developer will review it and this person won't be told.";
+    }
     async function submitReport(alsoBlock) {
       if (busy) return;
+      var checked = validateReport();
+      if (!checked) return;
       busy = true;
       var btns = actions.querySelectorAll("button");
       Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
       msg.className = "msg err report-msg";
       msg.textContent = "Sending report\u2026";
-      var payload = { kind: isGroup ? "group" : "dm", messages: messages };
+      var payload = { kind: isGroup ? "group" : "dm", messages: messages, category: checked.category, explanation: checked.explanation };
       if (isGroup) payload.group = roomSpec.group; else payload.peer = roomSpec.peer;
       try {
-        await api("/api/report", { method: "POST", body: payload });
+        var result = await api("/api/report", { method: "POST", body: payload });
         if (alsoBlock && !isGroup) {
           await api("/api/block", { method: "POST", body: { code: roomSpec.peer, action: "block" } });
           sheet.box.remove();
           closeRoom();
           api("/api/me").then(function (data) { me = data.user; renderMe(); }).catch(function () {});
-          showToast({ title: "Reported and blocked", text: "Thanks. This person won't be told, and can no longer message or call you." });
+          showToast({ title: "Reported and blocked", text: reportThankText(result) + (result && result.verdict === "true" ? "" : " They can no longer message or call you.") });
         } else {
           sheet.box.remove();
-          showToast({ title: "Report sent to Afterburner's developer", text: isGroup ? "Thanks. Afterburner's developer will review it and members won't be told." : "Thanks. Afterburner's developer will review it and this person won't be told." });
+          showToast({ title: "Report sent", text: reportThankText(result) });
         }
       } catch (err) {
         busy = false;

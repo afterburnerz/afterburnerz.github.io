@@ -99,7 +99,48 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   is the only place the server stores plaintext chat content, and only because
   the reporter deliberately submits it. Reporting is limited to 10 per hour
   per account. In a direct chat the dialog also offers "Report and block",
-  which adds the usual block entry.
+  which adds the usual block entry. The report dialog also asks the reporter
+  to pick a category and explain why they reported; both are stored on the
+  report record and passed to Afterburner Jarvis (see below).
+- Afterburner Jarvis (admin-only moderation helper): a deterministic rules
+  analyzer inside the Worker, visible and controllable only through the
+  owner's dev panel and `/api/admin/jarvis` (`requireDev`). It has three live
+  switches - `bans`, `suggestions`, `bugs` - plus `spamDays` (1-365, default
+  7), stored in the `Registry` DO under `jarvis:config`; every switch change
+  is appended to the `jarvis:log` activity log (capped at 200 entries). When
+  a switch is off, or the analyzer's confidence is below 0.65, Jarvis does
+  not act: the case stays in the dev inbox with a "needs you" note for the
+  owner to handle manually.
+  - Reports: `POST /api/report` accepts `category` (one of `illegal`,
+    `threats`, `hate`, `sexual`, `malware`, `fraud`, `harassment`, `doxxing`,
+    `impersonation`, `spam`, `other`; legacy clients without it are treated
+    as `other` / manual) and `explanation` (10-600 characters). Jarvis
+    analyzes the 5 submitted excerpts plus the category and explanation and
+    records a verdict (`true` / `false`), confidence, category, severity,
+    suggested action, reason and evidence summary on the report
+    (`report.jarvis`). If the report is true and the `bans` switch is on, a
+    serious category (`illegal`, `threats`, `hate`, `sexual`, `malware`,
+    `fraud`, `harassment`, `doxxing`, `impersonation`) results in a permanent
+    ban; `spam` results in a timed ban of `spamDays` days. Jarvis writes the
+    ban reason. A report with no real evidence and high confidence is
+    dismissed; ambiguous or low-confidence reports are left for the owner.
+    Group reports are never auto-banned (the target is not a single account)
+    and are always flagged for review with Jarvis's verdict attached.
+  - Feedback: with the `bugs` or `suggestions` switch on, Jarvis can post a
+    clearly signed automatic reply ("Afterburner Jarvis (automatic)") on bug
+    reports and suggestions when it is confident; spam or abusive feedback is
+    held without a reply and marked in the owner's inbox with Jarvis's
+    analysis. Senders never see anything claiming to be from a human.
+  - `GET /api/admin/jarvis` returns `{config, log, stats}`;
+    `POST /api/admin/jarvis` accepts boolean `bans` / `suggestions` / `bugs`
+    and/or integer `spamDays` and returns the updated config. Both require
+    the dev session. Jarvis stores only what it needs for each case (the
+    report excerpts/explanation it was given, ban keys and timestamps); the
+    activity log never includes message text, explanation text, tokens or
+    IP/device hashes.
+  - New owner notifications: `jarvis-action` inbox events summarize what
+    Jarvis did (ban, auto-reply, held, manual) and open the relevant dev
+    panel tab.
 - `admin` also has private temporary file storage in the `Registry` Durable
   Object: up to 4 GB per file and 4 GB total, 30-day automatic expiry
   (unfinished uploads are pruned after 1 day). Chunks are stored base64

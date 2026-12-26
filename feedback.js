@@ -175,7 +175,7 @@
           replyBox.replaceChildren();
           var who = document.createElement("div");
           who.className = "fb-reply-who";
-          who.textContent = "Reply from the developer" + (f.reply.at ? " \u00b7 " + fmtWhen(f.reply.at) : "");
+          who.textContent = (f.reply.by === "jarvis" ? "Reply from Afterburner Jarvis (automatic)" : "Reply from the developer") + (f.reply.at ? " \u00b7 " + fmtWhen(f.reply.at) : "");
           var txt = document.createElement("div");
           txt.className = "fb-reply-text";
           txt.textContent = f.reply.text;

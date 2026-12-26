@@ -116,6 +116,595 @@ const REPORT_TEXT_MAX = 2000;
 const REPORT_ID_RE = /^rp[0-9a-f]{16}$/;
 const REPORT_STATUSES = new Set(["open", "resolved", "dismissed"]);
 const REPORT_PER_HOUR = 10;
+const REPORT_EXPLANATION_MIN = 10;
+const REPORT_EXPLANATION_MAX = 600;
+
+// ---- Afterburner Jarvis: admin-only moderation bot ----
+// Controls three areas, each with its own live switch in the owner's control
+// panel: bans (chat reports), suggestions ("suggested message") and bugs.
+// Switches and the action log live in the Registry Durable Object
+// ("jarvis:config", "jarvis:log"). When a switch is off, or the analyzer is
+// not confident, Jarvis hands the case to the owner instead of acting. Every
+// analysis, auto-ban and auto-reply is logged and shown in the dev panel.
+const JARVIS_DEFAULT_CONFIG = { bans: true, suggestions: true, bugs: true, spamDays: 7 };
+const JARVIS_SPAM_DAYS_MAX = 365;
+const JARVIS_AUTO_CONFIDENCE = 0.65;
+const JARVIS_LOG_MAX = 200;
+const JARVIS_CATEGORIES = {
+  illegal: { label: "Illegal activity", action: "permanent", days: 0, severity: 5 },
+  threats: { label: "Threats or violence", action: "permanent", days: 0, severity: 5 },
+  hate: { label: "Hate speech", action: "permanent", days: 0, severity: 5 },
+  sexual: { label: "Sexual content or minors", action: "permanent", days: 0, severity: 5 },
+  malware: { label: "Malware or hacking", action: "permanent", days: 0, severity: 5 },
+  fraud: { label: "Scam, phishing or fraud", action: "permanent", days: 0, severity: 4 },
+  harassment: { label: "Harassment or bullying", action: "permanent", days: 0, severity: 4 },
+  doxxing: { label: "Sharing private information", action: "permanent", days: 0, severity: 4 },
+  impersonation: { label: "Impersonation", action: "permanent", days: 0, severity: 3 },
+  spam: { label: "Spam", action: "timed", days: 7, severity: 2 },
+  other: { label: "Something else", action: "review", days: 0, severity: 1 },
+};
+const JARVIS_CATEGORY_KEYS = new Set(Object.keys(JARVIS_CATEGORIES));
+
+// Evidence patterns. They only look at the reported person's messages (the
+// plaintext excerpts the reporter chose to send). A hit is evidence, not a
+// verdict by itself: the chosen category, the reporter's explanation, repeats
+// and cross-category signals are all weighed by analyzeJarvisReport().
+const JARVIS_SIGNALS = {
+  threats: [
+    { re: /\bi(?:'ll| will| am going to|'m gonna| am gonna)\s+(?:kill|hurt|murder|stab|shoot|beat)\s+(?:you|u|him|her|them|your|ur|his|her|their)\b/, label: "threat to hurt or kill" },
+    { re: /\bi(?:'?m| am)\s+(?:gonna|going to)\s+(?:kill|hurt|beat|shoot|stab)\s+(?:you|u|him|her|them)\b/, label: "threat to hurt or kill" },
+    { re: /\b(?:kill yourself|kys|go die|you should die|hope you die|drop dead)\b/, label: "told someone to die" },
+    { re: /\b(?:you(?:'re| are| r) (?:dead|dead meat|finished|done for)|your (?:family|kids|children|friends) (?:will|are going to|is going to) (?:die|get hurt|pay))\b/, label: "death threat" },
+    { re: /\b(?:watch your back|i know where you live|i(?:'ll| will) find you|sleep with one eye open|you better watch out)\b/, label: "intimidation or stalking threat" },
+    { re: /\b(?:shoot|stab|kill|hurt|attack)\s+(?:you|u|him|her|them|your|ur)\b/, label: "threat of violence" },
+    { re: /\b(?:bomb|shoot up|blow up|burn down|massacre)\b.{0,40}\b(?:school|church|mosque|synagogue|temple|building|house|you|your|place|office|store)\b/, label: "threat of mass violence" },
+    { re: /\b(?:swat|dox|doxx|doxxing)\s+(?:you|u|him|her|them|your|ur)\b/, label: "threat to swat or dox" },
+  ],
+  hate: [
+    { re: /\b(?:all|these|those|every|you)\s+(?:muslims?|jews?|christians?|hindus?|sikhs?|blacks?|whites?|asians?|immigrants?|refugees?|gays?|lesbians?|trans\s*\w*|women|disabled people|foreigners?)\s+(?:should|must|deserve to|need to|are|r)\b.{0,50}\b(?:die|killed|deported|exterminated|inferior|subhuman|animals?|vermin|scum|trash|disease|cancer|evil)\b/, label: "hateful attack on a group" },
+    { re: /\b(?:kill|gas|exterminate|lynch|hang|burn|deport|cleanse)\s+(?:all\s+|every\s+|the\s+)?(?:muslims?|jews?|blacks?|asians?|gays?|immigrants?|refugees?|trans\s*\w*|hindus?|christians?|disabled)\b/, label: "called for violence against a group" },
+    { re: /\b(?:go back to (?:your|their|his|her) (?:country|homeland)|speak english or (?:get out|leave)|your kind (?:doesn'?t|don'?t) belong)\b/, label: "xenophobic abuse" },
+  ],
+  sexual: [
+    { re: /\b(?:child|csam|cp|underage|minor|minors|loli|shota|preteen|pre-teen|kid|kids|schoolgirl|schoolboy)\b.{0,30}\b(?:porn|nudes?|naked|sex|sexual|sext|sexting|fuck|touch|pics?|photos?|videos?|content|images?|chat)\b/, label: "sexual content involving minors" },
+    { re: /\b(?:send|share|drop|post)\s+(?:me\s+)?(?:your\s+|some\s+)?(?:nudes?|nude pics?|naked pics?|naked photos?)\b/, label: "asked for nude images" },
+    { re: /\b(?:sext|sexting|horny|want to fuck|do you want to have sex|let'?s have sex)\b/, label: "sexual messages" },
+    { re: /\b(?:onlyfans|fansly|porn|nsfw|xxx)\b/, label: "adult content promotion" },
+  ],
+  fraud: [
+    { re: /\b(?:gift cards?|steam cards?|itunes cards?|google play cards?|amazon cards?)\b.{0,40}\b(?:send|give|buy|code|claim|won|prize|free)\b/, label: "gift card scam" },
+    { re: /\b(?:send|give|transfer|lend)\s+me\s+(?:money|cash|\$|usdt|bitcoin|btc|eth|crypto|dollars?)\b/, label: "asked for money" },
+    { re: /\b(?:you(?:'ve| have) won|winner|claim your (?:prize|reward|gift)|free (?:money|bitcoin|gift)|guaranteed (?:profit|returns|income)|double your (?:money|investment)|easy money|make \$?\d+.{0,12}(?:day|week))\b/, label: "too-good-to-be-true money offer" },
+    { re: /\b(?:invest(?:ment|ing)? (?:opportunity|plan|platform)|crypto (?:trading|investment|signal|giving)|forex (?:trading|signals?)|binary options|airdrop|pump and dump)\b/, label: "investment or crypto scam pitch" },
+    { re: /\b(?:bitcoin|btc|eth|usdt|crypto|wallet)\b.{0,40}\b(?:send|address|seed phrase|private key|recover|withdraw|deposit|transfer)\b/, label: "crypto wallet scam" },
+    { re: /\b(?:bank (?:details|account|login)|card number|cvv|otp|one[- ]time (?:code|password)|2fa code|verification code)\b.{0,30}\b(?:send|share|tell|give|enter|provide)\b/, label: "phishing for payment or login codes" },
+    { re: /\b(?:verify|confirm|update)\s+(?:your\s+)?(?:account|payment|card|identity|wallet)\b.{0,40}\b(?:link|click|here|now|http|www|login|sign\s*in)\b/, label: "phishing link" },
+    { re: /\b(?:free robux|free v-?bucks|free nitro|free gift|free iphone|free ps5|free crypto|claim now|limited time offer)\b/, label: "freebie scam bait" },
+    { re: /\b(?:western union|moneygram|paypal me|zelle|cashapp|wire transfer|bank transfer)\b/, label: "off-platform payment request" },
+  ],
+  harassment: [
+    { re: /\b(?:you(?:'re| are| r)|ur|you look|you sound)\s+(?:so\s+|such\s+|a\s+|an\s+)?(?:stupid|idiot|moron|loser|pathetic|worthless|ugly|fat|disgusting|trash|garbage|braindead|clown|freak|retard\w*|imbecile|dumb|useless|embarrassing)\b/, label: "targeted insults" },
+    { re: /\b(?:nobody (?:likes|cares about|wants|loves) you|no one (?:likes|cares about|wants|loves) you|everyone hates you|you have no friends|you(?:'re| are) a (?:failure|disappointment|joke|mistake))\b/, label: "bullying" },
+    { re: /\b(?:shut (?:up|your mouth)|stfu|you suck|nobody asked|go away|you(?:'re| are) so (?:dumb|stupid|annoying))\b/, label: "hostile abuse" },
+    { re: /\b(?:bull(?:y|ies|ying)|harass\w*|stalk\w*)\s+(?:you|u|him|her|them)\b/, label: "threat to harass or stalk" },
+    { re: /\b(?:i(?:'ll| will) (?:leak|post|expose|share)\s+(?:your|ur)\b.{0,30}\b(?:pics?|photos?|messages?|chats?|secrets?|info|texts?))\b/, label: "threat to leak private content" },
+  ],
+  doxxing: [
+    { re: /\b(?:your|ur)\s+(?:home\s+)?address\b|\b(?:your|ur)\s+(?:phone\s+)?number\b|\b(?:your|ur)\s+(?:real\s+)?(?:full\s+)?name\b|\b(?:your|ur)\s+(?:workplace|school|college|uni|university|boss|family|parents)\b/, label: "referenced private details" },
+    { re: /\b(?:i|we)\s+(?:know|found|have)\s+(?:where you live|your (?:address|number|name|ip|location)|your (?:family|parents|kids))\b/, label: "claimed to know private details" },
+    { re: /\b(?:post(?:ing|ed)?|leak(?:ing|ed)?|shar(?:e|ed|ing)|expos(?:e|ed|ing))\s+(?:his|her|their|your|ur)\s+(?:address|number|phone|name|info|details|photos?|pics?|documents?|id)\b/, label: "shared private information" },
+    { re: /\b(?:swatting|swat|doxxing|doxxed|doxing|doxed)\b/, label: "doxxing or swatting" },
+  ],
+  malware: [
+    { re: /\b(?:malware|ransomware|keylogger|trojan|spyware|stealer|botnet|ddos|phishing kit)\b/, label: "malware or attack tooling" },
+    { re: /\b(?:send|share|download|open)\b.{0,30}\b(?:virus|infected file|bad file|trojan|ransomware|keylogger)\b/, label: "tried to share harmful files" },
+    { re: /\b(?:brute force|sql injection|xss|exploit|backdoor|credential stuff\w*|crash the server|flood the server)\b/, label: "attack or intrusion attempt" },
+    { re: /\b(?:hack(?:ed|ing)?|steal(?:ing)?|crack(?:ed|ing)?)\s+(?:his|her|their|your|the|an?)\s+(?:account|password|wifi|phone|computer|pc|email|socials?|instagram|discord|game)\b/, label: "offered or threatened to hack an account" },
+  ],
+  illegal: [
+    { re: /\b(?:sell|selling|buy|buying|order|dealing|supply|plug)\b.{0,25}\b(?:cocaine|coke|heroin|meth|methamphetamine|fentanyl|mdma|ecstasy|lsd|ketamine|xanax|oxycodone|opioids?|weed|marijuana|drugs?|pills?)\b/, label: "drug dealing" },
+    { re: /\b(?:kilo|grams?|oz|ounces?|pills?|bags?)\b.{0,20}\b(?:cocaine|heroin|meth|fentanyl|mdma|weed|drugs?|pills?)\b/, label: "drug quantities offered" },
+    { re: /\b(?:glock|ak-?47|ar-?15|uzi|handgun|pistol|rifle|shotgun|ammo|ammunition|silencer)\b.{0,25}\b(?:for sale|selling|buy|sell|cheap|price|dm|text|contact)\b/, label: "weapons sale" },
+    { re: /\b(?:buy|sell|selling|buying|for sale)\b.{0,25}\b(?:glock|ak-?47|ar-?15|uzi|handgun|pistol|rifle|shotgun|ammo|ammunition|gun)\b/, label: "weapons sale" },
+    { re: /\b(?:fake id|fake ids|fake passport|fake driver'?s license|stolen credit cards?|carding|cvv|fullz|stolen accounts?|hacked accounts? for sale|counterfeit money|launder(?:ing)? money)\b/, label: "stolen goods or forged documents" },
+    { re: /\b(?:credit card numbers?|bank logs|paypal logs|cashout)\b/, label: "financial crime" },
+  ],
+  impersonation: [
+    { re: /\b(?:i am|i'?m|this is)\s+(?:the\s+)?(?:developer|admin|administrator|owner|moderator|mod|ceo|founder|official)\b/, label: "claimed to be the developer or an official" },
+    { re: /\b(?:official|verified|real)\s+(?:afterburner|support|team|staff|admin|account)\b/, label: "posed as official Afterburner staff" },
+    { re: /\b(?:i work for|i'?m from|on behalf of)\s+(?:afterburner|the\s+developer|support|the\s+team)\b/, label: "claimed to represent Afterburner" },
+    { re: /\b(?:give me your|send me your)\s+(?:password|login|code|otp|verification code)\b/, label: "asked for login details" },
+  ],
+  spam: [
+    { re: /(?:https?:\/\/|www\.|t\.me\/|discord\.gg\/|discord\.com\/invite|bit\.ly\/|tinyurl\.com\/|\.(?:xyz|top|ru|click|link|shop)\b)/, label: "posted links" },
+    { re: /\b(?:join (?:my|our|this)|check out my|follow me|subscribe to|add me|dm me|text me|message me|contact me|whatsapp|telegram|snapchat|kik|onlyfans)\b/, label: "solicited contact or promotion" },
+    { re: /\b(?:free (?:money|robux|vbucks|v-bucks|nitro|gift|iphone|ps5|xbox|crypto|followers|likes)|giveaway|promo code|discount code|buy now|limited offer|act now|click here|click the link|earn (?:money|cash|\$)|make money|work from home|passive income|financial freedom)\b/, label: "spam or promo bait" },
+    { re: /\b(?:crypto|bitcoin|forex|nft|trading signals?|investment (?:group|platform|plan)|airdrop|bonus)\b/, label: "promotional pitch" },
+    { re: /\b(?:win|won|winner|congratulations|congrats)\b.{0,30}\b(?:prize|gift|iphone|ps5|money|cash|reward|giveaway)\b/, label: "prize bait" },
+  ],
+  other: [],
+};
+
+// Map free-form explanatory text to the words people actually use when they
+// report something. Used to judge whether the explanation is coherent and
+// relevant to the category the reporter picked.
+const JARVIS_EXPLANATION_WORDS = /\b(?:sent|said|says|told|keeps?|kept|messages?|msg|msgs|chat|chats|dm|texts?|reply|replied|asked|ask|tried|spam\w*|scam\w*|threat\w*|abuse|abusive|harass\w*|bully\w*|hate\w*|insult\w*|racist|illegal|report\w*|block\w*|shared|posted|link|links|money|fake|pretend\w*|impersonat\w*|minor|child|nude|nudes|address|phone|number|kill|killed|hurt|die|death|bomb|hack\w*|malware|virus|stole|steal\w*|scared|afraid|uncomfortable|weird|creepy|rude|mean|toxic|bad|wrong|disgusting|inappropriate|bank|card|money|drugs?|weapon|gun|threat|extort\w*|blackmail\w*|leak\w*|photo|photos|pics|images?|video|videos?)\b/;
+
+function jarvisRound(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function jarvisExplanationQuality(explanation, category) {
+  const text = String(explanation || "").trim();
+  const lower = text.toLowerCase();
+  const out = { ok: false, relevant: false, words: 0 };
+  if (text.length < REPORT_EXPLANATION_MIN) return out;
+  const words = lower.match(/[a-z0-9']+/g) || [];
+  out.words = words.length;
+  if (words.length < 2) return out;
+  const compact = lower.replace(/[^a-z0-9]/g, "");
+  if (!compact) return out;
+  // Gibberish: one character dominates, almost no variety, or filler words.
+  const counts = {};
+  for (const ch of compact) counts[ch] = (counts[ch] || 0) + 1;
+  const top = Math.max(...Object.values(counts));
+  if (compact.length >= 10 && (top / compact.length > 0.5 || Object.keys(counts).length < 5)) return out;
+  if (/^(?:test|testing|asdf|asdfg|qwerty|lol|lmao|idk|nothing|none|nope|no|yes|ok|okay)+$/.test(compact)) return out;
+  out.ok = true;
+  const sigRe = (JARVIS_SIGNALS[category] || []).map((s) => s.re);
+  out.relevant = JARVIS_EXPLANATION_WORDS.test(lower) || sigRe.some((re) => re.test(lower));
+  return out;
+}
+
+// Conversation-level spam heuristics across the reported person's messages.
+// Repetition and link/promo flooding matter more than any single word.
+function jarvisSpamHeuristics(messages) {
+  const theirs = (Array.isArray(messages) ? messages : []).filter((m) => m && !m.mine && typeof m.text === "string" && m.text.trim());
+  const labels = [];
+  let score = 0;
+  if (!theirs.length) return { score: 0, labels };
+  const norm = (t) => String(t).toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "").trim();
+  const seen = {};
+  let dups = 0;
+  for (const m of theirs) {
+    const t = norm(m.text);
+    if (!t) continue;
+    seen[t] = (seen[t] || 0) + 1;
+    if (seen[t] > 1) dups++;
+  }
+  if (dups >= 1) { score += dups >= 2 ? 3 : 1.5; labels.push("repeated identical messages"); }
+  const linkMsgs = theirs.filter((m) => /(?:https?:\/\/|www\.|t\.me\/|discord\.gg\/|bit\.ly\/|tinyurl\.com\/)/i.test(m.text));
+  if (linkMsgs.length) { score += Math.min(3, linkMsgs.length * 1.5); labels.push("links in " + linkMsgs.length + " message" + (linkMsgs.length === 1 ? "" : "s")); }
+  const promos = theirs.filter((m) => /\b(?:free|promo|giveaway|buy|sell|offer|discount|deal|earn|make money|crypto|bitcoin|investment|join|subscribe|follow|dm me|message me|whatsapp|telegram|click)\b/i.test(m.text));
+  if (promos.length >= 2) { score += 1.5; labels.push("promotional wording across messages"); }
+  const caps = theirs.filter((m) => {
+    const letters = m.text.replace(/[^A-Za-z]/g, "");
+    if (letters.length < 12) return false;
+    return (letters.match(/[A-Z]/g) || []).length > letters.length * 0.7;
+  });
+  if (caps.length) { score += 1; labels.push("shouting in capitals"); }
+  const emoji = theirs.filter((m) => {
+    const em = m.text.match(/[\u{1F000}-\u{1FAFF}]/gu);
+    return em && em.length >= 8;
+  });
+  if (emoji.length) { score += 0.5; labels.push("excessive emojis"); }
+  if (theirs.length >= 3 && theirs.every((m) => m.text.trim().length <= 18)) { score += 1; labels.push("only very short messages"); }
+  return { score: Math.min(10, score), labels: Array.from(new Set(labels)) };
+}
+
+// The report analyzer: weighs the 5 message excerpts (only the reported
+// person's messages count as evidence), the category the reporter picked and
+// the reporter's explanation. Returns a true/false/uncertain verdict plus a
+// suggested action, confidence, evidence labels and an auto-written ban reason.
+function analyzeJarvisReport({ messages, category: rawCategory, explanation }) {
+  const category = JARVIS_CATEGORY_KEYS.has(String(rawCategory || "")) ? String(rawCategory) : "other";
+  const catDef = JARVIS_CATEGORIES[category];
+  const list = Array.isArray(messages) ? messages : [];
+  const theirs = list.filter((m) => m && !m.mine && typeof m.text === "string" && m.text.trim());
+  const theirText = theirs.map((m) => m.text).join("\n").toLowerCase();
+  const hitsBy = {};
+  if (theirText) {
+    for (const [cat, sigs] of Object.entries(JARVIS_SIGNALS)) {
+      if (!sigs.length) continue;
+      const hits = [];
+      for (const s of sigs) if (s.re.test(theirText)) hits.push(s.label);
+      if (hits.length) hitsBy[cat] = Array.from(new Set(hits));
+    }
+  }
+  const spam = jarvisSpamHeuristics(theirs);
+  const expl = jarvisExplanationQuality(explanation, category);
+  const chosenHits = hitsBy[category] || [];
+  const seriousCats = Object.keys(hitsBy).filter((c) => hitsBy[c].length && c !== "spam" && c !== "other");
+  const otherCats = seriousCats.filter((c) => c !== category);
+  let bestOther = "";
+  let bestOtherSev = 0;
+  for (const c of otherCats) {
+    const sev = JARVIS_CATEGORIES[c] ? JARVIS_CATEGORIES[c].severity : 0;
+    if (sev > bestOtherSev) { bestOtherSev = sev; bestOther = c; }
+  }
+  const evidence = [];
+  for (const h of chosenHits) evidence.push(h);
+  for (const c of otherCats) for (const h of hitsBy[c]) if (!evidence.includes(h)) evidence.push(h);
+  for (const l of spam.labels) if (!evidence.includes(l)) evidence.push(l);
+
+  let verdict = "uncertain";
+  let confidence = 0.4;
+  let suggestedAction = "review";
+  let note = "";
+  let evidenceSummary = evidence.slice(0, 3).join("; ");
+
+  if (category === "spam") {
+    const spamScore = Math.min(10, spam.score + chosenHits.length * 1.2);
+    if (bestOther && bestOtherSev >= 4) {
+      // Something more serious than spam appears in the messages. Don't
+      // under-punish as spam: flag it for the owner with the stronger label.
+      verdict = "true";
+      confidence = 0.62;
+      suggestedAction = "review";
+      note = "Messages look more like " + JARVIS_CATEGORIES[bestOther].label + " than spam — review before acting.";
+    } else if (spamScore >= 4.5) {
+      verdict = "true";
+      confidence = 0.55 + Math.min(0.3, spamScore * 0.04) + (expl.relevant ? 0.08 : 0) + (expl.ok ? 0.03 : 0);
+      suggestedAction = expl.ok ? "timed" : "review";
+      if (!expl.ok) note = "Strong spam evidence, but the explanation wasn't clear — handed to you.";
+    } else if (spamScore >= 2.5 && expl.ok) {
+      verdict = "uncertain";
+      confidence = 0.5;
+      suggestedAction = "review";
+      note = "Some spam signals, but not enough to ban automatically.";
+    } else {
+      verdict = "false";
+      confidence = 0.7 + (expl.ok ? 0.04 : 0);
+      suggestedAction = "dismiss";
+      note = "No real spam signals in the reported messages.";
+    }
+    if (verdict === "true" && suggestedAction === "timed") {
+      if (spamScore > 6) confidence += 0.05;
+      confidence = Math.min(0.95, confidence);
+    }
+  } else if (category === "other") {
+    if (seriousCats.length) {
+      const top = bestOther || seriousCats[0];
+      verdict = "true";
+      confidence = 0.6;
+      suggestedAction = "review";
+      note = "Messages show possible " + JARVIS_CATEGORIES[top].label + " — pick the right category and act.";
+      evidenceSummary = (hitsBy[top] || []).slice(0, 3).join("; ") || evidenceSummary;
+    } else if (spam.score >= 4) {
+      verdict = "true";
+      confidence = 0.55;
+      suggestedAction = "review";
+      note = "Messages look like spam — review and ban if appropriate.";
+      evidenceSummary = spam.labels.slice(0, 3).join("; ");
+    } else {
+      verdict = "uncertain";
+      confidence = 0.35;
+      suggestedAction = "review";
+      note = "No category was given, so Jarvis can't decide on its own.";
+    }
+  } else {
+    // Serious category (permanent ban when confirmed).
+    const matching = chosenHits.length;
+    if (matching >= 1) {
+      verdict = "true";
+      confidence = 0.5 + 0.12 * Math.min(3, matching) + (expl.relevant ? 0.1 : 0) + (expl.ok ? 0.04 : 0) + (theirs.length >= 2 ? 0.03 : 0);
+      if (!expl.ok) {
+        confidence = Math.min(confidence, 0.56);
+        suggestedAction = "review";
+        note = "The messages match " + catDef.label + ", but the explanation wasn't clear — handed to you.";
+      } else {
+        suggestedAction = catDef.action;
+      }
+      confidence = Math.min(0.97, jarvisRound(confidence));
+    } else if (otherCats.length) {
+      verdict = "uncertain";
+      confidence = 0.42;
+      suggestedAction = "review";
+      note = "No " + catDef.label + " evidence, but messages show possible " + JARVIS_CATEGORIES[bestOther].label + " — review.";
+    } else {
+      verdict = expl.relevant ? "uncertain" : "false";
+      confidence = expl.relevant ? 0.45 : Math.min(0.9, 0.72 + (expl.ok ? 0.05 : 0) + (theirs.length >= 2 ? 0.05 : 0));
+      suggestedAction = "dismiss";
+      note = expl.relevant
+        ? "Your explanation is specific, but none of the 5 reported messages show it — handed to you."
+        : (expl.ok ? "The reported messages don't show " + catDef.label + "." : "The explanation wasn't clear and the messages don't show " + catDef.label + ".");
+    }
+  }
+
+  const label = catDef.label;
+  let reason;
+  if (verdict === "true") {
+    reason = "Afterburner Jarvis: " + label + (evidenceSummary ? " — " + evidenceSummary : "") + ".";
+  } else if (verdict === "false") {
+    reason = "Afterburner Jarvis: no " + label.toLowerCase() + " evidence in the reported messages.";
+  } else {
+    reason = "Afterburner Jarvis: " + (note || ("not sure about " + label + "."));
+  }
+  return {
+    verdict,
+    confidence: jarvisRound(confidence),
+    category,
+    categoryLabel: label,
+    severity: catDef.severity,
+    suggestedAction,
+    suggestedDays: catDef.action === "timed" ? catDef.days : 0,
+    reason: reason.slice(0, 190),
+    evidence: evidence.slice(0, 8),
+    evidenceSummary,
+    note,
+  };
+}
+
+// ---- Jarvis feedback (suggestions / bugs) analysis and auto-replies ----
+const JARVIS_FEEDBACK_TOPICS = [
+  ["calls", /\b(?:call|calls|calling|ringing|voice call|video call)\b/],
+  ["login and accounts", /\b(?:login|log in|sign in|signin|sign up|signup|register|password|account|verification|2fa|otp)\b/],
+  ["messages and chat", /\b(?:message|messages|chat|text|send|sending|delivered|seen|typing|reply|replies)\b/],
+  ["groups", /\b(?:group|groups|member|members|add member|group code)\b/],
+  ["profiles and avatars", /\b(?:profile|avatar|display name|username|bio|status|picture|photo)\b/],
+  ["notifications", /\b(?:notification|notifications|toast|sound|alert|badge|banner)\b/],
+  ["files and uploads", /\b(?:upload|download|file|files|image|images|video|attachment|archive|zip|compress|extract|storage)\b/],
+  ["appearance and theme", /\b(?:dark mode|light mode|theme|colour|color|font|layout|design|ui|style|look)\b/],
+  ["performance", /\b(?:slow|lag|laggy|freeze|freezes|frozen|crash|crashes|stuck|loading|blurry|stutter|battery)\b/],
+  ["terms and bans", /\b(?:ban|banned|unban|terms|blocked|suspended|appeal)\b/],
+  ["privacy and security", /\b(?:privacy|secure|security|encrypt|encrypted|hack|hacked|report|abuse|spam)\b/],
+];
+const JARVIS_FEEDBACK_ABUSE_RE = /\b(?:you(?:'re| are) (?:stupid|useless|an? idiot|trash|garbage)|shut up|fuck you|f\*+ you|kill yourself|kys|piece of shit|you suck|scam site)\b/i;
+const JARVIS_FEEDBACK_PROMO_RE = /\b(?:buy|sell|cheap|free money|crypto|bitcoin|forex|loan|casino|betting|seo services|backlinks|guest post|marketing services|web design services|followers|likes)\b/i;
+const JARVIS_FEEDBACK_GUESS = {
+  bug: /\b(?:error|crash|freeze|stuck|won'?t|doesn'?t|not working|broken|glitch|bug|issue|problem|can'?t|failed|blank|missing|wrong|typo|fix)\b/i,
+  suggestion: /\b(?:add|would be (?:nice|great|cool)|could you|please|feature|suggest|suggestion|idea|maybe|i (?:want|wish|need)|hope|let us|allow|option|button|filter|search|theme|export|import|support)\b/i,
+};
+
+function analyzeJarvisFeedback({ type, message, area }) {
+  const text = String(message || "").trim();
+  const lower = text.toLowerCase();
+  const words = (lower.match(/[a-z0-9']+/g) || []).length;
+  const links = (text.match(/https?:\/\/|www\.|t\.me\/|bit\.ly\/|tinyurl\.com\//gi) || []).length;
+  const promo = JARVIS_FEEDBACK_PROMO_RE.test(lower) && (links > 0 || /\b(?:contact|whatsapp|telegram|dm|email|offer|service|price|cheap|hire)\b/i.test(lower));
+  const spam = promo || links >= 2 || (links >= 1 && words < 8);
+  const abuse = JARVIS_FEEDBACK_ABUSE_RE.test(lower);
+  let topic = "general";
+  for (const [label, re] of JARVIS_FEEDBACK_TOPICS) {
+    if (re.test(lower)) { topic = label; break; }
+  }
+  let priority = "normal";
+  if (type === "bug") {
+    if (/\b(?:can'?t (?:log in|sign in|access|send|receive|open)|locked out|data loss|deleted (?:my|all)|lost (?:my|all)|hacked|security|everyone|all messages|nothing works|crash(?:es)? (?:every|on open)|white screen|black screen)\b/.test(lower)) priority = "high";
+    else if (!/\b(?:crash|freeze|stuck|won'?t load|not working|doesn'?t work|broken|error|glitch|bug)\b/.test(lower)) priority = "low";
+  }
+  const concrete = words >= 6 && text.length >= 25;
+  const signal = type === "bug" ? JARVIS_FEEDBACK_GUESS.bug.test(lower) : JARVIS_FEEDBACK_GUESS.suggestion.test(lower);
+  let confidence = concrete && signal ? 0.85 : concrete ? 0.7 : (signal && words >= 3 ? 0.6 : 0.35);
+  if (area && String(area).trim().length >= 2) confidence = Math.min(0.95, confidence + 0.05);
+  if (abuse || spam) confidence = 0;
+  return { type, topic, priority, spam, abuse, confidence: jarvisRound(confidence) };
+}
+
+function jarvisFeedbackReply(record, analysis) {
+  const sign = "\n\n— Afterburner Jarvis (automatic reply). The developer still reads every message; reply with the form if you want to add details.";
+  const areaNote = record.area ? " (" + record.area + ")" : "";
+  if (record.type === "bug") {
+    const level = analysis.priority === "high" ? "high priority" : (analysis.priority === "low" ? "to review" : "for review");
+    return "Thanks for the bug report. Jarvis logged it under " + analysis.topic + areaNote + " and flagged it " + level + "." +
+      (analysis.priority === "high" ? " Because it sounds like it blocks you from using the app, the developer should look at this soon." : "") +
+      " If you can, send a follow-up with the steps that caused it, what you expected, and what happened instead." + sign;
+  }
+  return "Thanks for the suggestion about " + analysis.topic + areaNote + ". Jarvis logged it for the developer with your idea." +
+    " If you want to add how it should work or where in the app it belongs, send a follow-up with the form." + sign;
+}
+
+// ---- Afterburner Jarvis: server-side orchestration (worker side) ----
+// Reads the live switches from the Registry Durable Object, runs the
+// analyzer, performs the ban or auto-reply only when the matching switch is
+// on and confidence is high, hands everything else to the owner, and keeps
+// an activity log the owner's control panel reads.
+async function jarvisConfig(env) {
+  let cfg = {};
+  try {
+    const r = await callRegistry(env, "jarvisConfig", {});
+    if (r && r.config) cfg = r.config;
+  } catch { /* registry unreachable: fall back to safe defaults */ }
+  const days = Number(cfg.spamDays);
+  return {
+    bans: cfg.bans !== false,
+    suggestions: cfg.suggestions !== false,
+    bugs: cfg.bugs !== false,
+    spamDays: Number.isInteger(days) && days >= 1 && days <= JARVIS_SPAM_DAYS_MAX ? days : JARVIS_DEFAULT_CONFIG.spamDays,
+    updatedAt: Number(cfg.updatedAt) || 0,
+  };
+}
+
+async function jarvisLogAdd(env, entry) {
+  try {
+    await callRegistry(env, "jarvisLogAdd", { entry });
+  } catch { /* log is best effort */ }
+}
+
+async function jarvisNotify(env, payload) {
+  try {
+    await callRegistry(env, "notifyInbox", { code: DEV_CODE, payload: { type: "jarvis-action", at: Date.now(), ...payload } });
+  } catch { /* notification is optional */ }
+}
+
+function jarvisBanReason(record, analysis, permanent, days) {
+  const what = analysis.evidenceSummary || (analysis.category === "spam" ? "spam signals" : "messages violating our Terms and Conditions");
+  const label = analysis.categoryLabel || JARVIS_CATEGORIES[analysis.category].label;
+  const lead = permanent ? "Permanent ban" : "Timed ban (" + days + " day" + (days === 1 ? "" : "s") + ")";
+  return (lead + " — " + label + ": " + what + ". Reported and checked automatically by Afterburner Jarvis (report " + record.id + "). If you think this is a mistake, use the Help page to appeal.").slice(0, 200);
+}
+
+// Analyze one chat report and act when allowed. Never throws outward: a
+// failed step leaves the report for the owner instead of losing it.
+async function jarvisRunReport(env, record) {
+  const cfg = await jarvisConfig(env);
+  const analysis = analyzeJarvisReport(record);
+  const now = Date.now();
+  let action = "manual";
+  let until = 0;
+  let banKey = "";
+  let status = record.status || "open";
+  let targetLabel = "";
+  let note = analysis.note || "";
+  const wantsBan = analysis.verdict === "true" &&
+    (analysis.suggestedAction === "permanent" || analysis.suggestedAction === "timed") &&
+    analysis.confidence >= JARVIS_AUTO_CONFIDENCE;
+  if (record.kind === "dm") {
+    try {
+      const u = await callRegistry(env, "getUserByCode", { code: record.peer });
+      if (u && u.username) targetLabel = (u.username || "user") + " (" + record.peer + ")";
+    } catch { /* label is cosmetic */ }
+  }
+  if (analysis.verdict === "false" && analysis.suggestedAction === "dismiss" && analysis.confidence >= JARVIS_AUTO_CONFIDENCE) {
+    action = "dismissed";
+    status = "dismissed";
+    note = "No rule-breaking signals found; report closed without action.";
+  } else if (wantsBan && record.kind !== "dm") {
+    action = "manual";
+    note = "Group reports can't auto-ban a single account — handed to you.";
+  } else if (wantsBan && !cfg.bans) {
+    action = "manual";
+    note = "Auto-ban is switched off, so this was handed to you (" +
+      (analysis.suggestedAction === "permanent" ? "suggested: permanent ban" : "suggested: " + cfg.spamDays + "-day ban") + ").";
+  } else if (wantsBan && record.kind === "dm") {
+    if (!targetLabel) {
+      action = "manual";
+      note = "The reported account could not be found — handed to you.";
+    } else {
+      const permanent = analysis.suggestedAction === "permanent";
+      const days = permanent ? 0 : cfg.spamDays;
+      until = permanent ? 0 : now + days * 86400 * 1000;
+      banKey = "code:" + record.peer;
+      const reason = jarvisBanReason(record, analysis, permanent, days);
+      let ok = false;
+      try {
+        const br = await callRegistry(env, "banAdd", { ban: { key: banKey, label: targetLabel, reason, at: now, until } });
+        ok = !!(br && br.ok);
+      } catch { ok = false; }
+      if (ok) {
+        action = permanent ? "banned_permanent" : "banned_timed";
+        status = "resolved";
+        note = permanent
+          ? "Jarvis banned the account permanently."
+          : "Jarvis banned the account for " + days + " day" + (days === 1 ? "" : "s") + ".";
+      } else {
+        action = "manual";
+        note = "Jarvis tried to ban the account but the ban could not be saved — handed to you.";
+      }
+    }
+  } else if (wantsBan) {
+    action = "manual";
+  }
+  const label = jarvisReporterName(record);
+  const jarvis = {
+    at: now,
+    verdict: analysis.verdict,
+    confidence: analysis.confidence,
+    category: analysis.category,
+    categoryLabel: analysis.categoryLabel,
+    severity: analysis.severity,
+    action,
+    reason: analysis.reason,
+    evidence: analysis.evidence.slice(0, 6),
+    evidenceSummary: analysis.evidenceSummary,
+    note,
+    banKey,
+    until,
+    needsReview: action === "manual",
+    targetLabel,
+  };
+  try {
+    await callRegistry(env, "reportJarvisSet", { id: record.id, jarvis, status, category: analysis.category });
+  } catch { /* the report itself is already saved */ }
+  const summary = action === "banned_permanent" || action === "banned_timed"
+    ? note + " " + analysis.reason
+    : (note || analysis.reason);
+  await jarvisLogAdd(env, {
+    at: now, area: "bans", action, reportId: record.id,
+    target: targetLabel || (record.kind === "group" ? "Group " + record.group : record.peer || label),
+    verdict: analysis.verdict, category: analysis.category, categoryLabel: analysis.categoryLabel,
+    confidence: analysis.confidence, until, summary: summary.slice(0, 240),
+  });
+  if (action !== "dismissed") {
+    await jarvisNotify(env, {
+      area: "bans", id: record.id, action, target: targetLabel || (record.kind === "group" ? "Group " + record.group : record.peer || label),
+      verdict: analysis.verdict, confidence: analysis.confidence, categoryLabel: analysis.categoryLabel,
+      summary: summary.slice(0, 200), until,
+    });
+  }
+  return jarvis;
+}
+
+function jarvisReporterName(record) {
+  return record && record.reporter && record.reporter.username ? record.reporter.username : "A user";
+}
+
+// Analyze a bug or suggestion message and post an automatic reply when the
+// matching switch is on and the analyzer is confident. Abuse or spam in the
+// form is never auto-replied to: it is held for the owner.
+async function jarvisRunFeedback(env, record) {
+  if (!record || (record.type !== "bug" && record.type !== "suggestion")) return null;
+  const area = record.type === "bug" ? "bugs" : "suggestions";
+  const cfg = await jarvisConfig(env);
+  if (!cfg[area]) return { action: "off" };
+  const analysis = analyzeJarvisFeedback(record);
+  const now = Date.now();
+  const label = record.sender && record.sender.username ? record.sender.username : "Anonymous visitor";
+  let action = "manual";
+  let summary = "";
+  if (analysis.spam || analysis.abuse) {
+    action = "held";
+    summary = "Held for you: looks like " + (analysis.spam ? "spam" : "abuse") + ", so Jarvis did not reply.";
+  } else if (analysis.confidence >= JARVIS_AUTO_CONFIDENCE) {
+    const text = jarvisFeedbackReply(record, analysis).slice(0, 2000);
+    const reply = { text, at: now, by: "jarvis", auto: true, topic: analysis.topic, priority: analysis.priority };
+    let saved = false;
+    try {
+      const r = await callRegistry(env, "feedbackReply", { id: record.id, reply, status: "answered" });
+      saved = !!(r && !r.error);
+    } catch { saved = false; }
+    if (saved) {
+      action = "replied";
+      summary = "Auto-replied (" + analysis.topic + (analysis.type === "bug" ? " · priority " + analysis.priority : "") + ").";
+      const to = record.sender && record.sender.code;
+      if (to && /^[A-Z0-9]{6}$/.test(to) && to !== DEV_CODE) {
+        try {
+          await callRegistry(env, "notifyInbox", {
+            code: to,
+            payload: { type: "feedback-reply", id: record.id, kind: record.type, preview: text.slice(0, 120), at: now, by: "jarvis" },
+          });
+        } catch { /* saved even if live ping fails */ }
+      }
+    } else {
+      action = "manual";
+      summary = "Jarvis wrote a reply but it could not be saved — handed to you.";
+    }
+  } else {
+    action = "manual";
+    summary = "Not confident enough to answer — handed to you.";
+  }
+  if (action !== "replied") {
+    try {
+      await callRegistry(env, "feedbackJarvisSet", {
+        id: record.id,
+        jarvis: {
+          at: now, action, auto: false, confidence: analysis.confidence,
+          topic: analysis.topic, priority: analysis.priority,
+          spam: analysis.spam, abuse: analysis.abuse, note: summary.slice(0, 240),
+        },
+      });
+    } catch { /* the message itself is already saved for the owner */ }
+  }
+  await jarvisLogAdd(env, {
+    at: now, area, action, feedbackId: record.id, target: label, topic: analysis.topic,
+    priority: analysis.priority, confidence: analysis.confidence, summary: summary.slice(0, 240),
+  });
+  await jarvisNotify(env, {
+    area, id: record.id, action, target: label, summary: summary.slice(0, 200),
+    topic: analysis.topic, priority: analysis.priority,
+  });
+  return { action, topic: analysis.topic, priority: analysis.priority, confidence: analysis.confidence };
+}
 
 // ---- developer (admin) login log ----
 // Records who tried to sign in to the owner account, with the IP address and
@@ -1033,7 +1622,15 @@ async function handleFeedbackSubmit(request, env) {
   } catch {
     // notification is optional
   }
-  return json({ ok: true, id: record.id, receipt });
+  // Afterburner Jarvis: auto-reply to bugs/suggestions when its switch is on.
+  let jarvisAuto = false;
+  if (type === "bug" || type === "suggestion") {
+    try {
+      const jr = await jarvisRunFeedback(env, record);
+      jarvisAuto = !!(jr && jr.action === "replied");
+    } catch { /* the message is saved; the owner still sees it */ }
+  }
+  return json({ ok: true, id: record.id, receipt, jarvis: jarvisAuto ? { autoReplied: true } : null });
 }
 
 // The sender checks their own message with the private receipt from submit.
@@ -1158,6 +1755,20 @@ async function handleReportSubmit(request, env) {
     });
   }
   if (!messages.length) return json({ error: "There are no messages to report in this chat." }, 400);
+  // The reporter picks a category and explains what happened. Older cached
+  // pages may omit both: that is accepted as category "other" with no
+  // explanation, and Jarvis will hand the report to the owner.
+  const rawCategory = body.category === undefined || body.category === null || body.category === "" ? "other" : String(body.category);
+  if (!JARVIS_CATEGORY_KEYS.has(rawCategory)) return json({ error: "Pick a valid report category." }, 400);
+  const rawExplanation = body.explanation === undefined || body.explanation === null
+    ? ""
+    : String(body.explanation).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ").trim();
+  if (rawExplanation && rawExplanation.length < REPORT_EXPLANATION_MIN) {
+    return json({ error: "Please explain what happened in at least " + REPORT_EXPLANATION_MIN + " characters." }, 400);
+  }
+  if (rawExplanation.length > REPORT_EXPLANATION_MAX) {
+    return json({ error: "Keep your explanation under " + REPORT_EXPLANATION_MAX + " characters." }, 400);
+  }
   const record = {
     id: "rp" + randomHex(8),
     kind,
@@ -1166,20 +1777,34 @@ async function handleReportSubmit(request, env) {
     group: kind === "group" ? target : "",
     reporter: { code: me.code, username: me.username },
     messages,
+    category: rawCategory,
+    explanation: rawExplanation,
     at: Date.now(),
     status: "open",
   };
   const r = await callRegistry(env, "reportCreate", { record });
   if (r.error) return json({ error: "Could not save the report. Try again." }, 500);
+  // Afterburner Jarvis analyses the excerpts, category and explanation and
+  // maybe bans the account (when its ban switch is on and it is confident);
+  // otherwise the report waits in the owner's manual queue.
+  let jarvis = null;
+  try { jarvis = await jarvisRunReport(env, record); } catch { jarvis = null; }
   try {
     await callRegistry(env, "notifyInbox", {
       code: DEV_CODE,
-      payload: { type: "report-new", id: record.id, kind, count: messages.length },
+      payload: {
+        type: "report-new", id: record.id, kind, count: messages.length,
+        verdict: jarvis ? jarvis.verdict : "", action: jarvis ? jarvis.action : "",
+      },
     });
   } catch {
     // notification is optional
   }
-  return json({ ok: true, id: record.id, count: messages.length });
+  return json({
+    ok: true, id: record.id, count: messages.length,
+    verdict: jarvis ? jarvis.verdict : "uncertain",
+    autoAction: jarvis ? jarvis.action : "manual",
+  });
 }
 // ---- admin (dev only): reports ----
 async function handleAdminReportsList(request, env) {
@@ -1278,6 +1903,70 @@ async function handleAdminBans(request, env) {
   const r = await callRegistry(env, "banAdd", { ban });
   if (r.error) return json({ error: "Couldn't save the ban." }, 500);
   return json({ ok: true, ban: r.ban || ban });
+}
+
+// ---- admin (dev only): Afterburner Jarvis control panel ----
+// GET returns the live switches, recent activity log and a few totals; POST
+// flips switches (bans / suggestions / bugs) or changes the spam ban length.
+async function handleAdminJarvis(request, env) {
+  const auth = await requireDev(request, env);
+  if (auth.res) return auth.res;
+  if (request.method === "GET") {
+    const cfg = await jarvisConfig(env);
+    let log = [];
+    try {
+      const r = await callRegistry(env, "jarvisLogList", {});
+      log = Array.isArray(r && r.log) ? r.log : [];
+    } catch { log = []; }
+    const stats = { total: log.length, bannedPermanent: 0, bannedTimed: 0, replied: 0, manual: 0, held: 0 };
+    for (const e of log) {
+      if (e.action === "banned_permanent") stats.bannedPermanent++;
+      else if (e.action === "banned_timed") stats.bannedTimed++;
+      else if (e.action === "replied") stats.replied++;
+      else if (e.action === "manual") stats.manual++;
+      else if (e.action === "held") stats.held++;
+    }
+    return json({ config: cfg, log, stats });
+  }
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid request." }, 400);
+  const patch = {};
+  for (const k of ["bans", "suggestions", "bugs"]) {
+    if (body[k] !== undefined) {
+      if (typeof body[k] !== "boolean") return json({ error: "Switch must be on or off." }, 400);
+      patch[k] = body[k];
+    }
+  }
+  if (body.spamDays !== undefined) {
+    const d = Number(body.spamDays);
+    if (!Number.isInteger(d) || d < 1 || d > JARVIS_SPAM_DAYS_MAX) {
+      return json({ error: "Spam ban length must be " + "1–" + JARVIS_SPAM_DAYS_MAX + " days." }, 400);
+    }
+    patch.spamDays = d;
+  }
+  if (!Object.keys(patch).length) return json({ error: "Nothing to change." }, 400);
+  const cur = await jarvisConfig(env);
+  const next = { ...cur, ...patch };
+  let config = next;
+  try {
+    const saved = await callRegistry(env, "jarvisSetConfig", {
+      config: { bans: next.bans, suggestions: next.suggestions, bugs: next.bugs, spamDays: next.spamDays },
+    });
+    if (!saved || saved.error) return json({ error: "Couldn't save the switch." }, 500);
+    if (saved.config) config = saved.config;
+  } catch {
+    return json({ error: "Couldn't save the switch." }, 500);
+  }
+  const changed = [];
+  const names = { bans: "Auto-ban", suggestions: "Suggestions", bugs: "Bug replies" };
+  for (const k of ["bans", "suggestions", "bugs"]) {
+    if (patch[k] !== undefined && patch[k] !== cur[k]) changed.push(names[k] + (patch[k] ? " ON" : " OFF"));
+  }
+  if (patch.spamDays !== undefined && patch.spamDays !== cur.spamDays) changed.push("Spam ban " + patch.spamDays + " days");
+  if (changed.length) {
+    await jarvisLogAdd(env, { at: Date.now(), area: "config", action: "config", target: "Control panel", summary: changed.join(", ") });
+  }
+  return json({ ok: true, config });
 }
 
 // ---- admin (dev only): private temporary file storage ----
@@ -1665,6 +2354,10 @@ export default {
         const res = await handleAdminReportUpdate(request, env);
         return addCors(res, cors);
       }
+      if (url.pathname === "/api/admin/jarvis" && (request.method === "GET" || request.method === "POST")) {
+        const res = await handleAdminJarvis(request, env);
+        return addCors(res, cors);
+      }
       if (url.pathname === "/api/admin/bans" && (request.method === "GET" || request.method === "POST")) {
         const res = await handleAdminBans(request, env);
         return addCors(res, cors);
@@ -1828,6 +2521,7 @@ export class Registry {
         case "feedbackSeen": return json(await this.feedbackSeen(data));
         case "feedbackMine": return json(await this.feedbackMine(data));
         case "feedbackReply": return json(await this.feedbackReply(data));
+        case "feedbackJarvisSet": return json(await this.feedbackJarvisSet(data));
         case "feedbackStatus": return json(await this.feedbackStatus(data));
         case "feedbackDelete": return json(await this.feedbackDelete(data));
         case "feedbackGet": return json(await this.feedbackGet(data));
@@ -1841,6 +2535,11 @@ export class Registry {
         case "reportList": return json(await this.reportList());
         case "reportUpdate": return json(await this.reportUpdate(data));
         case "reportDelete": return json(await this.reportDelete(data));
+        case "reportJarvisSet": return json(await this.reportJarvisSet(data));
+        case "jarvisConfig": return json(await this.jarvisConfig());
+        case "jarvisSetConfig": return json(await this.jarvisSetConfig(data));
+        case "jarvisLogAdd": return json(await this.jarvisLogAdd(data));
+        case "jarvisLogList": return json(await this.jarvisLogList());
         case "fileBegin": return json(await this.fileBegin(data));
         case "fileMeta": return json(await this.fileMeta(data));
         case "fileChunk": return json(await this.fileChunk(data));
@@ -2531,6 +3230,7 @@ export class Registry {
       contact: f.contact || "", page: f.page || "", sender: f.sender || null,
       at: f.at || 0, status: f.status || "open", reply: f.reply || null,
       canBan: !!(signedCode || /^[0-9a-f]{32}$/.test(f.ipHash || "")),
+      jarvis: f.jarvis || null,
     };
   }
 
@@ -2615,6 +3315,21 @@ export class Registry {
     f.reply = reply;
     f.status = FEEDBACK_STATUSES.has(status) ? status : "answered";
     f.answeredAt = Date.now();
+    if (reply && reply.by === "jarvis") {
+      f.jarvis = { at: Number(reply.at) || f.answeredAt, action: "replied", auto: true, topic: reply.topic || "", priority: reply.priority || "" };
+    }
+    await this.ctx.storage.put(key, f);
+    return { feedback: this.adminFeedback(f) };
+  }
+
+  // Records what Jarvis decided when it did not auto-reply (held for spam or
+  // handed to the owner), so the owner's inbox shows it next to the message.
+  async feedbackJarvisSet({ id, jarvis }) {
+    const key = "feedback:" + id;
+    const f = await this.ctx.storage.get(key);
+    if (!f) return { error: "No such message." };
+    if (f.reply) return { feedback: this.adminFeedback(f) };
+    f.jarvis = jarvis && typeof jarvis === "object" ? jarvis : null;
     await this.ctx.storage.put(key, f);
     return { feedback: this.adminFeedback(f) };
   }
@@ -2877,7 +3592,71 @@ export class Registry {
       id: r.id, kind: r.kind === "group" ? "group" : "dm", target: r.target || "",
       peer: r.peer || "", group: r.group || "", reporter: r.reporter || null,
       messages: Array.isArray(r.messages) ? r.messages : [], at: r.at || 0, status: r.status || "open",
+      category: r.category || "other", explanation: r.explanation || "", jarvis: r.jarvis || null,
     };
+  }
+  async reportJarvisSet({ id, jarvis, status, category }) {
+    const key = "report:" + id;
+    const r = await this.ctx.storage.get(key);
+    if (!r) return { error: "No such report." };
+    if (jarvis && typeof jarvis === "object") r.jarvis = jarvis;
+    if (category && JARVIS_CATEGORY_KEYS.has(category)) r.category = category;
+    if (REPORT_STATUSES.has(status)) r.status = status;
+    await this.ctx.storage.put(key, r);
+    return { report: this.reportOut(r) };
+  }
+
+  // ---- Afterburner Jarvis: live switches + activity log ----
+  async jarvisConfig() {
+    const c = await this.ctx.storage.get("jarvis:config");
+    const days = c ? Number(c.spamDays) : NaN;
+    return {
+      config: {
+        bans: c ? c.bans !== false : JARVIS_DEFAULT_CONFIG.bans,
+        suggestions: c ? c.suggestions !== false : JARVIS_DEFAULT_CONFIG.suggestions,
+        bugs: c ? c.bugs !== false : JARVIS_DEFAULT_CONFIG.bugs,
+        spamDays: Number.isInteger(days) && days >= 1 && days <= JARVIS_SPAM_DAYS_MAX ? days : JARVIS_DEFAULT_CONFIG.spamDays,
+        updatedAt: c && c.updatedAt ? c.updatedAt : 0,
+      },
+    };
+  }
+  async jarvisSetConfig({ config }) {
+    const c = config && typeof config === "object" ? config : {};
+    const prev = (await this.jarvisConfig()).config;
+    const days = Number(c.spamDays);
+    const out = {
+      bans: typeof c.bans === "boolean" ? c.bans : prev.bans,
+      suggestions: typeof c.suggestions === "boolean" ? c.suggestions : prev.suggestions,
+      bugs: typeof c.bugs === "boolean" ? c.bugs : prev.bugs,
+      spamDays: Number.isInteger(days) && days >= 1 && days <= JARVIS_SPAM_DAYS_MAX ? days : prev.spamDays,
+      updatedAt: Date.now(),
+    };
+    await this.ctx.storage.put("jarvis:config", out);
+    return { config: out };
+  }
+  async jarvisLogAdd({ entry }) {
+    if (!entry || typeof entry !== "object") return { error: "bad entry" };
+    const log = await this.ctx.storage.get("jarvis:log");
+    const list = Array.isArray(log) ? log : [];
+    const out = {
+      at: Number(entry.at) || Date.now(),
+      area: cleanText(entry.area, 20),
+      action: cleanText(entry.action, 24),
+    };
+    for (const k of ["target", "verdict", "category", "categoryLabel", "summary", "topic", "priority", "reportId", "feedbackId"]) {
+      if (entry[k] !== undefined && entry[k] !== null && entry[k] !== "") {
+        out[k] = cleanText(entry[k], k === "summary" ? 240 : 100);
+      }
+    }
+    if (typeof entry.confidence === "number" && isFinite(entry.confidence)) out.confidence = Math.round(entry.confidence * 100) / 100;
+    if (typeof entry.until === "number" && isFinite(entry.until)) out.until = entry.until;
+    list.unshift(out);
+    await this.ctx.storage.put("jarvis:log", list.slice(0, JARVIS_LOG_MAX));
+    return { ok: true };
+  }
+  async jarvisLogList() {
+    const log = await this.ctx.storage.get("jarvis:log");
+    return { log: Array.isArray(log) ? log : [] };
   }
   async reportCreate({ record }) {
     if (!record || !REPORT_ID_RE.test(String(record.id || ""))) return { error: "bad id" };

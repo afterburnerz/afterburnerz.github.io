@@ -267,7 +267,13 @@ profiles, blocking and end-to-end encrypted messaging, all in one Worker.
   owner can spot and revoke unknown sessions; normal accounts' sessions do not
   store these. The log is shown in the developer panel (Login logs / Admin
   tools tabs), which is reachable from the chat rail, the sidebar "Dev panel"
-  button and Settings.
+  button and Settings. Wrong owner passwords entered on the app-lock screen are
+  logged as failed password events too.
+- App lock (client-side, per device): `POST /api/verify-password` re-checks the
+  signed-in account's password for the in-app lock screen. It never creates a
+  session; a wrong password returns 403 (not 401, so the app stays signed in
+  and just shows "Wrong password."), and wrong guesses share the per-username
+  sign-in attempt budget (10 per minute, 5 for the owner, then 429).
 ## Run locally
 
 ```
@@ -289,7 +295,8 @@ Turnstile while testing. Serve the frontend with any static server, e.g.
      never into a file, never into git).
    - or Cloudflare Turnstile: site key in `TURNSTILE_SITE_KEY`, secret via
      `npx wrangler secret put TURNSTILE_SECRET`.
-   - Register your domains (afterburnerz.github.io, afterburner.eu.org) in the
+   - Register your domains (afterburnerz.github.io, afterburnerz.pages.dev,
+     afterburner.eu.org) in the
      reCAPTCHA admin console, or the widget won't load there.
    - Without either secret, register/login returns an error unless
      `ALLOW_INSECURE_DEV=1` - never set that in production.
@@ -297,11 +304,13 @@ Turnstile while testing. Serve the frontend with any static server, e.g.
      never upload or commit it.
 3. `npx wrangler deploy`
 4. Copy the printed URL into `API_BASE` in `chat.html`.
-5. Publish the site files to the site host or push to GitHub Pages: every
-   `.html` page (all of them load `terms-gate.js`), `terms-gate.js`,
-   `emoji-picker.js`, `feedback.js`, `avatars.js`, `archive-worker.js` and the
-   assets/fonts they reference. When Terms change, follow the "Terms and
-   Conditions updates" section in the site `README.md`.
+5. Publish the site files to the site host: every `.html` page (all of them
+   load `terms-gate.js`), `terms-gate.js`, `emoji-picker.js`, `feedback.js`,
+   `avatars.js`, `archive-worker.js` and the assets/fonts they reference. The
+   site is deployed to Cloudflare Pages (`afterburnerz.pages.dev`) and
+   mirrored on GitHub Pages, which redirects to the Pages deployment. When
+   Terms change, follow the "Terms and Conditions updates" section in the site
+   `README.md`.
 
 ## Notes
 

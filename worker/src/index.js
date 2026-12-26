@@ -1169,7 +1169,7 @@ function isDevUser(u) {
 function allowedOrigin(request, env) {
   const origin = request.headers.get("Origin") || "";
   const list = (env.ALLOWED_ORIGINS ||
-    "https://afterburnerz.github.io,https://afterburner.eu.org")
+    "https://afterburnerz.github.io,https://afterburner.eu.org,https://afterburnerz.pages.dev")
     .split(",")
     .map((s) => s.trim());
   return list.includes(origin) ? origin : "";
@@ -1712,6 +1712,30 @@ async function handleChangePassword(request, env) {
     keepTokenHash: await sha256(bearerToken(request)),
   });
   if (isDevUser(me)) await recordDevEvent(env, request, { ok: true, kind: "password", reason: "Password changed" });
+  return json({ ok: true });
+}
+
+// Re-checks the signed-in account's password for the in-app lock screen.
+// Wrong guesses share the same per-username attempt budget as sign-in and
+// never end the session: a wrong password is a 403, not a 401.
+async function handleVerifyPassword(request, env) {
+  const me = await userFromRequest(request, env);
+  if (!me) return json({ error: "Not logged in." }, 401);
+  const body = await readJson(request);
+  const password = String((body && body.password) || "");
+  if (!password || password.length > 200) return json({ error: "Enter your account password." }, 400);
+  const found = await callRegistry(env, "getUser", { usernameLower: me.username.toLowerCase() });
+  const user = found.user;
+  if (!user) return json({ error: "Not logged in." }, 401);
+  const guard = await callRegistry(env, "getAttempts", { usernameLower: me.username.toLowerCase() });
+  if (guard.blocked) return json({ error: "Too many attempts. Try again later." }, 429);
+  const check = await pbkdf2(password, user.salt, user.iterations || PBKDF2_ITERATIONS);
+  if (!safeEqual(check, user.hash)) {
+    await callRegistry(env, "bumpAttempts", { usernameLower: me.username.toLowerCase() });
+    if (isDevUser(me)) await recordDevEvent(env, request, { ok: false, kind: "password", reason: "Wrong app lock password" });
+    return json({ error: "Wrong password." }, 403);
+  }
+  await callRegistry(env, "clearAttempts", { usernameLower: me.username.toLowerCase() });
   return json({ ok: true });
 }
 
@@ -2795,6 +2819,10 @@ export default {
       }
       if (url.pathname === "/api/password" && request.method === "POST") {
         const res = await handleChangePassword(request, env);
+        return addCors(res, cors);
+      }
+      if (url.pathname === "/api/verify-password" && request.method === "POST") {
+        const res = await handleVerifyPassword(request, env);
         return addCors(res, cors);
       }
       if (url.pathname === "/api/admin/reset" && request.method === "POST") {

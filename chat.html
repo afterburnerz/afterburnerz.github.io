@@ -1576,6 +1576,40 @@
     .info-picker, .info-card, .call-log-item { animation: none !important; }
     .room-head-id, .call-log-item .cl-cb, .info-close, .info-row { transition: none !important; }
   }
+  /* app lock: password screen shown on app startup and after idle time */
+  body.app-locked { overflow: hidden; }
+  .applock {
+    position: fixed; inset: 0; z-index: 1400; display: grid; place-items: center; padding: 20px;
+    background: radial-gradient(120% 90% at 50% 0%, #172544 0%, var(--bg) 62%);
+  }
+  .applock[hidden] { display: none; }
+  .applock-card {
+    width: min(380px, 100%); display: grid; gap: 10px; padding: 22px;
+    border: 1px solid var(--line); border-radius: 18px; background: var(--panel);
+    box-shadow: 0 24px 60px -28px #000;
+  }
+  .applock-badge {
+    width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px;
+    color: #0b0f1a; background: linear-gradient(135deg, var(--accent1), var(--accent2));
+  }
+  .applock-card h2 { margin: 2px 0 0; font-size: 19px; }
+  .applock-card p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
+  .applock-card input[type="password"] { width: 100%; }
+  .applock-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .applock-actions .primary { flex: 1 1 150px; min-height: 44px; }
+  .applock-card .msg { margin: 0; font-size: 13px; min-height: 0; }
+  .applock-card .msg:empty { display: none; }
+  .applock-foot { margin: 2px 0 0; font-size: 12px; color: var(--dim); }
+  .applock-foot button {
+    background: none; border: 0; padding: 8px 6px; margin: -8px -6px; font: inherit; color: var(--accent1);
+    cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+  }
+  body.light .applock { background: radial-gradient(120% 90% at 50% 0%, #dce9f8 0%, var(--bg) 62%); }
+  .applock-foot button:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .applock-row { display: flex; align-items: center; gap: 8px; }
+  .applock-row input[type="checkbox"] { width: auto; margin: 0; }
+  .applock-row label { margin: 0; }
+  .field-note { margin: 0; font-size: 12px; color: var(--dim); line-height: 1.45; }
 </style>
 <script src="terms-gate.js"></script>
 </head>
@@ -1865,6 +1899,21 @@
           <div class="field" style="display:flex;align-items:center;gap:8px">
             <input type="checkbox" id="priv-receipts" style="width:auto" />
             <label for="priv-receipts" style="margin:0">Send read receipts</label>
+          </div>
+          <div class="field">
+            <div class="applock-row">
+              <input type="checkbox" id="priv-applock" />
+              <label for="priv-applock">App lock: require my password on startup and after idle</label>
+            </div>
+            <label for="priv-applock-time">Auto-lock after</label>
+            <select id="priv-applock-time">
+              <option value="1">1 minute</option>
+              <option value="15">15 minutes</option>
+              <option value="60">1 hour</option>
+              <option value="480">8 hours</option>
+            </select>
+            <button class="ghost" id="priv-applock-lock" type="button">Lock now</button>
+            <p class="field-note" id="applock-note">Saved on this device only. Your account password is checked by the server and never stored here.</p>
           </div>
           <p class="msg ok" id="privacy-msg"></p>
           <button class="primary" id="save-privacy" type="button">Save privacy</button>
@@ -2408,6 +2457,22 @@
 </div>
 <div class="call-toast" id="call-toast" role="status" aria-live="polite" hidden></div>
 
+<div class="applock" id="app-lock" hidden role="dialog" aria-modal="true" aria-labelledby="app-lock-title" aria-describedby="app-lock-desc">
+  <form class="applock-card" id="app-lock-form" autocomplete="off">
+    <span class="applock-badge" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    </span>
+    <h2 id="app-lock-title">Afterburner is locked</h2>
+    <p id="app-lock-desc">Enter your account password to unlock the app.</p>
+    <input id="app-lock-pw" type="password" maxlength="200" placeholder="Account password" aria-label="Account password" autocomplete="current-password" />
+    <p class="msg err" id="app-lock-msg" role="alert"></p>
+    <div class="applock-actions">
+      <button class="primary" type="submit" id="app-lock-btn">Unlock</button>
+    </div>
+    <p class="applock-foot">Not you? <button type="button" id="app-lock-logout">Log out</button> to sign in with another account.</p>
+  </form>
+</div>
+
 <script src="emoji-picker.js"></script>
 <script src="avatars.js"></script>
 <script>
@@ -2912,6 +2977,176 @@
     }
   });
 
+  /* ---------- app lock: password gate on this device ---------- */
+  var APP_LOCK_KEY = "ab-app-lock";
+  var APP_LOCK_TIMES = [1, 15, 60, 480];
+  var appLockLast = Date.now();
+  var appLockTouchAt = 0;
+  var appLockTimer = null;
+  var appLockPendingEntry = false;
+
+  function readAppLock() {
+    try {
+      var v = JSON.parse(localStorage.getItem(APP_LOCK_KEY) || "null");
+      if (v && v.on) {
+        var m = Number(v.minutes);
+        return { on: true, minutes: APP_LOCK_TIMES.indexOf(m) >= 0 ? m : 15 };
+      }
+    } catch (e) { /* corrupt setting: treat as off */ }
+    return { on: false, minutes: 15 };
+  }
+
+  function writeAppLock(cfg) {
+    try { localStorage.setItem(APP_LOCK_KEY, JSON.stringify({ on: !!cfg.on, minutes: cfg.minutes })); } catch (e) {}
+    renderAppLockSetting();
+  }
+
+  function appLockOpen() {
+    var box = $("app-lock");
+    return !!(box && !box.hidden);
+  }
+
+  function setAppInert(on) {
+    Array.prototype.forEach.call(document.body.children, function (el) {
+      if (el.id === "app-lock" || el.tagName === "SCRIPT") return;
+      if (on) {
+        if (!el.hasAttribute("data-al-inert")) {
+          el.setAttribute("data-al-inert", "1");
+          el.setAttribute("inert", "");
+          el.setAttribute("aria-hidden", "true");
+        }
+      } else if (el.hasAttribute("data-al-inert")) {
+        el.removeAttribute("data-al-inert");
+        el.removeAttribute("inert");
+        el.removeAttribute("aria-hidden");
+      }
+    });
+  }
+
+  function showAppLock(opts) {
+    var box = $("app-lock");
+    if (!box) return;
+    appLockPendingEntry = !!(opts && opts.entry);
+    $("app-lock-pw").value = "";
+    $("app-lock-msg").textContent = "";
+    box.hidden = false;
+    document.body.classList.add("app-locked");
+    setAppInert(true);
+    setTimeout(function () {
+      if (appLockOpen()) { try { $("app-lock-pw").focus(); } catch (e) {} }
+    }, 40);
+  }
+
+  function hideAppLock() {
+    var box = $("app-lock");
+    if (box) box.hidden = true;
+    $("app-lock-pw").value = "";
+    $("app-lock-msg").textContent = "";
+    document.body.classList.remove("app-locked");
+    setAppInert(false);
+    appLockPendingEntry = false;
+  }
+
+  function noteAppActivity() {
+    if (document.hidden || appLockOpen()) return;
+    var now = Date.now();
+    if (now - appLockTouchAt < 4000) return;
+    appLockTouchAt = now;
+    appLockLast = now;
+  }
+  ["pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach(function (ev) {
+    window.addEventListener(ev, noteAppActivity, { capture: true, passive: true });
+  });
+
+  function checkIdleAppLock() {
+    if (document.hidden || appLockOpen()) return;
+    if (!session || !session.token || !me) return;
+    var cfg = readAppLock();
+    if (!cfg.on) return;
+    if (Date.now() - appLockLast >= cfg.minutes * 60000) showAppLock();
+  }
+  function startAppLockWatch() {
+    if (appLockTimer) clearInterval(appLockTimer);
+    appLockTimer = setInterval(checkIdleAppLock, 5000);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { appLockTouchAt = 0; checkIdleAppLock(); }
+  });
+
+  function renderAppLockSetting() {
+    var chk = $("priv-applock"), sel = $("priv-applock-time"), nowBtn = $("priv-applock-lock");
+    if (!chk || !sel) return;
+    var cfg = readAppLock();
+    chk.checked = cfg.on;
+    sel.value = String(cfg.minutes);
+    sel.disabled = !cfg.on;
+    if (nowBtn) nowBtn.disabled = !cfg.on;
+  }
+
+  $("priv-applock").addEventListener("change", function () {
+    var cfg = readAppLock();
+    cfg.on = $("priv-applock").checked;
+    if (cfg.on) { appLockLast = Date.now(); appLockTouchAt = 0; }
+    writeAppLock(cfg);
+  });
+  $("priv-applock-time").addEventListener("change", function () {
+    var cfg = readAppLock();
+    var m = Number($("priv-applock-time").value);
+    cfg.minutes = APP_LOCK_TIMES.indexOf(m) >= 0 ? m : 15;
+    appLockLast = Date.now();
+    appLockTouchAt = 0;
+    writeAppLock(cfg);
+  });
+  $("priv-applock-lock").addEventListener("click", function () {
+    if (readAppLock().on) showAppLock();
+  });
+
+  $("app-lock-logout").addEventListener("click", function () {
+    hideAppLock();
+    $("logout").click();
+  });
+
+  $("app-lock-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var msg = $("app-lock-msg");
+    var pw = $("app-lock-pw").value;
+    msg.textContent = "";
+    if (!pw) { msg.textContent = "Enter your account password."; $("app-lock-pw").focus(); return; }
+    if (!session || !session.token) { hideAppLock(); showAuth(); return; }
+    var btn = $("app-lock-btn");
+    btn.disabled = true; btn.textContent = "Unlocking...";
+    try {
+      var r = await fetch(API_BASE + "/api/verify-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "authorization": "Bearer " + session.token },
+        body: JSON.stringify({ password: pw }),
+      });
+      var data = {};
+      try { data = await r.json(); } catch (e2) {}
+      if (r.status === 401) { saveSession(null); showAuth(); return; }
+      if (!r.ok) {
+        msg.textContent = data.error || "Wrong password.";
+        $("app-lock-pw").value = "";
+        $("app-lock-pw").focus();
+        return;
+      }
+      // Right password. enterApp() reloads the device key and, if it is missing,
+      // shows the existing key-unlock screen (which rebuilds it safely).
+      var entry = appLockPendingEntry;
+      hideAppLock();
+      appLockLast = Date.now();
+      appLockTouchAt = 0;
+      if (entry) await enterApp();
+    } catch (err) {
+      msg.textContent = "Chat server is unreachable. Please check your connection and try again.";
+    } finally {
+      btn.disabled = false; btn.textContent = "Unlock";
+    }
+  });
+
+  renderAppLockSetting();
+  startAppLockWatch();
+
   /* ---------- auth UI ---------- */
   var mode = "login";
   var authMsg = $("auth-msg");
@@ -3189,6 +3424,8 @@
     el.hidden = false;
   }
   async function enterApp() {
+    appLockLast = Date.now();
+    appLockTouchAt = 0;
     if (BACKEND_DOWN) {
       $("auth").hidden = true;
       $("app-wrap").hidden = false;
@@ -3292,6 +3529,7 @@
   }
 
   function showAuth() {
+    hideAppLock();
     closeDevPanel();
     closeBotSpace();
     me = null;
@@ -7452,6 +7690,7 @@
       if (el) el.value = p[k] || "everyone";
     });
     $("priv-receipts").checked = st.readReceipts !== false;
+    renderAppLockSetting();
   }
   $("save-privacy").addEventListener("click", async function () {
     var msg = $("privacy-msg");
@@ -10490,6 +10729,11 @@
   function startBoot() {
     if (session && session.token && session.user) {
       $("auth").hidden = true;
+      if (readAppLock().on) {
+        $("app-wrap").hidden = true;
+        showAppLock({ entry: true });
+        return;
+      }
       enterApp();
     } else {
       showAuth();
